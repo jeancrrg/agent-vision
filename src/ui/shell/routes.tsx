@@ -1,0 +1,34 @@
+import { Navigate, type RouteObject } from 'react-router';
+import { texts } from '../texts';
+import { NotFound } from '../screens/not-found/not-found';
+import { Projects } from '../screens/projects/projects';
+import { EmptyScreen } from '../screens/screen/screen';
+import { Layout } from './layout/layout';
+
+const screen = (path: string, title: string): RouteObject => ({
+	path,
+	element: <EmptyScreen key={path} title={title} />,
+});
+
+export const routes: RouteObject[] = [
+	{
+		element: <Layout />,
+		children: [
+			{ path: '/', element: <Projects /> },
+			{ path: '*', element: <NotFound /> },
+		],
+	},
+	{
+		path: '/p/:id',
+		element: <Layout />,
+		children: [
+			{ index: true, element: <Navigate to="ao-vivo" replace /> },
+			screen('time', texts.screens.team),
+			screen('ao-vivo', texts.screens.live),
+			screen('historico', texts.screens.history),
+			screen('sessao/:sid', texts.screens.session),
+			screen('resumo', texts.screens.summary),
+			screen('monitoramento', texts.screens.monitoring),
+		],
+	},
+];

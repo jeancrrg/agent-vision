@@ -1,9 +1,37 @@
 ---
 paths:
-  - "apps/web/src/domain/**"
-  - "packages/contract/**"
+  - "src/domain/**"
+  - "src/contract/**"
 ---
 
 # Domínio com TDD
 
-Teste antes do código. Funções puras, com o relógio recebido por parâmetro. Cobertura: domínio ≥ 90% das linhas e projeção de sessões com 100% dos ramos (RNF24). Mudança incompatível no contrato exige nova versão maior (ADR-004).
+Dono: `tech-lead-agent`.
+
+## Ciclo
+1. Escrever o teste que descreve a regra, citando US e RN.
+2. Rodar e ver falhar pelo motivo esperado.
+3. Escrever o mínimo para passar.
+4. Refatorar com os testes verdes.
+
+## Funções centrais (arquitetura §4.2)
+| Função | Faz | Regras |
+|---|---|---|
+| `projectSession(events, now)` | reconstrói a sessão | RN-01 a RN-05, RNF12 |
+| `callSequence(session)` | chamadas por início, agrupadas por pedido | RF20, RN-03 |
+| `callTree(session)` | quem chamou quem, orquestrador na raiz | RF19 |
+| `summarize(sessions, agents, period)` | uso e tokens por agente | RF25 |
+
+Funções puras: sem I/O, sem mutar a entrada, relógio por parâmetro.
+
+## Casos que sempre têm teste
+Linha incompleta ou inválida, evento duplicado por `id`, evento fora de ordem, versão desconhecida (RN-11), chamadas paralelas do mesmo tipo, subagente aninhado, `agent_stop` sem início (RN-04), 15 min sem sinal (RN-05), 30 min de inatividade (RN-02), `tokens: null`.
+
+## Contrato (ADR-004, RNF26)
+- Uma linha JSON por evento; `v`, `id` (ULID), `time`, `source`, `collector`, `session`, `event` obrigatórios.
+- Eventos: `session_start`, `request`, `agent_call`, `agent_link`, `agent_start`, `agent_stop`, `turn_stop`, `session_end`.
+- Campos limitados à RN-07.
+- Campo novo opcional não muda a versão; remover ou mudar sentido exige versão maior e ADR.
+
+## Cobertura (RNF24)
+Domínio ≥ 90% das linhas; projeção de sessões com 100% dos ramos. O limite do Vitest casa com arquivos `projectSession*` ou `project-session*`.

@@ -5,17 +5,47 @@ description: Use para implementar uma história (US) do começo ao fim com o tim
 
 # Implementar história
 
-1. Ler a história em `docs/user-stories/` e os RF, RN e ADR citados. Criar a branch `feature/us-NN-descricao`.
-2. Contrato, camada ou decisão afetada: consultar `architect-agent`.
-3. Núcleo: o tech lead escreve teste e código do domínio e do contrato.
-4. Implementação: `integration-engineer-agent` e `web-engineer-agent`, em paralelo se independentes.
-5. Aceite: `qa-engineer-agent`, um teste por critério.
-6. Revisão: `code-reviewer-agent`; `security-reviewer-agent` quando aplicável. Corrigir até não haver bloqueante.
-7. Conferir o pronto e fazer o commit; atualizar o plano.
+Quem executa: `tech-lead-agent`. Visão geral do fluxo em `TEAM.md`.
+
+## Antes de começar
+- A história existe em `docs/user-stories/` e tem critérios verificáveis.
+- A fase dela pode começar (plano §3) e as dependências estão prontas.
+- `git status` revisado; trabalho alheio não commitado é avisado ao usuário.
+
+## Passos
+1. Ler a história e os RF, RN, RNF e ADR citados. Criar a branch `feature/phase-<fase>-<descricao>` (plano §8.9).
+2. Quebrar em tarefas com dono, arquivos e ordem.
+3. Contrato, camada, porta ou decisão afetada: consultar `architect-agent`.
+4. Núcleo: o tech lead escreve teste e código do domínio e do contrato.
+5. Implementação: `integration-engineer-agent` e `web-engineer-agent`, em paralelo se independentes; `devops-engineer-agent` se mudar CI ou build.
+6. Conferir o diff e rodar a verificação.
+7. **Aprovação 1, implementação.** Apresentar o que foi feito, arquivos, como ver funcionando e pendências. Parar e esperar.
+8. Testes de aceite: `qa-engineer-agent`, um teste por critério.
+9. **Aprovação 2, testes.** Apresentar critério por critério, comandos rodados, saída real e o que não foi testado. Parar e esperar.
+10. Revisão: `code-reviewer-agent`; `security-reviewer-agent` quando aplicável. Corrigir até não haver bloqueante, rodar tudo de novo e conferir o pronto.
+11. **Aprovação 3, validação final.** Apresentar achados, correções (inclusive o que mudou depois das aprovações 1 e 2), tabela de pronto e pendências. Parar e esperar.
+12. Só então fazer o commit e atualizar o plano. Push continua pedindo aprovação própria.
+
+## Regras das aprovações
+- Só o usuário aprova, com resposta explícita. Silêncio, aviso de agente ou aprovação anterior não valem.
+- Sem aprovação, não começar a etapa seguinte.
+- Pedido de ajuste: corrigir na própria etapa e pedir de novo.
+- Quem pede é o `tech-lead-agent`; subagentes não pedem aprovação.
+
+## Delegação
+```
+Objetivo:
+História e IDs:
+Arquivos:
+Interface esperada:
+Restrições:
+Como verificar:
+```
 
 ## Pronto
+Tabela P1 a P8 de `TEAM.md`, mais:
 - [ ] Critérios de aceite cobertos por testes que passam
-- [ ] Lint, tipos e auditoria sem erro; cobertura dentro de RNF24
 - [ ] Acessível por teclado; textos pt-BR no módulo
 - [ ] Revisões sem achado bloqueante
 - [ ] Documentação atualizada
+- [ ] Três aprovações do usuário

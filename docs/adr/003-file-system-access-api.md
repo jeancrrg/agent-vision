@@ -20,3 +20,6 @@ Usar a File System Access API (`showDirectoryPicker`, `FileSystemDirectoryHandle
 - (−) Firefox e Safari ficam de fora no MVP.
 - (−) A permissão pode expirar entre sessões do navegador; a interface precisa tornar a reautorização trivial (RF02).
 - (−) Não há eventos de mudança estáveis; a atualização é por leitura periódica (ADR-005).
+
+## Revisão (2026-12-10)
+Por [ADR-017](017-claude-folder-access.md), o handle guardado é o da pasta `.claude`, não o da raiz do projeto.

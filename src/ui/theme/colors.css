@@ -1,0 +1,83 @@
+:root {
+	color-scheme: light;
+
+	--color-bg: #f2f5fa;
+	--color-surface-1: #ffffff;
+	--color-surface-2: #f6f8fc;
+	--color-surface-3: #e9eef7;
+	--color-border: #d3dceb;
+	--color-border-strong: #6e7f9e;
+	--color-text: #0f1728;
+	--color-text-2: #37435b;
+	--color-text-muted: #4e5b74;
+	--color-accent: #006272;
+	--color-on-accent: #ffffff;
+	--color-focus: #0055c4;
+	--color-active: #006272;
+	--color-done: #12643a;
+	--color-no-signal: #7d4b00;
+	--color-idle: #53409f;
+	--color-never-called: #4e5b74;
+	--color-danger: #a8231c;
+	--color-gold: #725300;
+	--color-agent-1: #0c606d;
+	--color-agent-2: #8a5804;
+	--color-agent-3: #3f0c98;
+	--color-agent-4: #537314;
+	--color-agent-5: #8c0b41;
+	--color-agent-6: #07387e;
+	--color-agent-7: #7f1b07;
+	--color-agent-8: #1a6a4c;
+	--color-agent-9: #540f54;
+	--color-agent-10: #5f5124;
+	--color-agent-11: #0b0f88;
+	--color-agent-12: #0f5727;
+	--color-backdrop: rgb(15 23 40 / 40%);
+
+	--shadow-1: 0 1px 2px rgb(15 23 40 / 12%);
+	--shadow-2: 0 8px 24px rgb(15 23 40 / 14%);
+	--shadow-3: 0 20px 48px rgb(15 23 40 / 22%);
+	--shadow-glow: 0 0 0 1px rgb(0 98 114 / 35%), 0 0 14px rgb(0 150 170 / 25%);
+}
+
+:root[data-theme='dark'] {
+	color-scheme: dark;
+
+	--color-bg: #0a0e17;
+	--color-surface-1: #111725;
+	--color-surface-2: #182032;
+	--color-surface-3: #202a40;
+	--color-border: #2c3852;
+	--color-border-strong: #6b7ca3;
+	--color-text: #e8eef9;
+	--color-text-2: #b4c0d6;
+	--color-text-muted: #95a2bc;
+	--color-accent: #3fe0f0;
+	--color-on-accent: #04262c;
+	--color-focus: #9af5ff;
+	--color-active: #3fe0f0;
+	--color-done: #6ee7a8;
+	--color-no-signal: #ffc35c;
+	--color-idle: #bcaef8;
+	--color-never-called: #9ba5ba;
+	--color-danger: #ff9494;
+	--color-gold: #ffd25a;
+	--color-agent-1: #6dddef;
+	--color-agent-2: #fcd99d;
+	--color-agent-3: #b38df6;
+	--color-agent-4: #d9f0aa;
+	--color-agent-5: #f79ac0;
+	--color-agent-6: #70a9f7;
+	--color-agent-7: #f8937f;
+	--color-agent-8: #98e5c9;
+	--color-agent-9: #e467e4;
+	--color-agent-10: #d5c592;
+	--color-agent-11: #8487f5;
+	--color-agent-12: #2ad964;
+	--color-backdrop: rgb(0 0 0 / 60%);
+
+	--shadow-1: 0 1px 2px rgb(0 0 0 / 45%);
+	--shadow-2: 0 8px 24px rgb(0 0 0 / 50%);
+	--shadow-3: 0 20px 48px rgb(0 0 0 / 60%);
+	--shadow-glow: 0 0 0 1px rgb(63 224 240 / 45%), 0 0 16px rgb(63 224 240 / 35%);
+}

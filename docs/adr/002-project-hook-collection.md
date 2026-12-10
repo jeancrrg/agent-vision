@@ -27,3 +27,6 @@ Registrar hooks em `.claude/settings.json` do projeto que executam um coletor (`
 Detalhes em [`phase-0-spike-report.md`](../refinements/phase-0-spike-report.md).
 - Registrar também `PostToolUse` (matcher `Agent`): é o vínculo direto entre chamada e agente, porque `SubagentStart` não traz o chamador (P-02).
 - Registrar o comando na forma `command` + `args`, sem shell: a forma com `$CLAUDE_PROJECT_DIR` em texto falha no PowerShell (P-06).
+
+## Revisão (2026-12-10)
+Por [ADR-017](017-claude-folder-access.md), o coletor e os eventos passam de `.agent-vision/` para `.claude/agent-vision/`.

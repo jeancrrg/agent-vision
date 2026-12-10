@@ -1,0 +1,16 @@
+.muted {
+	color: var(--color-text-muted);
+}
+
+.project {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	max-width: var(--size-prose);
+}
+
+.label {
+	color: var(--color-accent);
+	font-size: var(--font-size-sm);
+	font-weight: var(--font-weight-semibold);
+}
