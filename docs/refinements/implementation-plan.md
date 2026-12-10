@@ -226,10 +226,14 @@ O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relaç
 1. **Preparar:** ler a história, os RF/RN/ADR citados e quebrar em tarefas. Se a história mexe em contrato, camada ou decisão, consultar `architect-agent` antes.
 2. **Núcleo primeiro:** o próprio tech lead escreve testes e implementação das regras puras do domínio e do contrato.
 3. **Implementar:** `integration-engineer-agent` (coletor, instalação, adaptador `claude-code`) e `web-engineer-agent` (app web e interface), em paralelo quando não dependem um do outro.
-4. **Testes de aceite:** `qa-engineer-agent` cobre cada critério Dado/Quando/Então com teste E2E ou de componente.
-5. **Revisar:** `code-reviewer-agent` sempre; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências.
-6. **Corrigir:** achados voltam ao dono da área; repetir a revisão até não haver achado bloqueante.
-7. **Fechar:** o tech lead confere a definição de pronto (§8.7), faz o commit na branch da história e atualiza este plano.
+4. **Aprovação 1, implementação:** o usuário aprova o que foi feito antes dos testes de aceite.
+5. **Testes de aceite:** `qa-engineer-agent` cobre cada critério Dado/Quando/Então com teste E2E ou de componente.
+6. **Aprovação 2, testes:** o usuário aprova a cobertura e os resultados antes da revisão.
+7. **Revisar e corrigir:** `code-reviewer-agent` sempre; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências. Achados voltam ao dono da área até não haver bloqueante; o tech lead confere a definição de pronto (§8.7).
+8. **Aprovação 3, validação final:** o usuário aprova achados, correções e checklist.
+9. **Fechar:** só então o tech lead faz o commit na branch da história e atualiza este plano. Push exige aprovação própria.
+
+As aprovações valem para toda entrega (história ou fase), são explícitas e não se acumulam: sem elas a etapa seguinte não começa.
 
 Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança de CI ou build, e na Fase 2 inteira.
 
@@ -264,6 +268,7 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 - Acessível por teclado; textos em pt-BR no módulo de textos.
 - `code-reviewer-agent` (e `security-reviewer-agent`, quando aplicável) sem achado bloqueante.
 - Documentação atualizada quando muda contrato, regra ou decisão.
+- As três aprovações do usuário (§8.4): implementação, testes e validação final.
 
 ### 8.8 Validação do time (critério de saída da Fase 1)
 - Confirmar que a sessão principal inicia como `tech-lead-agent` e consegue delegar aos outros 7 agentes.

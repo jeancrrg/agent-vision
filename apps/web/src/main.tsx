@@ -10,11 +10,11 @@ const container = document.getElementById('root');
 if (!container) throw new Error('Elemento #root não encontrado');
 
 const demoProject = isDemoMode(window.location.search)
-  ? await describeProject(createDemoProjectFolder())
-  : undefined;
+	? await describeProject(createDemoProjectFolder())
+	: undefined;
 
 createRoot(container).render(
-  <StrictMode>
-    <App supported={hasDirectoryPicker(window)} demoProject={demoProject} />
-  </StrictMode>,
+	<StrictMode>
+		<App supported={hasDirectoryPicker(window)} demoProject={demoProject} />
+	</StrictMode>,
 );

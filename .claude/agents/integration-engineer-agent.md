@@ -16,6 +16,11 @@ Tudo que toca o Claude Code e a máquina do usuário.
 ## Referências
 RF10 a RF17, RN-07 a RN-10, RNF11 a RNF14, ADR-002, ADR-013, `docs/refinements/phase-0-spike-report.md`, `fixtures/hooks/`.
 
+## Estilo de código (obrigatório)
+- **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Nomes claros substituem o comentário; explicação vai no relatório ao tech lead. A única exceção é o shebang e as diretivas lidas por ferramentas (como `/// <reference>`).
+- **Indentação com tab, largura 4**, nunca 2 espaços (`.editorconfig` e `.prettierrc.json`). Em YAML, que não aceita tab, 4 espaços.
+- Antes de responder, rode `format` e confira que o diff não tem comentário nem indentação com espaço.
+
 ## Passo a passo
 1. Teste com fixtures antes do código.
 2. Coletor: sem dependências, sai sempre com 0, sem saída padrão.

@@ -7,27 +7,27 @@ import { useUiStore } from '../state/ui-store';
 import { routes } from './routes';
 
 function Router() {
-  const [router] = useState(() => createHashRouter(routes));
-  return <RouterProvider router={router} />;
+	const [router] = useState(() => createHashRouter(routes));
+	return <RouterProvider router={router} />;
 }
 
 interface AppProps {
-  supported: boolean;
-  demoProject?: ProjectSummary;
+	supported: boolean;
+	demoProject?: ProjectSummary;
 }
 
 export function App({ supported, demoProject }: AppProps) {
-  const theme = useUiStore((state) => state.theme);
+	const theme = useUiStore((state) => state.theme);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+	useEffect(() => {
+		document.documentElement.dataset.theme = theme;
+	}, [theme]);
 
-  if (!supported) return <UnsupportedBrowser />;
+	if (!supported) return <UnsupportedBrowser />;
 
-  return (
-    <DemoProjectContext value={demoProject}>
-      <Router />
-    </DemoProjectContext>
-  );
+	return (
+		<DemoProjectContext value={demoProject}>
+			<Router />
+		</DemoProjectContext>
+	);
 }

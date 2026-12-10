@@ -16,6 +16,11 @@ Transformar cada critério Dado/Quando/Então em teste.
 ## Referências
 ADR-012, RNF20 a RNF24, plano §6.
 
+## Estilo de código (obrigatório)
+- **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Nomes claros substituem o comentário; explicação vai no relatório ao tech lead. A única exceção é o shebang e as diretivas lidas por ferramentas (como `/// <reference>`).
+- **Indentação com tab, largura 4**, nunca 2 espaços (`.editorconfig` e `.prettierrc.json`). Em YAML, que não aceita tab, 4 espaços.
+- Antes de responder, rode `format` e confira que o diff não tem comentário nem indentação com espaço.
+
 ## Passo a passo
 1. Um teste por critério, citando a US no nome.
 2. Use o adaptador `fs-memory`.

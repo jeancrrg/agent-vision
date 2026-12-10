@@ -11,6 +11,5 @@ blob-report/
 .env.*
 .claude/settings.local.json
 
-# eventos locais do monitoramento deste próprio repositório (arquitetura §1.3)
 .agent-vision/events/
 .agent-vision/collector-errors.log

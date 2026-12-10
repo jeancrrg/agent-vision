@@ -1,11 +1,9 @@
 packages:
-  - apps/*
-  - packages/*
+    - apps/*
+    - packages/*
 
-# versões exatas (RNF05)
 savePrefix: ''
 engineStrict: true
 
-# um só @types/node no workspace, publicado há mais de um dia (minimumReleaseAge)
 overrides:
-  '@types/node': 22.20.7
+    '@types/node': 22.20.7

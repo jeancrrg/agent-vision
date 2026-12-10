@@ -1,4 +1,4 @@
 {
-  "agent": "tech-lead-agent",
-  "model": "sonnet"
+	"agent": "tech-lead-agent",
+	"model": "sonnet"
 }

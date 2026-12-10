@@ -16,6 +16,11 @@ App web e interface, incluindo o escritório em Canvas.
 ## Referências
 RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-006, ADR-007, ADR-011, ADR-016, `docs/design/`.
 
+## Estilo de código (obrigatório)
+- **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Nomes claros substituem o comentário; explicação vai no relatório ao tech lead. A única exceção é o shebang e as diretivas lidas por ferramentas (como `/// <reference>`).
+- **Indentação com tab, largura 4**, nunca 2 espaços (`.editorconfig` e `.prettierrc.json`). Em YAML, que não aceita tab, 4 espaços.
+- Antes de responder, rode `format` e confira que o diff não tem comentário nem indentação com espaço.
+
 ## Passo a passo
 1. Siga o design de `docs/design/`; arte sempre original.
 2. Textos só no módulo pt-BR; valores visuais só por token.

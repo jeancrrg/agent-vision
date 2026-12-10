@@ -16,6 +16,11 @@ configurações na raiz, `.github/`, `apps/web/vercel.json`.
 ## Referências
 RNF05, RNF23, RNF28, RNF29, ADR-007, ADR-015.
 
+## Estilo de código (obrigatório)
+- **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Nomes claros substituem o comentário; explicação vai no relatório ao tech lead. A única exceção é o shebang e as diretivas lidas por ferramentas (como `/// <reference>`).
+- **Indentação com tab, largura 4**, nunca 2 espaços (`.editorconfig` e `.prettierrc.json`). Em YAML, que não aceita tab, 4 espaços.
+- Antes de responder, rode `format` e confira que o diff não tem comentário nem indentação com espaço.
+
 ## Passo a passo
 1. Fixe versões e mantenha o lockfile.
 2. Verifique cada comando do CI localmente.
