@@ -1,6 +1,6 @@
 # Design tokens
 
-> Extraído de `agent-vision · design system e telas - Telas.html` (2026-12-10). A implementação está em [`apps/web/src/ui/tokens/`](../../apps/web/src/ui/tokens/).
+> Extraído de `agent-vision · design system e telas - Telas.html` (2026-12-10). A implementação está em [`src/ui/tokens/`](../../src/ui/tokens/).
 >
 > O arquivo traz 13 telas, sem uma página de design system. Cada tabela diz o que veio do design e o que foi **definido na implementação**.
 

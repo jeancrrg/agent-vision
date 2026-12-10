@@ -1,6 +1,6 @@
 ---
 paths:
-  - "apps/web/src/ui/**"
+  - "src/ui/**"
 ---
 
 # Interface e acessibilidade

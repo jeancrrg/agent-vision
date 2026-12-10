@@ -7,7 +7,7 @@ O coletor e o app evoluem separadamente: um projeto pode ter um coletor antigo e
 
 ## Decisão
 - Um arquivo JSONL por sessão, só com acréscimos (append-only), uma linha por evento.
-- Contrato próprio e neutro (não é o payload do Claude Code), descrito em [`docs/refinements/architecture.md`](../refinements/architecture.md) §3 e em `packages/contract`.
+- Contrato próprio e neutro (não é o payload do Claude Code), descrito em [`docs/refinements/architecture.md`](../refinements/architecture.md) §3 e em `src/contract`.
 - Campo `v` com a versão maior; campos novos e opcionais não mudam a versão; remover ou mudar o sentido de um campo exige nova versão maior.
 - Campo `id` (ULID) para deduplicar; campo `source` para a ferramenta de origem.
 
@@ -23,3 +23,5 @@ O coletor e o app evoluem separadamente: um projeto pode ter um coletor antigo e
 - (+) Novas fontes entram com um novo adaptador, sem mudar o domínio.
 - (−) Arquivos crescem sem limite; mitigado por RF26 e por sessões curtas.
 - (−) Escritas concorrentes podem intercalar linhas em casos extremos; o leitor descarta linhas inválidas e conta no diagnóstico.
+## Revisão (2026-12-10)
+Por [ADR-018](018-single-npm-project.md), o contrato passa de `src/contract` para `src/contract`.

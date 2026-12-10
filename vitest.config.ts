@@ -9,7 +9,8 @@ export default defineConfig({
 				test: {
 					name: 'web',
 					environment: 'jsdom',
-					include: ['apps/web/src/**/*.test.{ts,tsx}'],
+					include: ['src/**/*.test.{ts,tsx}'],
+					exclude: ['src/collector/**', 'src/contract/**'],
 					setupFiles: ['./vitest.setup.ts'],
 				},
 			},
@@ -17,18 +18,18 @@ export default defineConfig({
 				test: {
 					name: 'packages',
 					environment: 'node',
-					include: ['packages/*/src/**/*.test.ts'],
+					include: ['src/collector/**/*.test.ts', 'src/contract/**/*.test.ts'],
 				},
 			},
 		],
 		coverage: {
 			provider: 'v8',
-			include: ['apps/web/src/**/*.{ts,tsx}', 'packages/*/src/**/*.ts'],
+			include: ['src/**/*.{ts,tsx}'],
 			exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts'],
 			reporter: ['text', 'html'],
 			thresholds: {
-				'apps/web/src/domain/**': { lines: 90 },
-				'apps/web/src/domain/**/{projectSession,project-session}*.ts': { branches: 100 },
+				'src/domain/**': { lines: 90 },
+				'src/domain/**/{projectSession,project-session}*.ts': { branches: 100 },
 			},
 		},
 	},

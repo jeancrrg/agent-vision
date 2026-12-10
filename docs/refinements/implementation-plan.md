@@ -1,6 +1,6 @@
 # agent-vision: plano de implementação
 
-> Versão 2.8 · 2026-12-10 · Status: **aprovado**
+> Versão 2.11 · 2026-12-10 · Status: **aprovado**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
@@ -10,6 +10,9 @@
 > 2.6: a pedido do usuário, o time passa a seguir o padrão de documentação de agentes do projeto primo-resolve (estrutura, sem conteúdo de produto); criados `TEAM.md`, a regra `code-style.md` e a frente de correção rápida.
 > 2.7: acesso restrito à pasta `.claude` (ADR-017); arquivos de controle em `.claude/agent-vision/`.
 > 2.8: padrão único de branches (§8.9); autorizada a leitura do transcript para tokens (Q7).
+> 2.9: projeto único em npm, sem monorepo nem pnpm (ADR-018); código em `src/`.
+> 2.10: componentes em pasta própria, com `.tsx`, `.module.css` e `.test.tsx` (`.claude/rules/component-structure.md`).
+> 2.11: pastas e arquivos de componente em minúsculo com traço (`state-badge`).
 
 ## 1. Documentos
 
@@ -17,7 +20,7 @@
 |---|---|
 | [requirements.md](requirements.md) | Visão, objetivos, escopo, personas, glossário, requisitos funcionais e não funcionais, regras de negócio, restrições, premissas |
 | [architecture.md](architecture.md) | Contexto e contêineres, coletor, contrato de eventos, camadas do app, modelo de domínio, telas, segurança, repositório |
-| [adr/](../adr/) | Decisões de arquitetura (15 aceitas, 2 descartadas) |
+| [adr/](../adr/) | Decisões de arquitetura (16 aceitas, 2 descartadas) |
 | [user-stories/](../user-stories/) | 7 épicos e 24 histórias com critérios de aceite |
 | Este arquivo | Fases, entregas, critérios de saída, rastreabilidade, riscos, verificação e time de agentes de desenvolvimento |
 
@@ -53,10 +56,10 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 ### Fase 2: fundação do repositório
 **Histórias:** US-04.
-- Monorepo pnpm: `apps/web`, `packages/contract`, `packages/collector`, `fixtures/`.
+- Projeto único em npm, sem monorepo (ADR-018): `src/` (app, contrato e coletor), `e2e/`, `fixtures/` e configs na raiz.
 - TypeScript strict, ESLint (com regra de fronteiras entre camadas), Prettier, Vitest, Playwright, axe-core.
 - CI no GitHub Actions: lint, tipos, testes, auditoria, build.
-- `apps/web/vercel.json` (ADR-015): cabeçalhos `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`; cache `immutable` em `/assets/*` e `no-cache` em `index.html`; deploy automático por Git desativado. **Nenhum deploy nesta fase** (§9).
+- `vercel.json` (ADR-015): cabeçalhos `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`; cache `immutable` em `/assets/*` e `no-cache` em `index.html`; deploy automático por Git desativado. **Nenhum deploy nesta fase** (§9).
 - Portas e adaptadores vazios (`ProjectFolder`, `Storage`, `Clock`, `EventSource`); adaptador `fs-memory` funcional.
 - Design tokens, **tema claro como padrão** e escuro opcional, kit base (botão, cartão, badge, diálogo, tabela, abas).
 - Shell do app: rotas em hash, navegação, detecção de navegador sem suporte, CSP em `<meta>`.
@@ -68,7 +71,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 ### Fase 3: contrato, coletor e instalação
 **Histórias:** US-09 a US-13.
-- Schema do contrato v1 em `packages/contract` (Zod + JSON Schema gerado).
+- Schema do contrato v1 em `src/contract` (Zod + JSON Schema gerado).
 - Coletor com TDD: normalização, lista de campos permitidos, marca `auto`, cálculo de tokens com deduplicação, escrita em append, tratamento de erros.
 - Build do coletor em arquivo único e embutido no app.
 - Serviço de escrita com caminhos permitidos; mesclagem de `settings.json` (acrescentar, remover, detectar estado); prévia com diff; backup; verificação de mudança concorrente.
@@ -211,12 +214,12 @@ Nomes de arquivos de `docs/` e de `.claude/` (agentes, regras e skills) seguem i
 
 | Agente | Responsabilidade | Escopo de escrita | Ferramentas | Modelo |
 |---|---|---|---|---|
-| `tech-lead-agent` | **Orquestrador.** Planeja e delega cada história, confere a definição de pronto, faz commits e atualiza este plano. Dono do núcleo: domínio puro com TDD (`projectSession`, `callTree`, `callSequence`, `summarize`) e schemas em `packages/contract` | `apps/web/src/domain/`, `packages/contract/`, `docs/refinements/implementation-plan.md` | Read, Grep, Glob, Write, Edit, Bash, Agent | sonnet |
+| `tech-lead-agent` | **Orquestrador.** Planeja e delega cada história, confere a definição de pronto, faz commits e atualiza este plano. Dono do núcleo: domínio puro com TDD (`projectSession`, `callTree`, `callSequence`, `summarize`) e schemas em `src/contract` | `src/domain/`, `src/contract/`, `docs/refinements/implementation-plan.md` | Read, Grep, Glob, Write, Edit, Bash, Agent | sonnet |
 | `architect-agent` | Guardião da arquitetura: responde dúvidas de desenho, escreve e atualiza ADRs, mantém `architecture.md` e o contrato de eventos coerentes | `docs/adr/`, `docs/refinements/architecture.md` | Read, Grep, Glob, Write, Edit | sonnet |
-| `integration-engineer-agent` | Tudo que toca o Claude Code e a máquina do usuário: **coletor** (normalização dos hooks, filtro de campos permitidos, cálculo de tokens, escrita em append, log de erros, build em arquivo único); **instalação** (mesclagem, remoção e detecção de estado em `settings.json`, backup, verificação de mudança concorrente); adaptador `claude-code` (leitura dos agentes `.md` e mapeamento dos eventos da fonte) | `packages/collector/`, `apps/web/src/application/install/`, `apps/web/src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `web-engineer-agent` | Tudo que roda no navegador fora do núcleo: **app web** (casos de uso, worker, adaptadores `fs-access`, `fs-memory` e `indexeddb`, telas, estado, rotas); **interface** (design tokens, kit de componentes, visualizações SVG da árvore, sequência e linha do tempo, protótipos, textos pt-BR, acessibilidade). Inclui a tela de Monitoramento, que chama os casos de uso de instalação | `apps/web/src/` (exceto `domain/`, `application/install/` e `adapters/claude-code/`), `docs/prototypes/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `qa-engineer-agent` | Transforma critérios de aceite em testes E2E (Playwright + `fs-memory`), mantém fixtures sintéticas, roda axe e o roteiro §6 | `apps/web/e2e/`, `fixtures/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `devops-engineer-agent` | Monorepo, ferramentas de lint e teste, GitHub Actions e `vercel.json`; não faz deploy | raiz do repositório (configs), `.github/`, `apps/web/vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `integration-engineer-agent` | Tudo que toca o Claude Code e a máquina do usuário: **coletor** (normalização dos hooks, filtro de campos permitidos, cálculo de tokens, escrita em append, log de erros, build em arquivo único); **instalação** (mesclagem, remoção e detecção de estado em `settings.json`, backup, verificação de mudança concorrente); adaptador `claude-code` (leitura dos agentes `.md` e mapeamento dos eventos da fonte) | `src/collector/`, `src/application/install/`, `src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `web-engineer-agent` | Tudo que roda no navegador fora do núcleo: **app web** (casos de uso, worker, adaptadores `fs-access`, `fs-memory` e `indexeddb`, telas, estado, rotas); **interface** (design tokens, kit de componentes, visualizações SVG da árvore, sequência e linha do tempo, protótipos, textos pt-BR, acessibilidade). Inclui a tela de Monitoramento, que chama os casos de uso de instalação | `src/` (exceto `domain/`, `application/install/` e `adapters/claude-code/`), `docs/prototypes/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `qa-engineer-agent` | Transforma critérios de aceite em testes E2E (Playwright + `fs-memory`), mantém fixtures sintéticas, roda axe e o roteiro §6 | `e2e/`, `fixtures/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `devops-engineer-agent` | Ferramentas de lint e teste, GitHub Actions e `vercel.json`; não faz deploy | raiz do repositório (configs), `.github/`, `vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `code-reviewer-agent` | Revisa o diff contra arquitetura, regras, testes e critérios de aceite; aponta achados com arquivo e linha | nenhum | Read, Grep, Glob, Bash | sonnet |
 | `security-reviewer-agent` | Revisa privacidade e segurança: RN-07, RNF01 a RNF05, CSP, caminhos de escrita, dependências novas | nenhum | Read, Grep, Glob, Bash | sonnet |
 
@@ -248,14 +251,14 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 | Arquivo | Carrega quando | Conteúdo |
 |---|---|---|
 | `orchestration.md` | Sempre | Papel do `tech-lead-agent`, tabela "tarefa → agente", fluxo §8.4, quando paralelizar, como descrever a tarefa ao delegar |
-| `architecture.md` | `apps/web/src/**` | Camadas e fronteiras (ADR-006), portas e adaptadores, protocolo do worker |
-| `domain-tdd.md` | `apps/web/src/domain/**`, `packages/contract/**` | Teste antes do código, funções puras, relógio injetado, metas de cobertura (RNF24) |
-| `collector.md` | `packages/collector/**` | Zero dependências, sempre sair com 0, sem saída padrão, campos permitidos (RN-07), limites de tempo (RNF06) |
+| `architecture.md` | `src/**` | Camadas e fronteiras (ADR-006), portas e adaptadores, protocolo do worker |
+| `domain-tdd.md` | `src/domain/**`, `src/contract/**` | Teste antes do código, funções puras, relógio injetado, metas de cobertura (RNF24) |
+| `collector.md` | `src/collector/**` | Zero dependências, sempre sair com 0, sem saída padrão, campos permitidos (RN-07), limites de tempo (RNF06) |
 | `privacy-security.md` | Sempre | Nada de rede, telemetria ou conteúdo sensível; escrita só nos caminhos permitidos (RNF04); CSP |
-| `ui-accessibility.md` | `apps/web/src/ui/**` | Tokens em vez de valores soltos, textos só no módulo pt-BR, WCAG 2.2 AA, estado nunca só por cor |
-| `testing.md` | `**/*.test.ts`, `apps/web/e2e/**`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, nomes de teste citando a US |
+| `ui-accessibility.md` | `src/ui/**` | Tokens em vez de valores soltos, textos só no módulo pt-BR, WCAG 2.2 AA, estado nunca só por cor |
+| `testing.md` | `**/*.test.ts`, `e2e/**`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, nomes de teste citando a US |
 | `git.md` | Sempre | Padrão de branches (§8.9), Conventional Commits, PR com a US, critérios cobertos e checklist de pronto |
-| `code-style.md` | `apps/**`, `packages/**`, configs, `.github/**` | Padrões de código: sem comentário, tab 4, TypeScript, nomes, dependências |
+| `code-style.md` | `src/**`, `e2e/**`, configs, `.github/**` | Padrões de código: sem comentário, tab 4, TypeScript, nomes, dependências |
 | `documentation.md` | `docs/**`, `CLAUDE.md`, `TEAM.md`, `.claude/**` | Toda decisão nova vira ADR; mudança de regra ou contrato atualiza o documento correspondente no mesmo PR |
 
 ### 8.6 Skills (`.claude/skills/`)
@@ -317,7 +320,7 @@ Exemplos: `feature/phase-0-spike`, `feature/phase-2-foundation`, `feature/phase-
 2. Instalar a CLI: `npm install --global vercel@68.9.0`.
 3. Entrar na conta: `vercel login`.
 4. Na raiz do repositório, criar e vincular o projeto: `vercel link`.
-5. No painel da Vercel, em *Settings* do projeto: *Root Directory* `apps/web` (com a opção de incluir arquivos fora dele ligada), *Framework* Vite, *Output Directory* `dist`, Node 22.x.
+5. No painel da Vercel, em *Settings* do projeto: *Root Directory* a raiz do repositório, *Framework* Vite, *Output Directory* `dist`, Node 22.x.
 6. No painel, manter **Analytics** e **Speed Insights** desligados. Não conectar o repositório Git ao projeto.
 7. Baixar a configuração: `vercel pull --environment=production`.
 8. Gerar o build: `vercel build --prod`.

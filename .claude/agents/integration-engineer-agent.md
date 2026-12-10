@@ -26,7 +26,7 @@ O agent-vision é um app web local que mostra um time de agentes do Claude Code 
 - **Resposta:** objetiva, com evidência.
 
 ## Escopo
-**Escreve em:** `packages/collector/`, `apps/web/src/application/install/`, `apps/web/src/adapters/claude-code/`.
+**Escreve em:** `src/collector/`, `src/application/install/`, `src/adapters/claude-code/`.
 
 **Fora do escopo:** telas, worker, domínio, contrato, E2E e CI.
 
@@ -58,6 +58,7 @@ RF05, RF10 a RF17, RN-07 a RN-10, RN-12, RNF01, RNF06, RNF11 a RNF14, ADR-002, A
 ## Estilo de código (obrigatório)
 - **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Exceções: shebang e diretivas lidas por ferramenta (como `/// <reference>`).
 - **Indentação com tab, largura 4**, nunca 2 espaços. Em YAML, 4 espaços.
+- Tipagem explícita em todo `.ts`/`.tsx`: variáveis, parâmetros e retornos (`code-style.md`, seção TypeScript). O lint bloqueia o que falta.
 - Antes de responder, rode `format` e confira o diff. Convenções completas em `.claude/rules/code-style.md`.
 
 ## Passo a passo

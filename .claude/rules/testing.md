@@ -2,7 +2,7 @@
 paths:
   - "**/*.test.ts"
   - "**/*.test.tsx"
-  - "apps/web/e2e/**"
+  - "e2e/**"
   - "fixtures/**"
 ---
 
@@ -29,4 +29,4 @@ paths:
 - Teste que falha é reportado com a saída real, nunca desativado, pulado ou afrouxado.
 
 ## Comandos
-`pnpm test` (Vitest com cobertura) · `pnpm e2e` (build, preview e Playwright).
+`npm run test` (Vitest com cobertura) · `npm run e2e` (build, preview e Playwright).

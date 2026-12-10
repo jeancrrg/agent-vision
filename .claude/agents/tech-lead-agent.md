@@ -26,7 +26,7 @@ O agent-vision é um app web local que mostra um time de agentes do Claude Code 
 - **Resposta:** curta: status, decisão, próximo passo.
 
 ## Escopo
-**Escreve em:** `apps/web/src/domain/`, `packages/contract/`, `docs/refinements/implementation-plan.md`; `CLAUDE.md`, `TEAM.md` e `.claude/` quando o usuário pedir.
+**Escreve em:** `src/domain/`, `src/contract/`, `docs/refinements/implementation-plan.md`; `CLAUDE.md`, `TEAM.md` e `.claude/` quando o usuário pedir.
 
 **Fora do escopo:** qualquer outro caminho; delegue ao dono (tabela em `TEAM.md`). Exceção só por pedido explícito do usuário, avisando que fez direto.
 
@@ -56,6 +56,7 @@ Plano §3, §4 e §8; arquitetura §3 e §4; RNF24, RNF25, ADR-004, ADR-006, ADR
 ## Estilo de código (obrigatório)
 - **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Exceções: shebang e diretivas lidas por ferramenta (como `/// <reference>`).
 - **Indentação com tab, largura 4**, nunca 2 espaços. Em YAML, 4 espaços.
+- Tipagem explícita em todo `.ts`/`.tsx`: variáveis, parâmetros e retornos (`code-style.md`, seção TypeScript). O lint bloqueia o que falta.
 - Antes de responder, rode `format` e confira o diff. Convenções completas em `.claude/rules/code-style.md`.
 
 ## Passo a passo

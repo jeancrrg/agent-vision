@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
-const src = 'apps/web/src';
+const src = 'src';
 const elements = (...types) => ({ element: { types } });
 
 export default defineConfig(
@@ -33,13 +33,20 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ['apps/web/{vite,playwright}.config.ts', 'apps/web/e2e/**'],
+		files: [
+			'vite.config.ts',
+			'csp.ts',
+			'playwright.config.ts',
+			'vitest.config.ts',
+			'vitest.setup.ts',
+			'e2e/**',
+		],
 		languageOptions: {
-			parserOptions: { projectService: false, project: 'apps/web/tsconfig.node.json' },
+			parserOptions: { projectService: false, project: 'tsconfig.node.json' },
 		},
 	},
 	{
-		files: ['**/*.js', 'packages/**', '*.config.ts', 'vitest.setup.ts'],
+		files: ['**/*.js', 'src/collector/**', 'src/contract/**', '*.config.ts', 'vitest.setup.ts'],
 		languageOptions: { globals: globals.node },
 	},
 	{
@@ -54,7 +61,7 @@ export default defineConfig(
 		plugins: { boundaries },
 		settings: {
 			'boundaries/root-path': import.meta.dirname,
-			'boundaries/include': [`${src}/**/*`, 'packages/contract/src/**/*'],
+			'boundaries/include': [`${src}/**/*`],
 			'boundaries/elements': [
 				{ type: 'domain', pattern: `${src}/domain` },
 				{ type: 'application', pattern: `${src}/application` },
@@ -62,14 +69,15 @@ export default defineConfig(
 				{ type: 'adapters', pattern: `${src}/adapters/*`, capture: ['adapter'] },
 				{ type: 'worker', pattern: `${src}/worker` },
 				{ type: 'ui', pattern: `${src}/ui` },
-				{ type: 'contract', pattern: 'packages/contract/src' },
+				{ type: 'contract', pattern: `${src}/contract` },
+				{ type: 'collector', pattern: `${src}/collector` },
 			],
 			'boundaries/files': [
 				{ category: 'main', pattern: `${src}/main.tsx` },
 				{ category: 'test', pattern: `${src}/**/*.test.{ts,tsx}` },
 			],
 			'import/resolver': {
-				typescript: { project: ['apps/web/tsconfig.json'] },
+				typescript: { project: ['tsconfig.json', 'tsconfig.node.json'] },
 			},
 		},
 		rules: {
@@ -80,6 +88,7 @@ export default defineConfig(
 					default: 'disallow',
 					policies: [
 						{ from: elements('domain'), allow: { to: elements('domain', 'contract') } },
+						{ from: elements('collector'), allow: { to: elements('contract') } },
 						{
 							from: elements('ports'),
 							allow: { to: elements('ports', 'domain', 'contract') },
@@ -147,6 +156,33 @@ export default defineConfig(
 							allow: { to: elements('adapters', 'ports') },
 						},
 					],
+				},
+			],
+		},
+	},
+
+	{
+		files: ['**/*.{ts,tsx}'],
+		rules: {
+			'@typescript-eslint/typedef': [
+				'error',
+				{
+					arrayDestructuring: false,
+					arrowParameter: true,
+					memberVariableDeclaration: true,
+					objectDestructuring: false,
+					parameter: true,
+					propertyDeclaration: true,
+					variableDeclaration: true,
+					variableDeclarationIgnoreFunction: true,
+				},
+			],
+			'@typescript-eslint/explicit-function-return-type': [
+				'error',
+				{
+					allowExpressions: true,
+					allowTypedFunctionExpressions: true,
+					allowHigherOrderFunctions: true,
 				},
 			],
 		},

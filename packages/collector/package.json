@@ -1,9 +1,0 @@
-{
-	"name": "@agent-vision/collector",
-	"version": "0.0.0",
-	"private": true,
-	"type": "module",
-	"scripts": {
-		"build": "tsc -p tsconfig.build.json"
-	}
-}

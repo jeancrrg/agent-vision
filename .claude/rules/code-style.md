@@ -1,7 +1,7 @@
 ---
 paths:
-  - "apps/**"
-  - "packages/**"
+  - "src/**"
+  - "e2e/**"
   - "*.config.*"
   - ".github/**"
 ---
@@ -22,6 +22,7 @@ Fonte única das convenções. Vale para produção e teste. O `code-reviewer-ag
 - Importação só de tipo usa `import type` (ou `type` no item).
 - Sem `any`, sem `as` para calar erro e sem `!` quando um estreitamento resolve. Dado externo entra como `unknown` e é validado.
 - `interface` para formato de objeto e porta; `type` para união e composição.
+- **Tipagem explícita:** todo arquivo `.ts`/`.tsx` (produção, teste, config e E2E) tipa variáveis, parâmetros de função e de callback, e retornos de função. `npm run lint` bloqueia o que falta (`@typescript-eslint/typedef` e `explicit-function-return-type`). Exceção: desestruturação de objeto e array, que herda o tipo de quem fornece.
 - Exportação nomeada. Adaptadores são criados por função fábrica (`createMemoryProjectFolder`).
 - Estados são uniões literais (`'running' | 'done' | 'no_signal'`), não booleanos combinados.
 
@@ -29,8 +30,8 @@ Fonte única das convenções. Vale para produção e teste. O `code-reviewer-ag
 | Item | Padrão | Exemplo |
 |---|---|---|
 | Arquivo de lógica | kebab-case | `describe-project.ts` |
-| Componente React | PascalCase | `StateBadge.tsx` |
-| CSS Module | mesmo nome do componente | `StateBadge.module.css` |
+| Pasta e arquivo de componente | minúsculo com traço | `kit/state-badge/state-badge.tsx` (ver `component-structure.md`) |
+| CSS Module | na pasta do componente, mesmo nome | `kit/state-badge/state-badge.module.css` |
 | Teste | ao lado do código | `describe-project.test.ts` |
 | E2E | `us-NN-assunto.spec.ts` | `us-04-shell.spec.ts` |
 | Identificadores | inglês | `projectSession` |
@@ -40,7 +41,7 @@ Fonte única das convenções. Vale para produção e teste. O `code-reviewer-ag
 - Componentes de função, um componente público por arquivo de tela; sem regra de negócio no componente.
 - Estado global em Zustand, um store por área; selecionar só o campo usado.
 - CSS Modules com classes em camelCase; cor, espaço, raio, fonte, sombra e duração só por token de `ui/tokens/`.
-- Textos só em `ui/i18n/`. Nunca `dangerouslySetInnerHTML` sem sanitização.
+- Textos só em `ui/texts.ts`. Nunca `dangerouslySetInnerHTML` sem sanitização.
 
 ## Dependências
 - Versão exata (sem `^` ou `~`), lockfile atualizado, `engineStrict`.

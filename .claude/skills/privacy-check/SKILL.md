@@ -16,7 +16,7 @@ Quem executa: `security-reviewer-agent`.
 | 5 | Acesso só à `.claude` e escrita só em caminhos permitidos | recusa de outra pasta, de `..` e de caminho absoluto; serviço único de escrita | RNF04, RNF31, RN-14 |
 | 6 | `settings.json` seguro | prévia, backup, concorrência, hooks de terceiros intactos | RN-09, RNF13, RNF14 |
 | 7 | Conteúdo exibido como texto | Grep de `dangerouslySetInnerHTML` e sanitização | arquitetura §7 |
-| 8 | Dependências | `pnpm audit --audit-level high`, versão fixa, origem do pacote | RNF05 |
+| 8 | Dependências | `npm run audit`, versão fixa, origem do pacote | RNF05 |
 | 9 | Sem segredo ou dado pessoal no repositório | Grep em fixtures, testes e docs | privacidade |
 
 O nome `EventSource` também é uma porta do projeto: conferir se o achado é a API do navegador. Item que não puder rodar é `NÃO VALIDADO`, não aprovado.

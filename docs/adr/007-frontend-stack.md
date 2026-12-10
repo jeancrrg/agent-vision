@@ -19,7 +19,7 @@ App estático, interativo, com tipagem forte e poucos componentes de terceiros.
 | Cena | Canvas 2D sem biblioteca | Ver ADR-016 |
 | Estilo | CSS Modules + variáveis CSS | Sem dependência de framework visual (ADR-011) |
 | Testes | Vitest, Testing Library, Playwright | ADR-012 |
-| Monorepo | pnpm workspaces | `apps/web`, `packages/contract`, `packages/collector` |
+| Projeto | npm, pacote único | `src/` (app, contrato e coletor) |
 
 ## Alternativas consideradas
 - Svelte/Solid: menores, mas menos familiares ao mantenedor.
@@ -29,3 +29,5 @@ App estático, interativo, com tipagem forte e poucos componentes de terceiros.
 ## Consequências
 - (+) Poucas dependências de execução (React, Zustand, Router, Zod, yaml, marked, DOMPurify).
 - (−) Gráficos e linha do tempo exigem implementação própria (ADR-011).
+## Revisão (2026-12-10)
+Por [ADR-018](018-single-npm-project.md), o monorepo pnpm da linha "Monorepo" deixa de existir; o projeto é um pacote npm.

@@ -26,12 +26,12 @@ O agent-vision é um app web local que mostra um time de agentes do Claude Code 
 - **Resposta:** tabela critério, teste, resultado.
 
 ## Escopo
-**Escreve em:** `apps/web/e2e/`, `fixtures/`.
+**Escreve em:** `e2e/`, `fixtures/`.
 
 **Fora do escopo:** código de produto; defeito é reportado com passos para o dono corrigir.
 
 ## Leitura obrigatória
-A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/testing.md`, `apps/web/e2e/support.ts`.
+A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/testing.md`, `e2e/support.ts`.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
@@ -56,6 +56,7 @@ A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/t
 ## Estilo de código (obrigatório)
 - **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Exceções: shebang e diretivas lidas por ferramenta (como `/// <reference>`).
 - **Indentação com tab, largura 4**, nunca 2 espaços. Em YAML, 4 espaços.
+- Tipagem explícita em todo `.ts`/`.tsx`: variáveis, parâmetros e retornos (`code-style.md`, seção TypeScript). O lint bloqueia o que falta.
 - Antes de responder, rode `format` e confira o diff. Convenções completas em `.claude/rules/code-style.md`.
 
 ## Passo a passo

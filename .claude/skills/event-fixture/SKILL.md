@@ -9,7 +9,7 @@ description: Use para criar JSONL sintético de eventos do contrato v1 para um c
 2. Escolher o cenário.
 3. Escrever uma linha por evento, JSON compacto, `id` único, `time` crescente, só campos de RN-07.
 4. Gravar em `fixtures/events/<cenario>.jsonl`.
-5. Quando o schema existir em `packages/contract`, validar a fixture contra ele.
+5. Quando o schema existir em `src/contract`, validar a fixture contra ele.
 
 ## Cenários
 | Cenário | Eventos essenciais | Prova |

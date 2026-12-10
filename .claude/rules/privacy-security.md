@@ -11,7 +11,7 @@ Regra de todos os agentes. Violação é sempre achado bloqueante.
 
 ## Rede
 - Nenhuma requisição, telemetria, analytics, cookie ou recurso externo no app (RNF02, RNF03). Fontes, ícones e imagens são empacotados.
-- CSP com `connect-src 'none'`; a fonte da política é `apps/web/vercel.json`, e o `<meta>` do build deriva dela. Não afrouxar diretiva sem ADR.
+- CSP com `connect-src 'none'`; a fonte da política é `vercel.json`, e o `<meta>` do build deriva dela. Não afrouxar diretiva sem ADR.
 
 ## Conteúdo
 - Nunca gravar prompt, resposta, código ou entrada de ferramenta (RNF01, RN-07). Lista de permitidos, nunca de proibidos (ADR-010).

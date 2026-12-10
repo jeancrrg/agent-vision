@@ -1,6 +1,6 @@
 ---
 paths:
-  - "packages/collector/**"
+  - "src/collector/**"
 ---
 
 # Coletor

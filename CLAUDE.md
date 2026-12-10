@@ -56,41 +56,71 @@ O app também instala o coletor: mostra a prévia, faz backup e acrescenta hooks
 | App | React 19, React Router em hash, Zustand, CSS Modules e tokens próprios |
 | Build | Vite 8; esbuild no coletor (Fase 3) |
 | Testes | Vitest 5, Testing Library, Playwright, axe-core |
-| Monorepo | pnpm 11 workspaces |
+| Projeto | pacote único, sem monorepo (ADR-018); npm com `package-lock.json` |
 | Planejado | Zod, `yaml`, `marked`, DOMPurify (ADR-007), ainda não instalados |
 
 ## Estrutura
 ```text
 agent-vision/
-├── CLAUDE.md · TEAM.md
-├── .claude/            agents/, rules/, skills/, settings.json
-├── apps/web/
-│   ├── src/            domain, application, ports, adapters, worker, ui, main.tsx
-│   ├── e2e/            Playwright e axe
-│   ├── csp.ts          <meta> derivado do vercel.json
-│   └── vercel.json     cabeçalhos e cache
-├── packages/contract/  contrato de eventos
-├── packages/collector/ coletor
-├── fixtures/           hooks anonimizados e eventos sintéticos
-├── sandbox/            time sintético do spike e testes manuais; não é produto
-└── docs/               refinements/, adr/, user-stories/, design/
+├── CLAUDE.md · TEAM.md · LICENSE
+├── package.json · package-lock.json · .nvmrc
+├── index.html                  página única do app
+├── src/                        SPA React e código compartilhado
+│   ├── ui/ · application/ · ports/ · adapters/ · main.tsx
+│   ├── domain/                 regras puras, ainda não criada (Fase 3)
+│   ├── contract/               contrato de eventos (Fase 3)
+│   └── collector/              coletor Node.js, sem dependências (Fase 3)
+├── e2e/                        Playwright e axe
+├── fixtures/                   hooks anonimizados e eventos sintéticos
+├── csp.ts · vercel.json        CSP do build e cabeçalhos
+├── vite.config.ts · vitest.config.ts · playwright.config.ts · eslint.config.js
+├── tsconfig.json · tsconfig.node.json
+├── .claude/ · docs/            time de agentes e documentação
+├── sandbox/                    time sintético do spike e testes manuais; não é produto
+└── .github/workflows/ci.yml
 ```
 Pastas da arquitetura que ainda não existem são criadas pela história que as usar.
+
+## Estrutura da aplicação
+Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, com nomes em minúsculo e traço (`.claude/rules/component-structure.md`).
+
+| Pasta / arquivo | Conteúdo |
+|---|---|
+| `src/main.tsx` | ponto de entrada do React |
+| `src/domain/` | regras puras; ainda não criada (Fase 3). Já coberta pela configuração do ESLint e do Vitest |
+| `src/ports/` | interfaces: `clock.ts`, `event-source.ts`, `project-folder.ts`, `storage.ts` |
+| `src/adapters/fs-memory/` | implementação de `project-folder` em memória e projeto de demonstração (`demo-project.ts`) |
+| `src/application/` | casos de uso: `describe-project.ts` lista agentes da pasta `.claude` |
+| `src/contract/index.ts` | contrato dos eventos (esqueleto, Fase 3) |
+| `src/collector/index.ts` | coletor Node.js sem dependências (esqueleto, Fase 3) |
+| `src/ui/shell/` | casca do app: `app.tsx` (rotas e navegador sem suporte), `layout.tsx` (cabeçalho, navegação, tema), `brand.tsx`, `routes.tsx` |
+| `src/ui/screens/` | telas: `projects` (modo demonstração), `not-found`, `unsupported-browser`, `screen` (moldura comum) |
+| `src/ui/kit/` | componentes base: `button`, `card`, `dialog`, `state-badge`, `table`, `tabs`, `icons` |
+| `src/ui/state/` | `ui-store.ts` (Zustand: tema e estado de tela) e `demo-context.ts` |
+| `src/ui/tokens/` | `tokens.css` (valores de design), `base.css`, `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL) |
+| `src/ui/assets/` | `logo.svg` e `closed-office.svg`, empacotados |
+| `src/ui/texts.ts` | textos da interface |
+| `src/ui/support.ts` | detecção de navegador com suporte e de modo demonstração |
+| `src/ui/csp.test.ts` | teste da CSP do build |
+| `e2e/` | Playwright: `demo`, `headers`, `us-04-shell`, `us-04-unsupported-browser`; `support.ts` com utilitários |
+| `fixtures/hooks/win32/` | cinco transcrições sintéticas de hooks (`s1` a `s5`), sem dados reais |
+
+Testes `*.test.ts(x)` ficam ao lado do código que testam. Estilo de componente é `*.module.css` na mesma pasta.
 
 ## Comandos
 | Comando | Faz |
 |---|---|
-| `pnpm install --frozen-lockfile` | instala |
-| `pnpm --filter @agent-vision/web dev` | desenvolvimento (a CSP só vale no build) |
-| `pnpm lint` · `pnpm typecheck` · `pnpm format:check` | verificação estática |
-| `pnpm test` | Vitest com cobertura |
-| `pnpm build` · `pnpm e2e` | build e ponta a ponta |
-| `pnpm audit --audit-level high` | auditoria |
+| `npm ci` | instala, a partir do lockfile |
+| `npm run dev` | desenvolvimento (a CSP só vale no build) |
+| `npm run lint` · `npm run typecheck` · `npm run format:check` | verificação estática |
+| `npm run test` | Vitest com cobertura |
+| `npm run build` · `npm run e2e` | build e ponta a ponta |
+| `npm run audit` | auditoria |
 
-Se `pnpm` não estiver no PATH, rodar o binário de cada ferramenta em `node_modules` e declarar que a auditoria ficou `NÃO VALIDADO`.
+Se `npm` não estiver no PATH, rodar o binário de cada ferramenta em `node_modules` e declarar que a verificação ficou `NÃO VALIDADO`.
 
 ## Estado
-Fases 0 (parcial: falta Linux), 1 e 2 feitas; a Fase 2 espera CI verde no GitHub. Próxima: Fase 3 (contrato, coletor, instalação; US-09 a US-13). `packages/contract` e `packages/collector` ainda são esqueletos. Conferir o plano §3 antes de confiar neste resumo.
+Fases 0 (parcial: falta Linux), 1 e 2 feitas; a Fase 2 espera CI verde no GitHub. Próxima: Fase 3 (contrato, coletor, instalação; US-09 a US-13). `src/contract` e `src/collector` ainda são esqueletos. Conferir o plano §3 antes de confiar neste resumo.
 
 ## Como trabalhar aqui
 A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.

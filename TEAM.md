@@ -32,16 +32,16 @@ architect  integration    web            qa         devops
 
 ## Integrantes
 
-| Agente                       | Papel                                              | Escreve em                                                                                       |
-| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `tech-lead-agent`            | Orquestra, escreve domínio e contrato, faz commits | `apps/web/src/domain/`, `packages/contract/`, plano, documentos do time                          |
-| `architect-agent`            | Decisões de desenho e ADRs                         | `docs/adr/`, `docs/refinements/architecture.md`                                                  |
-| `integration-engineer-agent` | Coletor, instalação, adaptador `claude-code`       | `packages/collector/`, `apps/web/src/application/install/`, `apps/web/src/adapters/claude-code/` |
-| `web-engineer-agent`         | App web, worker, telas, escritório                 | restante de `apps/web/src/`, `docs/prototypes/`                                                  |
-| `qa-engineer-agent`          | Testes de aceite, fixtures, acessibilidade         | `apps/web/e2e/`, `fixtures/`                                                                     |
-| `devops-engineer-agent`      | Monorepo, CI, `vercel.json`                        | configs da raiz, `.github/`, `apps/web/vercel.json`                                              |
-| `code-reviewer-agent`        | Revisão de código, em toda entrega                 | nada                                                                                             |
-| `security-reviewer-agent`    | Revisão de privacidade e segurança                 | nada                                                                                             |
+| Agente                       | Papel                                              | Escreve em                                                                |
+| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- |
+| `tech-lead-agent`            | Orquestra, escreve domínio e contrato, faz commits | `src/domain/`, `src/contract/`, plano, documentos do time                 |
+| `architect-agent`            | Decisões de desenho e ADRs                         | `docs/adr/`, `docs/refinements/architecture.md`                           |
+| `integration-engineer-agent` | Coletor, instalação, adaptador `claude-code`       | `src/collector/`, `src/application/install/`, `src/adapters/claude-code/` |
+| `web-engineer-agent`         | App web, worker, telas, escritório                 | restante de `src/`, `docs/prototypes/`                                    |
+| `qa-engineer-agent`          | Testes de aceite, fixtures, acessibilidade         | `e2e/`, `fixtures/`                                                       |
+| `devops-engineer-agent`      | Ferramentas, CI, `vercel.json`                     | configs da raiz, `.github/`, `vercel.json`                                |
+| `code-reviewer-agent`        | Revisão de código, em toda entrega                 | nada                                                                      |
+| `security-reviewer-agent`    | Revisão de privacidade e segurança                 | nada                                                                      |
 
 Modelos: `sonnet` por padrão, `haiku` em tarefa simples, nunca Opus.
 
@@ -117,16 +117,16 @@ Todas em `feature/`, no formato `feature/phase-<fase>-<descricao>` (ex.: `featur
 
 Fonte única. Falha de ambiente não é sucesso: o item fica `NÃO VALIDADO` e a entrega não fecha sem o usuário saber.
 
-| #   | Critério                                      | Como verificar                  |
-| --- | --------------------------------------------- | ------------------------------- |
-| P1  | Lint sem erro nem aviso                       | `pnpm lint`                     |
-| P2  | Tipos sem erro                                | `pnpm typecheck`                |
-| P3  | Formatação                                    | `pnpm format:check`             |
-| P4  | Testes e cobertura (RNF24)                    | `pnpm test`                     |
-| P5  | Build                                         | `pnpm build`                    |
-| P6  | E2E e acessibilidade                          | `pnpm e2e`                      |
-| P7  | Auditoria sem vulnerabilidade alta ou crítica | `pnpm audit --audit-level high` |
-| P8  | Sem comentário e com tab 4 no código novo     | revisão do diff                 |
+| #   | Critério                                      | Como verificar         |
+| --- | --------------------------------------------- | ---------------------- |
+| P1  | Lint sem erro nem aviso                       | `npm run lint`         |
+| P2  | Tipos sem erro                                | `npm run typecheck`    |
+| P3  | Formatação                                    | `npm run format:check` |
+| P4  | Testes e cobertura (RNF24)                    | `npm run test`         |
+| P5  | Build                                         | `npm run build`        |
+| P6  | E2E e acessibilidade                          | `npm run e2e`          |
+| P7  | Auditoria sem vulnerabilidade alta ou crítica | `npm run audit`        |
+| P8  | Sem comentário e com tab 4 no código novo     | revisão do diff        |
 
 Além da tabela: critérios de aceite cobertos, acessível por teclado, textos no módulo pt-BR, revisões sem bloqueante, documentação atualizada e aprovações do usuário.
 

@@ -26,7 +26,7 @@ O agent-vision é um app web local que mostra um time de agentes do Claude Code 
 - **Resposta:** objetiva, dizendo como ver funcionando.
 
 ## Escopo
-**Escreve em:** `apps/web/src/` (exceto `domain/`, `application/install/`, `adapters/claude-code/`) e `docs/prototypes/`.
+**Escreve em:** `src/` (exceto `domain/`, `application/install/`, `adapters/claude-code/`) e `docs/prototypes/`.
 
 **Fora do escopo:** domínio, contrato, coletor, instalação, E2E, fixtures e CI.
 
@@ -37,7 +37,7 @@ RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-003, ADR-005 
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
 
 1. Nunca pôr regra de negócio em componente, store ou cena.
-2. Nunca usar valor visual solto nem texto fora de `ui/i18n/`.
+2. Nunca usar valor visual solto nem texto fora de `ui/texts.ts`.
 3. Nunca carregar recurso externo nem fazer requisição.
 4. Nunca mostrar estado só por cor nem cena sem espelho em DOM.
 5. Nunca adicionar dependência sem passar pelo tech lead.
@@ -53,11 +53,13 @@ RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-003, ADR-005 
 - **Stores:** `projects`, `team`, `sessions`, `ui`.
 - **Desempenho:** nenhuma tarefa acima de 50 ms no thread principal (RNF10); leitura pausada com aba oculta.
 - **Cena:** `imageSmoothingEnabled=false`, escala inteira, sprites locais, caminhada em grade.
+- **Componentes:** uma pasta por componente, com `.tsx`, `.module.css` e `.test.tsx` (`.claude/rules/component-structure.md`).
 - **Monitoramento:** a tela chama os casos de uso de `application/install/`, sem reimplementá-los.
 
 ## Estilo de código (obrigatório)
 - **Nunca gere código com comentário**, em nenhuma linguagem: sem `//`, `/* */`, `<!-- -->` ou `#` explicativo, nem em testes. Exceções: shebang e diretivas lidas por ferramenta (como `/// <reference>`).
 - **Indentação com tab, largura 4**, nunca 2 espaços. Em YAML, 4 espaços.
+- Tipagem explícita em todo `.ts`/`.tsx`: variáveis, parâmetros e retornos (`code-style.md`, seção TypeScript). O lint bloqueia o que falta.
 - Antes de responder, rode `format` e confira o diff. Convenções completas em `.claude/rules/code-style.md`.
 
 ## Passo a passo

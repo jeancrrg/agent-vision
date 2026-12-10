@@ -1,6 +1,6 @@
 # agent-vision: arquitetura
 
-> Versão 2.5 · 2026-12-10 · Status: **aprovado**
+> Versão 2.6 · 2026-12-10 · Status: **aprovado**
 > Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
 
 ## 1. Visão geral
@@ -115,7 +115,7 @@ Uma linha por evento, UTF-8, JSON compacto.
 | `auto` | boolean | request | Pedido gerado pelo sistema |
 | `reason` | string | session_* | Origem ou motivo do fim |
 
-O schema fica em `packages/contract` (TypeScript + Zod para o app; JSON Schema gerado para documentação). O coletor valida com um verificador próprio mínimo, para continuar sem dependências.
+O schema fica em `src/contract` (TypeScript + Zod para o app; JSON Schema gerado para documentação). O coletor valida com um verificador próprio mínimo, para continuar sem dependências.
 
 **Correlação `agent_call` → `agent_start`:** ao vivo, a primeira chamada pendente do mesmo `agentType` (fila FIFO) fornece descrição e chamador. Quando chega o `agent_link`, o par `toolUseId` + `agentId` substitui a suposição. Em primeiro plano ele só chega no fim da chamada.
 
@@ -123,7 +123,7 @@ O schema fica em `packages/contract` (TypeScript + Zod para o app; JSON Schema g
 
 ### 4.1 Camadas (arquitetura hexagonal)
 ```
-apps/web/src/
+src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
 │   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
@@ -137,7 +137,7 @@ apps/web/src/
 ├── ui/
 │   ├── kit/           # componentes base do design system
 │   ├── tokens/        # design tokens (CSS custom properties), temas claro e escuro
-│   ├── i18n/          # textos pt-BR centralizados
+│   ├── texts.ts       # textos pt-BR centralizados
 │   ├── viz/           # SVG: árvore, sequência e linha do tempo
 │   ├── scene/         # escritório em Canvas 2D (ADR-016)
 │   └── screens/       # telas por rota
@@ -245,22 +245,27 @@ Desinstalar segue o mesmo caminho com prévia e confirmação.
 - Conteúdo lido dos arquivos é sempre exibido como texto (sem `dangerouslySetInnerHTML`; instruções em Markdown renderizadas com sanitização).
 
 ## 8. Repositório
+Um único pacote npm na raiz (ADR-018), sem workspaces.
 ```
 agent-vision/
-├── CLAUDE.md                 # entrada do time de agentes de desenvolvimento (implementation-plan.md §8)
-├── .claude/                  # settings.json, agents/, rules/, skills/ do time de desenvolvimento
-├── apps/web/                 # SPA (Vite)
-│   ├── src/                  # camadas descritas em §4.1
-│   ├── e2e/                  # testes Playwright (jornadas das histórias) e axe
-│   └── vercel.json           # cabeçalhos e cache (ADR-015)
-├── packages/contract/        # tipos, schemas Zod e JSON Schema dos eventos
-├── packages/collector/       # fonte do coletor + testes; build gera collector.mjs
-├── fixtures/                 # eventos e agentes de exemplo, sintéticos e anonimizados
+├── CLAUDE.md · TEAM.md · LICENSE
+├── package.json · package-lock.json · .nvmrc
+├── index.html                    # página única
+├── src/                          # SPA (Vite) e código compartilhado
+│   ├── ui/ · application/ · domain/ · ports/ · adapters/ · main.tsx   # camadas de §4.1
+│   ├── contract/                 # tipos, schemas Zod e JSON Schema dos eventos
+│   └── collector/                # fonte do coletor + testes; o build gera collector.mjs
+├── e2e/                          # testes Playwright (jornadas das histórias) e axe
+├── fixtures/                     # eventos e agentes de exemplo, sintéticos e anonimizados
+├── csp.ts · vercel.json          # CSP do build e cabeçalhos (ADR-015)
+├── vite.config.ts · vitest.config.ts · playwright.config.ts · eslint.config.js
+├── tsconfig.json · tsconfig.node.json
 ├── docs/
-│   ├── refinements/          # requisitos, arquitetura, plano, relatório do spike
-│   ├── adr/                  # decisões de arquitetura
-│   ├── user-stories/         # épicos e histórias
-│   └── prototypes/           # protótipos de baixa fidelidade (Fase 2)
-└── .github/workflows/        # CI
+│   ├── refinements/              # requisitos, arquitetura, plano, relatório do spike
+│   ├── adr/                      # decisões de arquitetura
+│   ├── user-stories/             # épicos e histórias
+│   ├── design/                   # tokens, robôs e telas
+│   └── prototypes/               # protótipos de baixa fidelidade (Fase 2)
+└── .github/workflows/            # CI
 ```
-Gerenciador: pnpm workspaces. Build: Vite (web) e esbuild (coletor).
+Gerenciador: npm. Build: Vite; esbuild para gerar o coletor (Fase 3).

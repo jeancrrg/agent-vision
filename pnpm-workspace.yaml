@@ -1,9 +1,0 @@
-packages:
-    - apps/*
-    - packages/*
-
-savePrefix: ''
-engineStrict: true
-
-overrides:
-    '@types/node': 22.20.7

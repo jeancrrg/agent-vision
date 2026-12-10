@@ -1,7 +1,7 @@
 ---
 paths:
-  - "apps/web/src/domain/**"
-  - "packages/contract/**"
+  - "src/domain/**"
+  - "src/contract/**"
 ---
 
 # Domínio com TDD
