@@ -1,6 +1,6 @@
 # ADR-005: Atualização por leitura incremental periódica
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 A tela ao vivo precisa refletir eventos em até 3 s (RNF07). A File System Access API não tem notificação de mudança estável em todos os navegadores suportados.

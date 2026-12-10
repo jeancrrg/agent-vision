@@ -1,6 +1,6 @@
 # ADR-015: Hospedagem na Vercel
 
-**Status:** Proposto · 2026-12-10 · Provedor escolhido: **Vercel**
+**Status:** Aceito · 2026-12-10 · Provedor escolhido: **Vercel**
 
 ## Contexto
 O app é estático (ADR-001) e exige HTTPS (requisito da File System Access API). A hospedagem só entrega HTML, JS e CSS na primeira visita; a leitura das pastas do projeto acontece inteira no navegador. A CSP deve valer por cabeçalho, e o deploy só pode acontecer depois de lint, testes e auditoria (RNF29).

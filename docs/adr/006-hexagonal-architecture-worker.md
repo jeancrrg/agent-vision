@@ -1,6 +1,6 @@
 # ADR-006: Arquitetura hexagonal com Web Worker
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 As regras centrais (projeção de sessões, árvore e sequência de chamadas, métricas) precisam de testes rápidos e confiáveis. O acesso a arquivos depende de uma API de navegador difícil de simular. O processamento de históricos grandes não pode travar a interface (RNF10).

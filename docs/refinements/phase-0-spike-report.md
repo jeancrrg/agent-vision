@@ -22,7 +22,7 @@
 4. **Segundo plano é o padrão:** chamadas sem `run_in_background` rodaram em segundo plano (`s1`, `s4`). O `Stop` dispara com agentes ainda em execução (`background_tasks`), então `turn_stop` não significa que os agentes terminaram.
 5. **`prompt_id`** vem nos eventos a partir do primeiro pedido e serve para agrupar por "Pedido N". Agentes mantêm o `prompt_id` do pedido que os chamou; a notificação automática cria um novo.
 6. **Sessão interrompida à força** (`s5`): não há `SubagentStop`, `Stop` nem `SessionEnd`. O estado "sem sinal" (RN-05) é necessário. Interrupção com Ctrl+C não foi testada.
-7. **Tokens:** o transcript repete `usage` em várias linhas da mesma mensagem; deduplicar por `message.id`.
+7. **Tokens:** o transcript repete `usage` em várias linhas da mesma mensagem; deduplicar por `message.id` (RN-08 atualizada).
 8. **`agent-<id>.meta.json`** (ao lado do transcript) traz `toolUseId` e `parentAgentId`, mas não existe no momento do `SubagentStart` e é formato interno. Não depender dele.
 
 ## 3. Como reproduzir

@@ -1,9 +1,10 @@
 # agent-vision: especificação de requisitos
 
-> Versão 2.1 · 2026-12-10 · Status: **em revisão** (aguarda aprovação para iniciar a Fase 2)
+> Versão 2.4 · 2026-12-10 · Status: **aprovado**
 > Arquitetura em [`architecture.md`](architecture.md), plano em [`implementation-plan.md`](implementation-plan.md), decisões em [`adr/`](../adr/), histórias em [`user-stories/`](../user-stories/).
 > Documento escrito do zero. Não usa código, telas nem times de agentes de outros projetos como referência.
 > 2.1: fluxo esperado e aderência saíram do MVP. Quem confere se o orquestrador chamou os agentes certos é o próprio usuário, olhando a visualização.
+> 2.4: escritório virtual em pixel art entra no MVP (ADR-016); contrato ganha o evento `agent_link` (Fase 0).
 
 ## 1. Visão do produto
 
@@ -16,7 +17,7 @@ Quem trabalha com um time de agentes (um orquestrador que delega para subagentes
 4. Ao longo do tempo, quais agentes são mais usados e quais nunca são chamados.
 
 ### 1.2 Proposta
-O agent-vision é uma aplicação web que roda no navegador e lê uma pasta de projeto no computador do usuário. Mostra o time de agentes, acompanha as sessões ao vivo (árvore e sequência de chamadas do orquestrador) e guarda o histórico. O usuário observa e tira as próprias conclusões; o app não julga se o orquestrador agiu certo. Nenhum dado sai do computador do usuário.
+O agent-vision é uma aplicação web que roda no navegador e lê uma pasta de projeto no computador do usuário. Mostra o time de agentes como robôs num escritório virtual, acompanha as sessões ao vivo (cena do escritório, árvore e sequência de chamadas do orquestrador) e guarda o histórico. O usuário observa e tira as próprias conclusões; o app não julga se o orquestrador agiu certo. Nenhum dado sai do computador do usuário.
 
 ### 1.3 Objetivos mensuráveis do MVP
 | ID | Objetivo | Métrica de sucesso |
@@ -101,6 +102,13 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | RF21 | Mostrar tokens de cada chamada assim que ela termina, e o total da sessão | M | US-16 |
 | RF22 | Mostrar o estado "sem sinal" (RN-05) | M | US-17 |
 
+### 4.6a Escritório virtual
+| ID | Requisito | Prior. | História |
+|---|---|---|---|
+| RF29 | Mostrar na aba Ao vivo uma cena de escritório em pixel art: orquestrador e um robô por agente, com aparência determinística pelo nome e estado visível (ativo, concluído, aguardando, nunca chamado, sem sinal) | M | US-23 |
+| RF30 | Mostrar a delegação na cena: agente chamado vai à mesa de reunião, linha do chamador ao chamado enquanto a chamada dura, balões com a descrição e etiquetas com estado e tempo | M | US-24 |
+| RF31 | Sincronizar a seleção entre cena, árvore e sequência | S | US-23 |
+
 ### 4.6 Histórico e análise
 | ID | Requisito | Prior. | História |
 |---|---|---|---|
@@ -158,6 +166,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | RNF20 | WCAG 2.2 nível AA: contraste, navegação completa por teclado, foco visível, leitor de tela nos estados principais |
 | RNF21 | Estados (ativo, concluído, sem sinal) nunca dependem só de cor: sempre ícone e texto |
 | RNF22 | Largura mínima de 1280 px; modo apresentação pensado para 1920 px |
+| RNF30 | A cena é decorativa para leitores de tela: tudo que ela mostra existe também em DOM acessível; com `prefers-reduced-motion`, caminhadas viram mudança direta de posição |
 
 ### 5.6 Manutenibilidade
 | ID | Requisito |
@@ -184,8 +193,8 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | **RN-04** Chamada válida | Uma chamada só existe se houver `agent_start` com tipo de agente preenchido. `agent_stop` sem início correspondente é descartado (agentes internos do Claude Code) |
 | **RN-05** Sem sinal | Chamada com `agent_start` e sem `agent_stop` fica "sem sinal" quando a sessão fica inativa ou quando passam 15 minutos sem nenhum evento da sessão. Se o término chegar depois, o estado volta a "concluída". O limite é configurável |
 | **RN-06** Orquestrador | A sessão principal aparece com o nome de exibição definido pelo usuário para o projeto (RF09), salvo no navegador; sem definição, "Orquestrador" |
-| **RN-07** Campos permitidos | O coletor grava apenas: versão, id do evento, horário, origem, sessão, tipo do evento, id e tipo do agente, id do chamador, descrição curta da chamada (até 200 caracteres), modelo, tokens, marca `auto`, motivo de início/fim de sessão e versão do coletor. Todo o resto é descartado antes de gravar |
-| **RN-08** Tokens | Tokens de uma chamada = soma do uso das mensagens do transcript do agente, contando cada `requestId` uma vez. Tokens do orquestrador = mesmo cálculo no transcript principal, sem os subagentes. Entrada, saída, leitura e escrita de cache aparecem separadas |
+| **RN-07** Campos permitidos | O coletor grava apenas: versão, id do evento, horário, origem, sessão, tipo do evento, id e tipo do agente, id do chamador, descrição curta da chamada (até 200 caracteres), modelo, tokens, id do pedido, id da chamada de ferramenta, marca `auto`, motivo de início/fim de sessão e versão do coletor. Todo o resto é descartado antes de gravar |
+| **RN-08** Tokens | Tokens de uma chamada = soma do uso das mensagens do transcript do agente, contando cada mensagem (`message.id`) uma vez. Tokens do orquestrador = mesmo cálculo no transcript principal, sem os subagentes. Entrada, saída, leitura e escrita de cache aparecem separadas |
 | **RN-09** Instalação | O app só **acrescenta** entradas de hook, identificadas pelo caminho `.agent-vision/collector`. Nunca altera nem remove entradas de terceiros. Desinstalar remove só as entradas identificadas |
 | **RN-10** Versionamento | Os agentes são do repositório. `.agent-vision/events/` e o log de erros são locais (vão para o `.gitignore`). `collector.mjs` pode ir para o git |
 | **RN-11** Compatibilidade de eventos | Eventos de versão maior desconhecida são ignorados e contados no diagnóstico; o app avisa que precisa ser atualizado |

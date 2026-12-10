@@ -1,6 +1,6 @@
 # agent-vision: arquitetura
 
-> Versão 2.1 · 2026-12-10 · Status: **em revisão**
+> Versão 2.4 · 2026-12-10 · Status: **aprovado**
 > Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
 
 ## 1. Visão geral
@@ -8,7 +8,7 @@
 Dois artefatos, sem servidor de aplicação:
 
 1. **Coletor**: script Node.js sem dependências, instalado pelo app dentro do projeto. O Claude Code o executa a cada hook e ele grava eventos em JSONL.
-2. **App web**: site estático (SPA) que lê a pasta do projeto pela File System Access API, reconstrói as sessões a partir dos eventos e mostra time, ao vivo (árvore e sequência de chamadas) e histórico.
+2. **App web**: site estático (SPA) que lê a pasta do projeto pela File System Access API, reconstrói as sessões a partir dos eventos e mostra time, ao vivo (escritório virtual, árvore e sequência de chamadas) e histórico.
 
 O único canal entre os dois é o sistema de arquivos do projeto.
 
@@ -60,9 +60,9 @@ flowchart LR
 |---|---|---|
 | `SessionStart` | `session_start` | Origem: novo, retomado, limpo |
 | `UserPromptSubmit` | `request` | Texto descartado; só a marca `auto` |
-| `PreToolUse` (matcher da ferramenta de agentes) | `agent_call` | `subagent_type` e `description` (cortada em 200 caracteres) |
-| `PostToolUse` (matcher `Agent`) | a definir na Fase 1 | Liga `tool_use_id` ao `agent_id`; confirma o chamador ([relatório](phase-0-spike-report.md)) |
-| `SubagentStart` | `agent_start` | `agent_id`, `agent_type`; o chamador vem do `PreToolUse` correlacionado |
+| `PreToolUse` (matcher `Agent`) | `agent_call` | `tool_use_id`, `subagent_type`, `description` (até 200 caracteres) e chamador (`agent_id` de quem chama; ausente = orquestrador) |
+| `PostToolUse` (matcher `Agent`) | `agent_link` | Liga `tool_use_id` ao `agent_id` do chamado ([relatório](phase-0-spike-report.md)) |
+| `SubagentStart` | `agent_start` | `agent_id`, `agent_type`; não traz o chamador |
 | `SubagentStop` | `agent_stop` | Tokens do transcript do agente |
 | `Stop` | `turn_stop` | Tokens do orquestrador até o momento |
 | `SessionEnd` | `session_end` | Motivo do fim |
@@ -103,10 +103,12 @@ Uma linha por evento, UTF-8, JSON compacto.
 | `source` | string | sim | Ferramenta de origem (`claude-code`) |
 | `collector` | semver | sim | Versão do coletor |
 | `session` | string | sim | Id da sessão |
-| `event` | enum | sim | `session_start`, `request`, `agent_call`, `agent_start`, `agent_stop`, `turn_stop`, `session_end` |
-| `agentId` | string | agent_* | Id da chamada |
+| `event` | enum | sim | `session_start`, `request`, `agent_call`, `agent_link`, `agent_start`, `agent_stop`, `turn_stop`, `session_end` |
+| `agentId` | string | agent_link, agent_start, agent_stop | Id da chamada |
 | `agentType` | string | agent_* | Nome do agente |
-| `callerId` | string\|null | agent_start | `null` = orquestrador |
+| `toolUseId` | string | agent_call, agent_link | Id da chamada de ferramenta |
+| `promptId` | string | não | Id do pedido que originou o evento |
+| `callerId` | string\|null | agent_call | `null` = orquestrador |
 | `description` | string | agent_call | Até 200 caracteres |
 | `model` | string | não | Modelo informado |
 | `tokens` | objeto\|null | agent_stop, turn_stop | `input`, `output`, `cacheRead`, `cacheWrite` |
@@ -115,7 +117,7 @@ Uma linha por evento, UTF-8, JSON compacto.
 
 O schema fica em `packages/contract` (TypeScript + Zod para o app; JSON Schema gerado para documentação). O coletor valida com um verificador próprio mínimo, para continuar sem dependências.
 
-**Correlação `agent_call` → `agent_start`:** dentro da sessão, a primeira chamada pendente do mesmo `agentType` (fila FIFO). Isso liga a descrição à chamada.
+**Correlação `agent_call` → `agent_start`:** ao vivo, a primeira chamada pendente do mesmo `agentType` (fila FIFO) fornece descrição e chamador. Quando chega o `agent_link`, o par `toolUseId` + `agentId` substitui a suposição. Em primeiro plano ele só chega no fim da chamada.
 
 ## 4. App web
 
@@ -137,6 +139,7 @@ apps/web/src/
 │   ├── tokens/        # design tokens (CSS custom properties), temas claro e escuro
 │   ├── i18n/          # textos pt-BR centralizados
 │   ├── viz/           # SVG: árvore, sequência e linha do tempo
+│   ├── scene/         # escritório em Canvas 2D (ADR-016)
 │   └── screens/       # telas por rota
 └── main.tsx           # composição: liga adaptadores às portas
 ```
@@ -198,7 +201,7 @@ sequenceDiagram
 |---|---|---|
 | `#/` | Projetos (lista, adicionar, reautorizar) | RF01–RF04 |
 | `#/p/:id/time` | Time (cartões, detalhe do agente, nome do orquestrador) | RF05–RF09 |
-| `#/p/:id/ao-vivo` | Sessões ativas: árvore e sequência de chamadas | RF18–RF22 |
+| `#/p/:id/ao-vivo` | Sessões ativas: escritório, árvore e sequência de chamadas | RF18–RF22, RF29–RF31 |
 | `#/p/:id/historico` | Lista de sessões com filtros | RF23, RF26 |
 | `#/p/:id/sessao/:sid` | Linha do tempo, árvore, sequência, tokens | RF24 |
 | `#/p/:id/resumo` | Resumo do time | RF25 |
@@ -206,7 +209,7 @@ sequenceDiagram
 | `?apresentacao=1` | Modo apresentação em qualquer rota | RF27 |
 
 ### 4.6 Interface visual
-Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema, sem carregamento externo.
+Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`design-plan.md`](../design/design-plan.md).
 
 ## 5. Instalação do monitoramento
 ```mermaid

@@ -1,6 +1,6 @@
 # ADR-010: Privacidade por padrão
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 Os payloads dos hooks trazem o prompt completo, a última resposta do assistente e as entradas das ferramentas. Projetos podem conter código e dados sensíveis.

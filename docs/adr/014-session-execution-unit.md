@@ -1,6 +1,6 @@
 # ADR-014: Sessão como unidade de execução
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 O histórico, a linha do tempo e os totais de tokens precisam de uma unidade de agrupamento. Opções: cada pedido do usuário ou a sessão inteira do Claude Code. O hook não informa quando uma "tarefa" começa ou termina, e pedidos de continuação ("pode seguir", "corrija isso") fazem parte do mesmo trabalho.

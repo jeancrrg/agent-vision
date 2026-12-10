@@ -1,6 +1,6 @@
 # ADR-004: Contrato de eventos neutro em JSONL versionado
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 O coletor e o app evoluem separadamente: um projeto pode ter um coletor antigo e o app novo. No futuro, outras ferramentas (Copilot, Codex) devem gerar os mesmos eventos. Subagentes em paralelo escrevem ao mesmo tempo.
