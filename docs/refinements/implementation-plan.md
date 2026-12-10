@@ -1,9 +1,10 @@
 # agent-vision: plano de implementação
 
-> Versão 2.2 · 2026-12-10 · Status: **em revisão**
+> Versão 2.3 · 2026-12-10 · Status: **em revisão**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
+> 2.3: MVP apenas para navegadores em Windows e Linux; macOS fica para depois.
 
 ## 1. Documentos
 
@@ -30,7 +31,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Criar do zero um projeto sandbox (`sandbox/`) com um time sintético mínimo: orquestrador e três agentes fictícios (ex.: `alpha`, `beta`, `gamma`).
 - Registrar hooks manualmente com um script descartável que grava o payload bruto de cada hook.
 - Exercitar: sessão simples, agentes em paralelo, agente em segundo plano, subagente chamando subagente, sessão interrompida, pasta não confiável.
-- Repetir em Windows, macOS e Linux (P-06).
+- Repetir em Windows e Linux (P-06).
 - Anonimizar os payloads e salvá-los como fixtures iniciais.
 
 **Entregas:** relatório `docs/refinements/phase-0-spike-report.md` (premissa, resultado, evidência); fixtures em `fixtures/hooks/`; ajustes nos requisitos e ADRs se alguma premissa falhar.
@@ -99,13 +100,13 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 ### Fase 7: endurecimento e publicação
 - Auditoria de acessibilidade (axe + revisão manual com teclado e leitor de tela).
 - Auditoria de privacidade: inspeção de rede em todas as telas; revisão do coletor contra RN-07.
-- Testes de desempenho (RNF06 a RNF10) e roteiro manual §6 em Windows, macOS e Linux.
+- Testes de desempenho (RNF06 a RNF10) e roteiro manual §6 em Windows e Linux.
 - Deploy de produção na Vercel pela `main`, domínio definido em Q4 (próprio ou `*.vercel.app`), teste de rollback para a versão anterior, página "Como funciona" e guia de instalação.
 
 **Saída:** todos os RNFs verificados; roteiro §6 aprovado; versão 1.0 publicada.
 
 ### Depois do MVP
-Fluxo esperado e avaliação automática de aderência (base em ADR-008 e ADR-009, descartados por ora); outras fontes (Copilot, Codex) via novo adaptador; importação de sessões antigas; acesso de outro dispositivo e compartilhamento (exigem backend, ver ADR-001); custo em moeda; `FileSystemObserver` no lugar do polling.
+Suporte a macOS; fluxo esperado e avaliação automática de aderência (base em ADR-008 e ADR-009, descartados por ora); outras fontes (Copilot, Codex) via novo adaptador; importação de sessões antigas; acesso de outro dispositivo e compartilhamento (exigem backend, ver ADR-001); custo em moeda; `FileSystemObserver` no lugar do polling.
 
 ## 4. Rastreabilidade
 

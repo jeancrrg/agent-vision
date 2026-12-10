@@ -61,12 +61,13 @@ flowchart LR
 | `SessionStart` | `session_start` | Origem: novo, retomado, limpo |
 | `UserPromptSubmit` | `request` | Texto descartado; só a marca `auto` |
 | `PreToolUse` (matcher da ferramenta de agentes) | `agent_call` | `subagent_type` e `description` (cortada em 200 caracteres) |
-| `SubagentStart` | `agent_start` | `agent_id`, `agent_type`, chamador |
+| `PostToolUse` (matcher `Agent`) | a definir na Fase 1 | Liga `tool_use_id` ao `agent_id`; confirma o chamador ([relatório](phase-0-spike-report.md)) |
+| `SubagentStart` | `agent_start` | `agent_id`, `agent_type`; o chamador vem do `PreToolUse` correlacionado |
 | `SubagentStop` | `agent_stop` | Tokens do transcript do agente |
 | `Stop` | `turn_stop` | Tokens do orquestrador até o momento |
 | `SessionEnd` | `session_end` | Motivo do fim |
 
-Comando registrado: `node "$CLAUDE_PROJECT_DIR/.agent-vision/collector.mjs" <Hook>`, com `timeout: 5`. A forma exata no Windows depende da premissa P-06.
+Comando registrado, sem shell (Fase 0, P-06): `"command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.agent-vision/collector.mjs", "<Hook>"]`, com `timeout: 5`. Validado no Windows; Linux pendente.
 
 ### 2.2 Pipeline interno
 ```

@@ -1,0 +1,2 @@
+# Raw hook payloads: contain local paths and prompts, never commit
+.spike/

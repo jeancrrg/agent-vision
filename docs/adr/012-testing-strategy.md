@@ -11,7 +11,7 @@
 | Componentes | Vitest + Testing Library | Estados de tela (vazio, erro, carregando, dados) | Estados principais cobertos |
 | Ponta a ponta | Playwright + adaptador `fs-memory` | Jornadas das histórias M | Uma jornada por épico |
 | Acessibilidade | axe-core no Playwright | Todas as rotas | 0 violações sérias |
-| Manual | Roteiro em [`implementation-plan.md`](../refinements/implementation-plan.md) §6 | Claude Code real nos três sistemas | Antes de cada publicação |
+| Manual | Roteiro em [`implementation-plan.md`](../refinements/implementation-plan.md) §6 | Claude Code real em Windows e Linux | Antes de cada publicação |
 
 - Fixtures em `fixtures/`, todas sintéticas: projetos de exemplo criados para o teste, sem dados de projetos reais.
 - Relógio injetado (`Clock`) para testar "sem sinal" e inatividade.

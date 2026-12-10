@@ -148,7 +148,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | ID | Requisito |
 |---|---|
 | RNF16 | Navegador: Chrome e Edge desktop, duas últimas versões estáveis |
-| RNF17 | Sistemas: Windows 10+, macOS 13+, Linux |
+| RNF17 | Sistemas: Windows 10+ e Linux (macOS fora do MVP) |
 | RNF18 | Coletor: Node.js 18+ (já exigido pelo Claude Code) e versão mínima do Claude Code documentada na instalação |
 
 ### 5.5 Usabilidade e acessibilidade
@@ -206,4 +206,4 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | P-03 | O transcript do agente está completo no instante do `SubagentStop` | Spike da Fase 0 |
 | P-04 | Hooks rodam em pasta ainda não marcada como confiável, ou o app precisa orientar o usuário | Spike da Fase 0 |
 | P-05 | É possível reconhecer pedido automático sem gravar o texto do prompt | Spike da Fase 0 |
-| P-06 | O comando do hook funciona igual em Windows, macOS e Linux | Spike da Fase 0 nos três sistemas |
+| P-06 | O comando do hook funciona igual em Windows e Linux | Spike da Fase 0 nos dois sistemas |
