@@ -181,7 +181,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | ID | Requisito |
 |---|---|
 | RNF28 | Build estático único (HTML, JS, CSS), publicável em qualquer hospedagem estática com HTTPS |
-| RNF29 | Deploy automático na Vercel a partir da branch principal, depois de testes, lint e auditoria; prévia a cada pull request (ADR-015) |
+| RNF29 | Deploy na Vercel somente depois do MVP completo e aprovado pelo usuário, executado manualmente por ele (plano §9, ADR-015). Nenhum deploy automático, nem de prévia |
 
 ## 6. Regras de negócio
 

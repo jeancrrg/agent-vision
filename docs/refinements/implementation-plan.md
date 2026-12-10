@@ -1,11 +1,12 @@
 # agent-vision: plano de implementação
 
-> Versão 2.4 · 2026-12-10 · Status: **aprovado**
+> Versão 2.5 · 2026-12-10 · Status: **aprovado**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
 > 2.3: MVP apenas para navegadores em Windows e Linux; macOS fica para depois.
 > 2.4: escritório virtual no MVP (ADR-016, Fase 5b); especificação aprovada.
+> 2.5: deploy na Vercel só ao fim do MVP, depois da aprovação do usuário, e feito por ele (§9).
 
 ## 1. Documentos
 
@@ -18,7 +19,7 @@
 | Este arquivo | Fases, entregas, critérios de saída, rastreabilidade, riscos, verificação e time de agentes de desenvolvimento |
 
 ## 2. Resumo da solução
-- Site estático (React + TypeScript), sem backend, hospedado na Vercel (ADR-015); abre no Chrome ou Edge e lê a pasta do projeto pela File System Access API.
+- Site estático (React + TypeScript), sem backend, a ser hospedado na Vercel ao fim do MVP (ADR-015, §9); abre no Chrome ou Edge e lê a pasta do projeto pela File System Access API.
 - Um coletor Node.js sem dependências, instalado pelo próprio app como hook do Claude Code, grava eventos sem conteúdo sensível em `.agent-vision/events/`.
 - Um Web Worker lê os eventos de forma incremental e reconstrói as sessões: árvore de chamadas, sequência do orquestrador por pedido, tokens e estados.
 - Domínio puro e testado primeiro; interface com design system próprio.
@@ -52,17 +53,15 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Monorepo pnpm: `apps/web`, `packages/contract`, `packages/collector`, `fixtures/`.
 - TypeScript strict, ESLint (com regra de fronteiras entre camadas), Prettier, Vitest, Playwright, axe-core.
 - CI no GitHub Actions: lint, tipos, testes, auditoria, build.
-- Vercel (ADR-015):
-  - Criar o projeto na Vercel (plano Hobby) com diretório raiz `apps/web`, framework Vite, saída `dist`; desligar Analytics e Speed Insights.
-  - `apps/web/vercel.json` com: deploy automático por Git desativado; cabeçalhos `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`; cache `immutable` em `/assets/*` e `no-cache` em `index.html`.
-  - Secret `VERCEL_TOKEN` e variáveis `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` no GitHub.
-  - Workflow de deploy pela CLI (`vercel build` + `vercel deploy --prebuilt`), só depois do CI verde: prévia em cada pull request (link comentado no PR) e produção na `main`.
+- `apps/web/vercel.json` (ADR-015): cabeçalhos `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`; cache `immutable` em `/assets/*` e `no-cache` em `index.html`; deploy automático por Git desativado. **Nenhum deploy nesta fase** (§9).
 - Portas e adaptadores vazios (`ProjectFolder`, `Storage`, `Clock`, `EventSource`); adaptador `fs-memory` funcional.
 - Design tokens, tema claro e escuro, kit base (botão, cartão, badge, diálogo, tabela, abas).
 - Shell do app: rotas em hash, navegação, detecção de navegador sem suporte, CSP em `<meta>`.
 - Exportar do design system (`docs/design/`) os tokens (`tokens.md`) e as regras dos robôs (`robots.md`). As telas desenhadas substituem o protótipo de baixa fidelidade.
 
-**Saída:** CI verde; prévia da Vercel publicada a partir de um pull request; cabeçalhos conferidos na prévia (CSP presente, nenhuma requisição externa na aba Rede); teste E2E abre o app com pasta em memória; tokens exportados.
+**Saída:** CI verde; cabeçalhos do `vercel.json` conferidos no build local (CSP presente, nenhuma requisição externa); teste E2E abre o app com pasta em memória; tokens exportados.
+
+**Estado em 2026-12-10:** implementada e revisada; lint, tipos, formato, 113 testes, 48 E2E, build e auditoria passam no Windows. Pendente: CI verde no GitHub (depende de push aprovado).
 
 ### Fase 3: contrato, coletor e instalação
 **Histórias:** US-09 a US-13.
@@ -110,9 +109,11 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Auditoria de acessibilidade (axe + revisão manual com teclado e leitor de tela).
 - Auditoria de privacidade: inspeção de rede em todas as telas; revisão do coletor contra RN-07.
 - Testes de desempenho (RNF06 a RNF10) e roteiro manual §6 em Windows e Linux.
-- Deploy de produção na Vercel pela `main`, domínio definido em Q4 (próprio ou `*.vercel.app`), teste de rollback para a versão anterior, página "Como funciona" e guia de instalação.
+- Página "Como funciona" e guia de instalação.
+- Arquivo de licenças de terceiros em `dist` (MIT das dependências e OFL das fontes).
+- Aprovação do MVP pelo usuário; só então ele publica, seguindo o §9. Domínio definido em Q4.
 
-**Saída:** todos os RNFs verificados; roteiro §6 aprovado; versão 1.0 publicada.
+**Saída:** todos os RNFs verificados; roteiro §6 aprovado; MVP aprovado pelo usuário; versão 1.0 publicada por ele (§9).
 
 ### Depois do MVP
 Suporte a macOS; fluxo esperado e avaliação automática de aderência (base em ADR-008 e ADR-009, descartados por ora); outras fontes (Copilot, Codex) via novo adaptador; importação de sessões antigas; acesso de outro dispositivo e compartilhamento (exigem backend, ver ADR-001); custo em moeda; `FileSystemObserver` no lugar do polling.
@@ -209,7 +210,7 @@ Nomes de arquivos de `docs/` e de `.claude/` (agentes, regras e skills) seguem i
 | `integration-engineer-agent` | Tudo que toca o Claude Code e a máquina do usuário: **coletor** (normalização dos hooks, filtro de campos permitidos, cálculo de tokens, escrita em append, log de erros, build em arquivo único); **instalação** (mesclagem, remoção e detecção de estado em `settings.json`, backup, verificação de mudança concorrente); adaptador `claude-code` (leitura dos agentes `.md` e mapeamento dos eventos da fonte) | `packages/collector/`, `apps/web/src/application/install/`, `apps/web/src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `web-engineer-agent` | Tudo que roda no navegador fora do núcleo: **app web** (casos de uso, worker, adaptadores `fs-access`, `fs-memory` e `indexeddb`, telas, estado, rotas); **interface** (design tokens, kit de componentes, visualizações SVG da árvore, sequência e linha do tempo, protótipos, textos pt-BR, acessibilidade). Inclui a tela de Monitoramento, que chama os casos de uso de instalação | `apps/web/src/` (exceto `domain/`, `application/install/` e `adapters/claude-code/`), `docs/prototypes/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `qa-engineer-agent` | Transforma critérios de aceite em testes E2E (Playwright + `fs-memory`), mantém fixtures sintéticas, roda axe e o roteiro §6 | `apps/web/e2e/`, `fixtures/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `devops-engineer-agent` | Monorepo, ferramentas de lint e teste, GitHub Actions, Vercel e `vercel.json` | raiz do repositório (configs), `.github/`, `apps/web/vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `devops-engineer-agent` | Monorepo, ferramentas de lint e teste, GitHub Actions e `vercel.json`; não faz deploy | raiz do repositório (configs), `.github/`, `apps/web/vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `code-reviewer-agent` | Revisa o diff contra arquitetura, regras, testes e critérios de aceite; aponta achados com arquivo e linha | nenhum | Read, Grep, Glob, Bash | sonnet |
 | `security-reviewer-agent` | Revisa privacidade e segurança: RN-07, RNF01 a RNF05, CSP, caminhos de escrita, dependências novas | nenhum | Read, Grep, Glob, Bash | sonnet |
 
@@ -230,7 +231,7 @@ O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relaç
 6. **Corrigir:** achados voltam ao dono da área; repetir a revisão até não haver achado bloqueante.
 7. **Fechar:** o tech lead confere a definição de pronto (§8.7), faz o commit na branch da história e atualiza este plano.
 
-Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança de CI, build ou deploy, e na Fase 2 inteira.
+Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança de CI ou build, e na Fase 2 inteira.
 
 ### 8.5 Regras (`.claude/rules/`)
 
@@ -271,3 +272,26 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 - Ajustar descrições dos agentes quando o tech lead escolher o agente errado.
 
 **Estado em 2026-12-10:** a sessão inicia como `tech-lead-agent` e delegou aos outros 7 (teste em modo não interativo, com os subagentes forçados para haiku). Pendentes, porque dependem do código da Fase 2: história de teste (US-04), conferência de escopo e das regras com `paths`, e o defeito plantado na revisão.
+
+## 9. Publicação na Vercel (passo a passo, feito pelo usuário)
+
+**Quando:** somente depois de todo o MVP implementado e **aprovado pelo usuário**. Antes disso não há deploy, nem de prévia. Nenhum agente nem o CI publicam; quem executa os passos abaixo é o usuário (ADR-015).
+
+**Antes de começar**
+- Todas as fases concluídas, CI verde na `master` e roteiro §6 aprovado.
+- Conta na Vercel (plano Hobby, uso não comercial) e Node 22.
+
+**Passos**
+1. Atualizar a `master` local: `git checkout master` e `git pull`.
+2. Instalar a CLI: `npm install --global vercel@68.9.0`.
+3. Entrar na conta: `vercel login`.
+4. Na raiz do repositório, criar e vincular o projeto: `vercel link`.
+5. No painel da Vercel, em *Settings* do projeto: *Root Directory* `apps/web` (com a opção de incluir arquivos fora dele ligada), *Framework* Vite, *Output Directory* `dist`, Node 22.x.
+6. No painel, manter **Analytics** e **Speed Insights** desligados. Não conectar o repositório Git ao projeto.
+7. Baixar a configuração: `vercel pull --environment=production`.
+8. Gerar o build: `vercel build --prod`.
+9. Publicar: `vercel deploy --prebuilt --prod`.
+10. Conferir no endereço publicado, com a aba *Network* do DevTools aberta: cabeçalhos `Content-Security-Policy`, `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy` presentes; nenhuma requisição além dos arquivos do próprio site; o app abre no Chrome e no Edge.
+11. Se algo falhar, voltar à versão anterior: `vercel rollback`.
+
+A pasta `.vercel/` criada no vínculo é local e não vai para o git.

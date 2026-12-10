@@ -1,12 +1,12 @@
 ---
 name: devops-engineer-agent
-description: "Use para monorepo, lint, testes, GitHub Actions, Vercel e vercel.json."
+description: "Use para monorepo, lint, testes, GitHub Actions (só CI) e vercel.json. Nunca faz deploy."
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: sonnet
 ---
 
 ## Missão
-Ferramentas, CI e publicação.
+Ferramentas e CI. Nunca publicar: o deploy é manual, feito pelo usuário ao fim do MVP (plano §9).
 
 ## Escopo
 configurações na raiz, `.github/`, `apps/web/vercel.json`.

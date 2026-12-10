@@ -3,16 +3,14 @@
 **Status:** Aceito · 2026-12-10 · Provedor escolhido: **Vercel**
 
 ## Contexto
-O app é estático (ADR-001) e exige HTTPS (requisito da File System Access API). A hospedagem só entrega HTML, JS e CSS na primeira visita; a leitura das pastas do projeto acontece inteira no navegador. A CSP deve valer por cabeçalho, e o deploy só pode acontecer depois de lint, testes e auditoria (RNF29).
+O app é estático (ADR-001) e exige HTTPS (requisito da File System Access API). A hospedagem só entrega HTML, JS e CSS na primeira visita; a leitura das pastas do projeto acontece inteira no navegador. A CSP deve valer por cabeçalho, e o deploy só acontece com o MVP completo e aprovado (RNF29).
 
 ## Decisão
 - Hospedar na **Vercel**, plano Hobby, enquanto o projeto for de uso pessoal e não comercial.
-- **Deploy pelo GitHub Actions com a CLI da Vercel**, não pela integração automática com o Git, para que nada seja publicado sem passar pelo CI:
-  - `main`: lint → tipos → testes → auditoria → `vercel build --prod` → `vercel deploy --prebuilt --prod`.
-  - Pull request: mesmas verificações → deploy de prévia, com o link comentado no PR.
-  - Token em `VERCEL_TOKEN` (secret do GitHub); `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` como variáveis.
+- **Deploy manual pelo usuário, só ao fim do MVP** e depois da aprovação dele, pela CLI da Vercel, seguindo o passo a passo do [plano](../refinements/implementation-plan.md) §9.
+  - O CI no GitHub Actions roda lint, tipos, testes, auditoria e build, e **não publica**.
+  - Sem prévias por pull request e sem token da Vercel no GitHub.
   - Deploy automático por Git desativado em `vercel.json` (`"git": { "deploymentEnabled": false }`).
-- Projeto Vercel com diretório raiz `apps/web`, framework Vite, saída `dist`.
 - **`vercel.json`** com:
   - Cabeçalhos em todas as rotas: `Content-Security-Policy` (a mesma de [`architecture.md`](../refinements/architecture.md) §7, mais `frame-ancestors 'none'`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` negando câmera, microfone, geolocalização e afins.
   - Cache: arquivos em `/assets/*` com `Cache-Control: public, max-age=31536000, immutable`; `index.html` com `no-cache`, para cada deploy chegar na hora.
@@ -30,8 +28,8 @@ O app é estático (ADR-001) e exige HTTPS (requisito da File System Access API)
 | GitHub Pages | Não permite cabeçalhos (CSP e `frame-ancestors` só por `<meta>`) |
 
 ## Consequências
-- (+) HTTPS, CDN, prévias por PR e rollback sem manutenção de servidor.
+- (+) HTTPS, CDN e rollback sem manutenção de servidor.
 - (+) CSP e cabeçalhos de segurança aplicados de verdade por cabeçalho HTTP.
 - (−) O plano Hobby não permite uso comercial. Se o agent-vision virar produto pago: plano Pro (cerca de US$ 20/mês) ou migração para a VPS.
-- (−) O deploy depende de um token da Vercel guardado no GitHub; ele precisa de escopo mínimo e rotação.
+- (−) O app só é validado em hospedagem real no fim; até lá, os cabeçalhos são testados no build local.
 - (−) A troca de provedor exige refazer `vercel.json` em outro formato; o build continua o mesmo.

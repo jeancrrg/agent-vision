@@ -252,7 +252,7 @@ agent-vision/
 ├── apps/web/                 # SPA (Vite)
 │   ├── src/                  # camadas descritas em §4.1
 │   ├── e2e/                  # testes Playwright (jornadas das histórias) e axe
-│   └── vercel.json           # cabeçalhos, cache e deploy (ADR-015)
+│   └── vercel.json           # cabeçalhos e cache (ADR-015)
 ├── packages/contract/        # tipos, schemas Zod e JSON Schema dos eventos
 ├── packages/collector/       # fonte do coletor + testes; build gera collector.mjs
 ├── fixtures/                 # eventos e agentes de exemplo, sintéticos e anonimizados
@@ -261,6 +261,6 @@ agent-vision/
 │   ├── adr/                  # decisões de arquitetura
 │   ├── user-stories/         # épicos e histórias
 │   └── prototypes/           # protótipos de baixa fidelidade (Fase 2)
-└── .github/workflows/        # CI e deploy
+└── .github/workflows/        # CI
 ```
 Gerenciador: pnpm workspaces. Build: Vite (web) e esbuild (coletor).
