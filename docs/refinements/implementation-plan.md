@@ -55,7 +55,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - CI no GitHub Actions: lint, tipos, testes, auditoria, build.
 - `apps/web/vercel.json` (ADR-015): cabeçalhos `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`; cache `immutable` em `/assets/*` e `no-cache` em `index.html`; deploy automático por Git desativado. **Nenhum deploy nesta fase** (§9).
 - Portas e adaptadores vazios (`ProjectFolder`, `Storage`, `Clock`, `EventSource`); adaptador `fs-memory` funcional.
-- Design tokens, tema claro e escuro, kit base (botão, cartão, badge, diálogo, tabela, abas).
+- Design tokens, **tema claro como padrão** e escuro opcional, kit base (botão, cartão, badge, diálogo, tabela, abas).
 - Shell do app: rotas em hash, navegação, detecção de navegador sem suporte, CSP em `<meta>`.
 - Exportar do design system (`docs/design/`) os tokens (`tokens.md`) e as regras dos robôs (`robots.md`). As telas desenhadas substituem o protótipo de baixa fidelidade.
 

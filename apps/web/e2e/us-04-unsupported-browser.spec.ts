@@ -115,10 +115,14 @@ for (const hash of [
   });
 }
 
-// só o tema escuro: a tela não tem alternância, então o claro não é alcançável pelo usuário
-test('US-04: a tela explicativa não tem violação séria de acessibilidade', async ({ page }) => {
+// a tela não tem alternância: ela abre sempre no tema padrão, o claro
+test('US-04: a tela explicativa abre no tema claro sem violação séria de acessibilidade', async ({
+  page,
+}) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: /tema/ })).toHaveCount(0);
   await expectNoSeriousViolations(page);
 });

@@ -26,8 +26,9 @@ function contrast(a: string, b: string): number {
   return (light! + 0.05) / (dark! + 0.05);
 }
 
-const dark = themeBlock(':root');
-const light = themeBlock(":root[data-theme='light']");
+// o claro é o padrão (:root); o escuro entra pelo atributo data-theme
+const light = themeBlock(':root');
+const dark = themeBlock(":root[data-theme='dark']");
 
 const surfaces = ['bg', 'surface-1', 'surface-2', 'surface-3'];
 const texts = [

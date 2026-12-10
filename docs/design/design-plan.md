@@ -8,7 +8,7 @@ Fluxo de trabalho definido pelo usuário: **o design system completo será criad
 Decisões já tomadas com o usuário:
 - Perspectiva **top-down 3/4** (grade ortogonal).
 - Escritório é a **cena central da aba Ao vivo**, com painéis de **árvore/sequência sincronizados**.
-- **Tema escuro** padrão, tema claro opcional.
+- **Tema claro** padrão, tema escuro opcional (decisão de 2026-12-10).
 - Ideias de delegação A–H (seção 3) aprovadas como direção.
 
 Restrições obrigatórias (de `docs/refinements/requirements.md` e ADRs):
@@ -116,7 +116,7 @@ Mapeamento eventos → cena:
 
 **Linguagem visual**
 - Híbrido: **UI moderna e limpa** (chrome do app) + **cena pixel art top-down 3/4** (escritório). Pixel art só na cena e nos avatares-robô; o resto é UI flat.
-- Tema escuro padrão (base quase preta azulada, acento ciano com glow sutil); tema claro completo equivalente.
+- Tema claro padrão; tema escuro completo equivalente (base quase preta azulada, acento ciano com glow sutil).
 - Personagens = **robôs originais** (cabeça com visor, antena), cor e variação derivadas do nome do agente; orquestrador maior e dourado.
 
 **Tokens obrigatórios**

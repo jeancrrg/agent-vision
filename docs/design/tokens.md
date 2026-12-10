@@ -6,7 +6,7 @@
 
 ## Tema padrão
 
-O padrão do app é o **escuro**, como em [`design-plan.md`](design-plan.md). O arquivo de telas rotula o claro como "(padrão)" e desenha quase todas as telas nele. A divergência precisa de confirmação.
+O padrão do app é o **claro**, como no arquivo de telas e em [`design-plan.md`](design-plan.md). O escuro é opcional.
 
 ## Cores (do design)
 

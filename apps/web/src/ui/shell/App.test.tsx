@@ -9,7 +9,7 @@ function open(hash: string, supported = true) {
 }
 
 beforeEach(() => {
-  useUiStore.setState({ theme: 'dark' });
+  useUiStore.setState({ theme: 'light' });
 });
 
 afterEach(() => {
@@ -18,6 +18,13 @@ afterEach(() => {
 });
 
 describe('US-04: navegador sem suporte', () => {
+  it('abre no tema claro e não oferece alternância de tema', () => {
+    open('#/', false);
+
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.queryByRole('button', { name: /tema/ })).not.toBeInTheDocument();
+  });
+
   it('explica que funciona em Chrome ou Edge no computador, em Windows e Linux', () => {
     open('#/', false);
 
@@ -117,15 +124,19 @@ describe('US-04: rotas em hash (arquitetura §4.5)', () => {
 });
 
 describe('US-04: alternância de tema', () => {
-  it('começa no escuro e alterna para o claro e de volta', () => {
-    open('#/');
-    expect(document.documentElement.dataset.theme).toBe('dark');
+  it('o tema padrão é o claro', () => {
+    expect(useUiStore.getInitialState().theme).toBe('light');
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Usar tema claro' }));
+  it('começa no claro e alterna para o escuro e de volta', () => {
+    open('#/');
     expect(document.documentElement.dataset.theme).toBe('light');
 
     fireEvent.click(screen.getByRole('button', { name: 'Usar tema escuro' }));
     expect(document.documentElement.dataset.theme).toBe('dark');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Usar tema claro' }));
+    expect(document.documentElement.dataset.theme).toBe('light');
   });
 });
 

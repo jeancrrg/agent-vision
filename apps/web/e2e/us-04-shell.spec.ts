@@ -34,20 +34,21 @@ async function tabTo(page: Page, target: Locator) {
   await expect(target).toHaveCSS('outline-width', '2px');
 }
 
-for (const theme of ['escuro', 'claro'] as const) {
+// o claro é o padrão; o escuro só existe depois de acionar a alternância
+for (const theme of ['claro', 'escuro'] as const) {
   for (const [hash, title] of routes) {
     test(`US-04: ${hash} no tema ${theme} abre sem violação séria de acessibilidade`, async ({
       page,
     }) => {
       await page.goto(`/${hash}`);
       await expect(heading(page, title)).toBeVisible();
-      if (theme === 'claro') {
-        const darkBackground = await page
+      if (theme === 'escuro') {
+        const lightBackground = await page
           .locator('body')
           .evaluate((body) => getComputedStyle(body).backgroundColor);
-        await page.getByRole('button', { name: 'Usar tema claro' }).click();
+        await page.getByRole('button', { name: 'Usar tema escuro' }).click();
         await page.mouse.move(0, 700);
-        await expect(page.locator('body')).not.toHaveCSS('background-color', darkBackground);
+        await expect(page.locator('body')).not.toHaveCSS('background-color', lightBackground);
       }
       await expect(page.locator('html')).toHaveAttribute(
         'data-theme',
@@ -72,7 +73,7 @@ test('US-04: a ordem de Tab percorre todos os controles do shell, com foco visí
   for (const [label] of sections) {
     await tabTo(page, nav.getByRole('link', { name: label, exact: true }));
   }
-  await tabTo(page, page.getByRole('button', { name: 'Usar tema claro' }));
+  await tabTo(page, page.getByRole('button', { name: 'Usar tema escuro' }));
 });
 
 test('US-04: pelo teclado, o link de pular leva o foco ao conteúdo sem mudar a rota', async ({
@@ -116,14 +117,16 @@ test('US-04: pelo teclado, o botão de tema alterna com Enter e com Espaço', as
   await expect(heading(page, 'Projetos')).toBeVisible();
   const html = page.locator('html');
 
-  await page.getByRole('button', { name: 'Usar tema claro' }).focus();
-  await page.keyboard.press('Enter');
   await expect(html).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('button', { name: 'Usar tema escuro' })).toBeFocused();
 
-  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Usar tema escuro' }).focus();
+  await page.keyboard.press('Enter');
   await expect(html).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('button', { name: 'Usar tema claro' })).toBeFocused();
+
+  await page.keyboard.press('Space');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(page.getByRole('button', { name: 'Usar tema escuro' })).toBeFocused();
 });
 
 test('US-04: pelo teclado, a marca leva a Projetos e o foco vai para o conteúdo', async ({
@@ -174,7 +177,7 @@ test('US-04: percorrer o app não faz requisição externa nem viola a CSP', asy
     await page.goto(`/${hash}`);
     await expect(heading(page, title)).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Usar tema claro' }).click();
+  await page.getByRole('button', { name: 'Usar tema escuro' }).click();
   await page.evaluate(() => document.fonts.ready);
   await page.waitForLoadState('networkidle');
 
