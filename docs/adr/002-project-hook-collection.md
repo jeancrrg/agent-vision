@@ -22,3 +22,8 @@ Registrar hooks em `.claude/settings.json` do projeto que executam um coletor (`
 - (−) Só registra sessões iniciadas depois da instalação.
 - (−) Depende do formato dos payloads dos hooks; mudanças do Claude Code ficam isoladas no adaptador `claude-code` do coletor.
 - (−) O app precisa escrever em `settings.json` com cuidado (RN-09, RNF13, RNF14).
+
+## Revisão após a Fase 0 (2026-12-10)
+Detalhes em [`phase-0-spike-report.md`](../refinements/phase-0-spike-report.md).
+- Registrar também `PostToolUse` (matcher `Agent`): é o vínculo direto entre chamada e agente, porque `SubagentStart` não traz o chamador (P-02).
+- Registrar o comando na forma `command` + `args`, sem shell: a forma com `$CLAUDE_PROJECT_DIR` em texto falha no PowerShell (P-06).
