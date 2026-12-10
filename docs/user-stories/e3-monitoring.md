@@ -7,8 +7,8 @@
 Prioridade: M · Tamanho: G · RF10, RF11 · RN-09, RN-10 · RNF13, RNF14 · ADR-002
 
 - **Dado** um projeto sem monitoramento, **quando** abro a aba Monitoramento, **então** vejo o estado "Não instalado" e o botão "Instalar".
-- **Quando** clico em "Instalar", **então** vejo uma prévia com: diferença do `settings.json` (só linhas acrescentadas), arquivos que serão criados e linhas sugeridas para o `.gitignore` (marcadas por padrão, desmarcáveis).
-- **Quando** confirmo, **então** o app grava o backup `settings.json.agent-vision.bak`, acrescenta os hooks, cria `.agent-vision/collector.mjs` e `events/` e mostra "Instalado: a próxima sessão do Claude Code já será registrada".
+- **Quando** clico em "Instalar", **então** vejo uma prévia com: diferença do `settings.json` (só linhas acrescentadas), arquivos que serão criados e linhas sugeridas para `.claude/agent-vision/.gitignore` (marcadas por padrão, desmarcáveis).
+- **Quando** confirmo, **então** o app grava o backup `.claude/agent-vision/settings.json.agent-vision.bak`, acrescenta os hooks, cria `.claude/agent-vision/collector.mjs` e `events/` e mostra "Instalado: a próxima sessão do Claude Code já será registrada".
 - **Dado** um `settings.json` com hooks de outras ferramentas, **então** depois da instalação eles continuam idênticos.
 - **Dado** um `settings.json` com JSON inválido, **então** a instalação é bloqueada com o erro e a linha, e nada é gravado.
 - **Dado** que o `settings.json` mudou entre a prévia e a confirmação, **então** a instalação é cancelada e a prévia é refeita.

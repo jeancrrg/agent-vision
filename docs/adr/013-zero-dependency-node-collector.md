@@ -21,3 +21,6 @@ O coletor roda a cada hook, no computador do usuário, dentro do projeto dele. P
 ## Consequências
 - (+) Um arquivo legível, auditável, igual em todos os sistemas.
 - (−) Depende de `node` no PATH (já é requisito do Claude Code).
+
+## Revisão (2026-12-10)
+Por [ADR-017](017-claude-folder-access.md), o coletor é gravado em `.claude/agent-vision/`.

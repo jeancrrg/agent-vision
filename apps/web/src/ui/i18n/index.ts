@@ -46,7 +46,7 @@ export const texts = {
 		badge: 'Navegador sem suporte',
 		title: 'Este escritório só abre no Chrome ou no Edge',
 		explanation:
-			'O agent-vision lê a pasta do projeto pela File System Access API, disponível no Chrome e no Edge para computador. Abra este mesmo endereço em um deles, no Windows ou Linux.',
+			'O agent-vision lê a pasta .claude do projeto pela File System Access API, disponível no Chrome e no Edge para computador. Abra este mesmo endereço em um deles, no Windows ou Linux.',
 		illustration: 'Escritório fechado: luzes apagadas e todos os robôs desligados.',
 		copyAddress: 'Copiar endereço',
 		copied: 'Endereço copiado.',

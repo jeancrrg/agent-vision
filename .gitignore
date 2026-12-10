@@ -11,5 +11,6 @@ blob-report/
 .env.*
 .claude/settings.local.json
 
-.agent-vision/events/
-.agent-vision/collector-errors.log
+.claude/agent-vision/events/
+.claude/agent-vision/collector-errors.log
+.claude/agent-vision/*.bak

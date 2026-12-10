@@ -3,11 +3,12 @@
 > Legenda: prioridade MoSCoW (M must, S should, C could) · tamanho P (até 1 dia), M (2 a 3 dias), G (4 a 5 dias) · definição de pronto em [`implementation-plan.md`](../refinements/implementation-plan.md) §8.7.
 
 ## US-01 Adicionar projeto
-**Como** dev orquestrador, **quero** escolher a pasta do meu projeto no navegador, **para** o app enxergar meu time de agentes.
-Prioridade: M · Tamanho: M · RF01 · ADR-003
+**Como** dev orquestrador, **quero** escolher a pasta `.claude` do meu projeto no navegador, **para** o app enxergar meu time de agentes.
+Prioridade: M · Tamanho: M · RF01 · RN-14 · ADR-003, ADR-017
 
-- **Dado** que estou na tela de projetos, **quando** clico em "Adicionar projeto" e escolho uma pasta, **então** o navegador pede permissão de leitura e escrita e o projeto aparece na lista com o nome da pasta.
-- **Dado** uma pasta sem `.claude/agents/`, **quando** a escolho, **então** o app adiciona o projeto e avisa que nenhum agente foi encontrado, com instrução de onde criá-los.
+- **Dado** que estou na tela de projetos, **quando** clico em "Adicionar projeto", escolho a pasta `.claude` e informo um nome, **então** o navegador pede permissão de leitura e escrita só para ela e o projeto aparece na lista com esse nome.
+- **Dado** que escolho uma pasta que não se chama `.claude`, **então** o app a recusa, não lê nada dela e explica qual escolher.
+- **Dado** uma pasta `.claude` sem `agents/`, **quando** a escolho, **então** o app adiciona o projeto e avisa que nenhum agente foi encontrado, com instrução de onde criá-los.
 - **Dado** uma pasta já adicionada, **quando** a escolho de novo, **então** o app abre o projeto existente em vez de duplicá-lo.
 - **Dado** que cancelo o seletor ou nego a permissão, **então** nada é adicionado e nenhuma mensagem de erro aparece.
 

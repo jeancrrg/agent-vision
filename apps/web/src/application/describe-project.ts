@@ -6,7 +6,7 @@ export interface ProjectSummary {
 }
 
 export async function describeProject(folder: ProjectFolder): Promise<ProjectSummary> {
-	const entries = await folder.list('.claude/agents');
+	const entries = await folder.list('agents');
 	const agents = entries.filter((entry) => entry.kind === 'file' && entry.name.endsWith('.md'));
 	return { name: folder.name, agentCount: agents.length };
 }

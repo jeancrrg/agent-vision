@@ -1,6 +1,6 @@
 # agent-vision: arquitetura
 
-> Versão 2.4 · 2026-12-10 · Status: **aprovado**
+> Versão 2.5 · 2026-12-10 · Status: **aprovado**
 > Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
 
 ## 1. Visão geral
@@ -8,16 +8,16 @@
 Dois artefatos, sem servidor de aplicação:
 
 1. **Coletor**: script Node.js sem dependências, instalado pelo app dentro do projeto. O Claude Code o executa a cada hook e ele grava eventos em JSONL.
-2. **App web**: site estático (SPA) que lê a pasta do projeto pela File System Access API, reconstrói as sessões a partir dos eventos e mostra time, ao vivo (escritório virtual, árvore e sequência de chamadas) e histórico.
+2. **App web**: site estático (SPA) que lê somente a pasta `.claude` do projeto (ADR-017) pela File System Access API, reconstrói as sessões a partir dos eventos e mostra time, ao vivo (escritório virtual, árvore e sequência de chamadas) e histórico.
 
-O único canal entre os dois é o sistema de arquivos do projeto.
+O único canal entre os dois é a pasta `.claude` do projeto.
 
 ### 1.1 Contexto (C4 nível 1)
 ```mermaid
 flowchart LR
   dev([Dev orquestrador])
   cc[Claude Code]
-  fs[(Pasta do projeto)]
+  fs[(Pasta .claude do projeto)]
   app[agent-vision<br/>app web]
   host[Hospedagem estática]
 
@@ -36,21 +36,21 @@ flowchart LR
 | App web: thread principal | React 19, TypeScript, Zustand | Interface, navegação, assistente de instalação |
 | App web: worker de leitura | Web Worker, TypeScript | Leitura incremental, parsing, projeção de sessões e métricas |
 | Armazenamento do navegador | IndexedDB | Handles das pastas, preferências (ex.: nome do orquestrador), cache de projeções |
-| Pasta do projeto | Sistema de arquivos | Agentes, `settings.json`, eventos (fonte de verdade do histórico) |
+| Pasta `.claude` do projeto | Sistema de arquivos | Agentes, `settings.json`, eventos (fonte de verdade do histórico) |
 
 ### 1.3 Arquivos no projeto do usuário
+O app só tem acesso à pasta `.claude` (ADR-017).
 ```
-<projeto>/
-├── .claude/
-│   ├── agents/*.md                 # time (do usuário, só leitura)
-│   ├── settings.json               # app acrescenta hooks (com confirmação)
-│   └── settings.json.agent-vision.bak
-├── .agent-vision/
-│   ├── collector.mjs               # coletor (versionado no git, opcional)
-│   ├── collector-errors.log        # local, no .gitignore
-│   └── events/                     # local, no .gitignore
-│       └── <session_id>.jsonl
-└── .gitignore                      # app oferece acrescentar as linhas locais
+<projeto>/.claude/                       # raiz do acesso do app
+├── agents/*.md                          # time (do usuário, só leitura)
+├── settings.json                        # app acrescenta hooks (com confirmação)
+└── agent-vision/
+    ├── .gitignore                       # ignora os arquivos locais abaixo
+    ├── collector.mjs                    # coletor (versionado no git, opcional)
+    ├── settings.json.agent-vision.bak   # local
+    ├── collector-errors.log             # local
+    └── events/                          # local
+        └── <session_id>.jsonl
 ```
 
 ## 2. Coletor
@@ -67,7 +67,7 @@ flowchart LR
 | `Stop` | `turn_stop` | Tokens do orquestrador até o momento |
 | `SessionEnd` | `session_end` | Motivo do fim |
 
-Comando registrado, sem shell (Fase 0, P-06): `"command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.agent-vision/collector.mjs", "<Hook>"]`, com `timeout: 5`. Validado no Windows; Linux pendente.
+Comando registrado, sem shell (Fase 0, P-06): `"command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/agent-vision/collector.mjs", "<Hook>"]`, com `timeout: 5`. Validado no Windows; Linux pendente.
 
 ### 2.2 Pipeline interno
 ```
@@ -171,7 +171,7 @@ Funções puras centrais (todas com TDD):
 sequenceDiagram
   participant UI as UI (thread principal)
   participant W as Worker
-  participant FS as Pasta do projeto
+  participant FS as Pasta .claude
   participant DB as IndexedDB
   UI->>W: abrir(projeto, handle)
   W->>DB: cache de projeções (por arquivo: tamanho + offset)
@@ -218,13 +218,12 @@ sequenceDiagram
   participant A as App
   participant FS as Pasta
   U->>A: Instalar monitoramento
-  A->>FS: ler .claude/settings.json (pode não existir)
+  A->>FS: ler settings.json (pode não existir)
   A->>A: calcular mesclagem (só acrescenta, RN-09)
-  A-->>U: prévia: diff do settings.json, arquivos novos, linhas do .gitignore
+  A-->>U: prévia: diff do settings.json, arquivos novos
   U->>A: confirmar
   A->>FS: reler settings.json; se mudou, cancela e refaz a prévia
-  A->>FS: grava backup, settings.json, .agent-vision/collector.mjs, events/
-  A->>FS: .gitignore (se o usuário marcou)
+  A->>FS: grava settings.json e agent-vision/ (backup, collector.mjs, .gitignore, events/)
   A-->>U: instalado; próxima sessão do Claude Code já é registrada
 ```
 Desinstalar segue o mesmo caminho com prévia e confirmação.
@@ -241,6 +240,7 @@ Desinstalar segue o mesmo caminho com prévia e confirmação.
 
 ## 7. Segurança
 - CSP via `<meta>` (e via cabeçalho, se a hospedagem permitir): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
+- O acesso concedido pelo navegador é só à pasta `.claude`; os caminhos das portas são relativos a ela, e `..` ou caminho absoluto são recusados (ADR-017, RNF31).
 - Toda escrita passa por um único serviço com lista de caminhos permitidos (RNF04).
 - Conteúdo lido dos arquivos é sempre exibido como texto (sem `dangerouslySetInnerHTML`; instruções em Markdown renderizadas com sanitização).
 

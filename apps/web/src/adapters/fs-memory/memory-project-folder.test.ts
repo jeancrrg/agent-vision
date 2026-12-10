@@ -11,10 +11,10 @@ const decode = (bytes: Uint8Array | null) => (bytes ? new TextDecoder().decode(b
 
 describe('US-04: pasta em memória (fs-memory)', () => {
 	it('expõe o nome e os arquivos iniciais', async () => {
-		const folder = createMemoryProjectFolder('demo', { '.claude/agents/alpha.md': 'olá' });
+		const folder = createMemoryProjectFolder('demo', { 'agents/alpha.md': 'olá' });
 
 		expect(folder.name).toBe('demo');
-		await expect(folder.readText('.claude/agents/alpha.md')).resolves.toBe('olá');
+		await expect(folder.readText('agents/alpha.md')).resolves.toBe('olá');
 	});
 
 	it('devolve null para arquivo inexistente e para diretório', async () => {

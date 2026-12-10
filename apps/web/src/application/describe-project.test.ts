@@ -4,19 +4,19 @@ import { createMemoryProjectFolder } from '../adapters/fs-memory/memory-project-
 import { describeProject } from './describe-project';
 
 describe('US-04: resumo do projeto lido pela porta ProjectFolder', () => {
-	it('informa o nome da pasta e conta os arquivos .md de .claude/agents', async () => {
+	it('informa o nome da pasta e conta os arquivos .md de agents', async () => {
 		const folder = createMemoryProjectFolder('loja', {
-			'.claude/agents/alpha.md': '',
-			'.claude/agents/beta.md': '',
-			'.claude/agents/notas.txt': '',
-			'.claude/agents/arquivo/velho.md': '',
+			'agents/alpha.md': '',
+			'agents/beta.md': '',
+			'agents/notas.txt': '',
+			'agents/arquivo/velho.md': '',
 			'README.md': '',
 		});
 
 		await expect(describeProject(folder)).resolves.toEqual({ name: 'loja', agentCount: 2 });
 	});
 
-	it('pasta sem .claude/agents tem zero agentes', async () => {
+	it('pasta sem agents tem zero agentes', async () => {
 		await expect(describeProject(createMemoryProjectFolder('vazio'))).resolves.toEqual({
 			name: 'vazio',
 			agentCount: 0,

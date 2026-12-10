@@ -6,7 +6,7 @@
 **Como** dev orquestrador, **quero** que cada sessão seja registrada sem prompts nem código, **para** acompanhar o time sem risco de vazamento.
 Prioridade: M · Tamanho: G · RF14, RF16, RF17 · RN-03, RN-04, RN-07 · RNF01, RNF06, RNF11 · ADR-004, ADR-010
 
-- **Dado** o monitoramento instalado, **quando** uso o Claude Code, **então** cada hook gera uma linha válida no contrato v1 em `.agent-vision/events/<sessão>.jsonl`.
+- **Dado** o monitoramento instalado, **quando** uso o Claude Code, **então** cada hook gera uma linha válida no contrato v1 em `.claude/agent-vision/events/<sessão>.jsonl`.
 - **Dado** um payload com `prompt`, `last_assistant_message` ou `tool_input` completo, **então** a linha gravada não contém esses conteúdos (só os campos de RN-07).
 - **Dado** um pedido gerado pelo próprio Claude Code, **então** ele é gravado com `auto: true`.
 - **Dado** um `SubagentStop` sem tipo de agente, **então** ele é gravado, mas o app o descarta por não ter início correspondente.

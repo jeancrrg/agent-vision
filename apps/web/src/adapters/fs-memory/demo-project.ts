@@ -5,8 +5,8 @@ const agent = (name: string, description: string) =>
 
 export function createDemoProjectFolder(): MemoryProjectFolder {
 	return createMemoryProjectFolder('projeto-demo', {
-		'.claude/agents/alpha.md': agent('alpha', 'Primeiro agente de exemplo.'),
-		'.claude/agents/beta.md': agent('beta', 'Segundo agente de exemplo.'),
-		'.claude/agents/gamma.md': agent('gamma', 'Terceiro agente de exemplo.'),
+		'agents/alpha.md': agent('alpha', 'Primeiro agente de exemplo.'),
+		'agents/beta.md': agent('beta', 'Segundo agente de exemplo.'),
+		'agents/gamma.md': agent('gamma', 'Terceiro agente de exemplo.'),
 	});
 }
