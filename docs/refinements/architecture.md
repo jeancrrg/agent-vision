@@ -1,0 +1,262 @@
+# agent-vision: arquitetura
+
+> Versão 2.1 · 2026-12-10 · Status: **em revisão**
+> Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
+
+## 1. Visão geral
+
+Dois artefatos, sem servidor de aplicação:
+
+1. **Coletor**: script Node.js sem dependências, instalado pelo app dentro do projeto. O Claude Code o executa a cada hook e ele grava eventos em JSONL.
+2. **App web**: site estático (SPA) que lê a pasta do projeto pela File System Access API, reconstrói as sessões a partir dos eventos e mostra time, ao vivo (árvore e sequência de chamadas) e histórico.
+
+O único canal entre os dois é o sistema de arquivos do projeto.
+
+### 1.1 Contexto (C4 nível 1)
+```mermaid
+flowchart LR
+  dev([Dev orquestrador])
+  cc[Claude Code]
+  fs[(Pasta do projeto)]
+  app[agent-vision<br/>app web]
+  host[Hospedagem estática]
+
+  dev -- usa --> cc
+  dev -- abre no Chrome/Edge --> app
+  host -- entrega HTML/JS/CSS uma vez --> app
+  cc -- executa hooks --> col[Coletor]
+  col -- grava eventos --> fs
+  app -- lê agentes e eventos<br/>grava settings e coletor --> fs
+```
+
+### 1.2 Contêineres (C4 nível 2)
+| Contêiner | Tecnologia | Responsabilidade |
+|---|---|---|
+| Coletor | Node.js 18+, ESM, arquivo único, zero dependências | Normalizar o payload do hook, filtrar campos, calcular tokens, acrescentar o evento ao JSONL |
+| App web: thread principal | React 19, TypeScript, Zustand | Interface, navegação, assistente de instalação |
+| App web: worker de leitura | Web Worker, TypeScript | Leitura incremental, parsing, projeção de sessões e métricas |
+| Armazenamento do navegador | IndexedDB | Handles das pastas, preferências (ex.: nome do orquestrador), cache de projeções |
+| Pasta do projeto | Sistema de arquivos | Agentes, `settings.json`, eventos (fonte de verdade do histórico) |
+
+### 1.3 Arquivos no projeto do usuário
+```
+<projeto>/
+├── .claude/
+│   ├── agents/*.md                 # time (do usuário, só leitura)
+│   ├── settings.json               # app acrescenta hooks (com confirmação)
+│   └── settings.json.agent-vision.bak
+├── .agent-vision/
+│   ├── collector.mjs               # coletor (versionado no git, opcional)
+│   ├── collector-errors.log        # local, no .gitignore
+│   └── events/                     # local, no .gitignore
+│       └── <session_id>.jsonl
+└── .gitignore                      # app oferece acrescentar as linhas locais
+```
+
+## 2. Coletor
+
+### 2.1 Hooks registrados
+| Hook do Claude Code | Evento gravado | Observação |
+|---|---|---|
+| `SessionStart` | `session_start` | Origem: novo, retomado, limpo |
+| `UserPromptSubmit` | `request` | Texto descartado; só a marca `auto` |
+| `PreToolUse` (matcher da ferramenta de agentes) | `agent_call` | `subagent_type` e `description` (cortada em 200 caracteres) |
+| `SubagentStart` | `agent_start` | `agent_id`, `agent_type`, chamador |
+| `SubagentStop` | `agent_stop` | Tokens do transcript do agente |
+| `Stop` | `turn_stop` | Tokens do orquestrador até o momento |
+| `SessionEnd` | `session_end` | Motivo do fim |
+
+Comando registrado: `node "$CLAUDE_PROJECT_DIR/.agent-vision/collector.mjs" <Hook>`, com `timeout: 5`. A forma exata no Windows depende da premissa P-06.
+
+### 2.2 Pipeline interno
+```
+stdin (JSON do hook)
+  → parse (falha: registra erro, sai 0)
+  → normalizar para o contrato v1 (adaptador "claude-code")
+  → filtrar pela lista de campos permitidos (RN-07)
+  → [agent_stop | turn_stop] calcular tokens lendo o transcript em streaming, com limite de 3 s
+  → serializar uma linha JSON (< 4 KB)
+  → appendFile em events/<session>.jsonl (uma única escrita)
+  → exit 0, sem saída padrão
+```
+- Escrita única por linha, em modo append, para reduzir intercalação entre subagentes paralelos. O leitor tolera intercalação mesmo assim (RNF12).
+- Se o cálculo de tokens passar do limite, grava `tokens: null` e `tokensPending: true`; o app mostra "tokens indisponíveis".
+- O coletor é escrito em TypeScript no repositório e empacotado com esbuild em um único `collector.mjs`. O app web embute esse arquivo no build e o grava no projeto na instalação.
+
+## 3. Contrato de eventos v1
+
+Uma linha por evento, UTF-8, JSON compacto.
+
+```json
+{"v":1,"id":"01JF3K8Z6Q","time":"2026-12-10T14:03:22.118Z","source":"claude-code","collector":"1.0.0",
+ "session":"4ba0c1","event":"agent_stop","agentId":"a1fe","agentType":"backend","callerId":null,
+ "description":"Criar endpoint de pedidos","model":"sonnet",
+ "tokens":{"input":1200,"output":3400,"cacheRead":68000,"cacheWrite":900}}
+```
+
+| Campo | Tipo | Obrig. | Descrição |
+|---|---|---|---|
+| `v` | inteiro | sim | Versão maior do contrato |
+| `id` | string | sim | ULID gerado pelo coletor; chave de deduplicação |
+| `time` | ISO 8601 UTC | sim | Momento do hook |
+| `source` | string | sim | Ferramenta de origem (`claude-code`) |
+| `collector` | semver | sim | Versão do coletor |
+| `session` | string | sim | Id da sessão |
+| `event` | enum | sim | `session_start`, `request`, `agent_call`, `agent_start`, `agent_stop`, `turn_stop`, `session_end` |
+| `agentId` | string | agent_* | Id da chamada |
+| `agentType` | string | agent_* | Nome do agente |
+| `callerId` | string\|null | agent_start | `null` = orquestrador |
+| `description` | string | agent_call | Até 200 caracteres |
+| `model` | string | não | Modelo informado |
+| `tokens` | objeto\|null | agent_stop, turn_stop | `input`, `output`, `cacheRead`, `cacheWrite` |
+| `auto` | boolean | request | Pedido gerado pelo sistema |
+| `reason` | string | session_* | Origem ou motivo do fim |
+
+O schema fica em `packages/contract` (TypeScript + Zod para o app; JSON Schema gerado para documentação). O coletor valida com um verificador próprio mínimo, para continuar sem dependências.
+
+**Correlação `agent_call` → `agent_start`:** dentro da sessão, a primeira chamada pendente do mesmo `agentType` (fila FIFO). Isso liga a descrição à chamada.
+
+## 4. App web
+
+### 4.1 Camadas (arquitetura hexagonal)
+```
+apps/web/src/
+├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
+├── application/       # casos de uso; dependem só de domain/ e das portas
+│   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
+├── ports/             # interfaces: ProjectFolder, EventSource, Storage, Clock
+├── adapters/
+│   ├── fs-access/     # File System Access API (produção)
+│   ├── fs-memory/     # pasta em memória (testes e demonstração)
+│   ├── claude-code/   # leitura de agentes .md e mapeamento de eventos da fonte
+│   └── indexeddb/     # handles, preferências, cache
+├── worker/            # entrada do Web Worker e protocolo de mensagens
+├── ui/
+│   ├── kit/           # componentes base do design system
+│   ├── tokens/        # design tokens (CSS custom properties), temas claro e escuro
+│   ├── i18n/          # textos pt-BR centralizados
+│   ├── viz/           # SVG: árvore, sequência e linha do tempo
+│   └── screens/       # telas por rota
+└── main.tsx           # composição: liga adaptadores às portas
+```
+Regra de dependência: `ui → application → domain`; `adapters` implementam `ports`; nada importa `ui` ou `adapters` de dentro de `domain`. Verificada por regra de lint (`eslint-plugin-boundaries`).
+
+### 4.2 Modelo de domínio
+```mermaid
+classDiagram
+  Project "1" --> "*" Agent
+  Project "1" --> "*" Session
+  Session "1" --> "*" Request
+  Session "1" --> "*" AgentCall
+  AgentCall "0..1" --> "*" AgentCall : chamou
+
+  class Agent { name; description; model; tools[]; instructions; file; valid; error? }
+  class Session { id; startedAt; endedAt?; status: active|inactive|ended; tokensTotal }
+  class AgentCall { id; agentType; callerId?; description?; startedAt; endedAt?; status: running|done|no_signal; tokens? }
+  class Request { id; time; auto }
+```
+
+Funções puras centrais (todas com TDD):
+- `projectSession(events[], now) → Session`: reconstrói a sessão aplicando RN-01 a RN-05.
+- `callSequence(session) → SequenceItem[]`: chamadas em ordem de início, agrupadas por pedido (RF20).
+- `callTree(session) → TreeNode`: árvore de quem chamou quem, com o orquestrador na raiz (RF19).
+- `summarize(sessions[], agents, period) → TeamSummary`: uso e tokens por agente, agentes nunca chamados (RF25).
+
+### 4.3 Leitura e atualização
+```mermaid
+sequenceDiagram
+  participant UI as UI (thread principal)
+  participant W as Worker
+  participant FS as Pasta do projeto
+  participant DB as IndexedDB
+  UI->>W: abrir(projeto, handle)
+  W->>DB: cache de projeções (por arquivo: tamanho + offset)
+  W->>FS: listar events/*.jsonl, agents/*.md
+  W->>FS: ler só os bytes após o offset salvo
+  W->>W: parse, dedup por id, projetar sessões
+  W-->>UI: snapshot (time, sessões)
+  loop a cada 2 s com aba visível
+    W->>FS: getFile() → tamanho e lastModified
+    W->>FS: lê bytes novos (se houver)
+    W-->>UI: patch das sessões afetadas
+  end
+  W->>DB: salva offsets e projeções (com debounce)
+```
+- O handle da pasta é transferido ao worker (é serializável).
+- Uma linha sem `\n` final fica guardada até a próxima leitura.
+- Agentes são relidos quando `lastModified` muda.
+- O cache invalida sozinho se o arquivo encolher (apagado ou truncado).
+
+### 4.4 Estado na interface
+- **Zustand** com um store por área: `projects`, `team`, `sessions`, `ui`.
+- O worker é a fonte de verdade dos dados derivados; o store só recebe snapshots e patches.
+- Seleções e filtros vão na URL (hash), para permitir voltar e compartilhar a tela no modo apresentação.
+
+### 4.5 Telas
+| Rota | Tela | RFs |
+|---|---|---|
+| `#/` | Projetos (lista, adicionar, reautorizar) | RF01–RF04 |
+| `#/p/:id/time` | Time (cartões, detalhe do agente, nome do orquestrador) | RF05–RF09 |
+| `#/p/:id/ao-vivo` | Sessões ativas: árvore e sequência de chamadas | RF18–RF22 |
+| `#/p/:id/historico` | Lista de sessões com filtros | RF23, RF26 |
+| `#/p/:id/sessao/:sid` | Linha do tempo, árvore, sequência, tokens | RF24 |
+| `#/p/:id/resumo` | Resumo do time | RF25 |
+| `#/p/:id/monitoramento` | Instalar, atualizar, remover, diagnóstico | RF10–RF13, RF28 |
+| `?apresentacao=1` | Modo apresentação em qualquer rota | RF27 |
+
+### 4.6 Interface visual
+Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema, sem carregamento externo.
+
+## 5. Instalação do monitoramento
+```mermaid
+sequenceDiagram
+  participant U as Usuário
+  participant A as App
+  participant FS as Pasta
+  U->>A: Instalar monitoramento
+  A->>FS: ler .claude/settings.json (pode não existir)
+  A->>A: calcular mesclagem (só acrescenta, RN-09)
+  A-->>U: prévia: diff do settings.json, arquivos novos, linhas do .gitignore
+  U->>A: confirmar
+  A->>FS: reler settings.json; se mudou, cancela e refaz a prévia
+  A->>FS: grava backup, settings.json, .agent-vision/collector.mjs, events/
+  A->>FS: .gitignore (se o usuário marcou)
+  A-->>U: instalado; próxima sessão do Claude Code já é registrada
+```
+Desinstalar segue o mesmo caminho com prévia e confirmação.
+
+## 6. Tratamento de erros
+| Situação | Comportamento |
+|---|---|
+| Permissão da pasta perdida | Banner "Reautorizar" com um clique; leitura pausada |
+| `settings.json` com JSON inválido | Instalação bloqueada com o erro e a linha; nada é gravado |
+| Linha de evento inválida | Descartada e contada no diagnóstico |
+| Evento de versão desconhecida | Ignorado; aviso para atualizar o app (RN-11) |
+| Coletor desatualizado | Estado "desatualizado" com botão de atualizar |
+| Navegador sem suporte | Tela explicando os navegadores aceitos |
+
+## 7. Segurança
+- CSP via `<meta>` (e via cabeçalho, se a hospedagem permitir): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
+- Toda escrita passa por um único serviço com lista de caminhos permitidos (RNF04).
+- Conteúdo lido dos arquivos é sempre exibido como texto (sem `dangerouslySetInnerHTML`; instruções em Markdown renderizadas com sanitização).
+
+## 8. Repositório
+```
+agent-vision/
+├── CLAUDE.md                 # entrada do time de agentes de desenvolvimento (implementation-plan.md §8)
+├── .claude/                  # settings.json, agents/, rules/, skills/ do time de desenvolvimento
+├── apps/web/                 # SPA (Vite)
+│   ├── src/                  # camadas descritas em §4.1
+│   ├── e2e/                  # testes Playwright (jornadas das histórias) e axe
+│   └── vercel.json           # cabeçalhos, cache e deploy (ADR-015)
+├── packages/contract/        # tipos, schemas Zod e JSON Schema dos eventos
+├── packages/collector/       # fonte do coletor + testes; build gera collector.mjs
+├── fixtures/                 # eventos e agentes de exemplo, sintéticos e anonimizados
+├── docs/
+│   ├── refinements/          # requisitos, arquitetura, plano, relatório do spike
+│   ├── adr/                  # decisões de arquitetura
+│   ├── user-stories/         # épicos e histórias
+│   └── prototypes/           # protótipos de baixa fidelidade (Fase 2)
+└── .github/workflows/        # CI e deploy
+```
+Gerenciador: pnpm workspaces. Build: Vite (web) e esbuild (coletor).

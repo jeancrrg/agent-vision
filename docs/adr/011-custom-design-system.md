@@ -1,0 +1,24 @@
+# ADR-011: Design system e visualizações próprios
+
+**Status:** Proposto · 2026-12-10
+
+## Contexto
+O produto é visual (time, árvore, sequência de chamadas, linha do tempo) e precisa de identidade própria, acessibilidade AA e zero recursos externos.
+
+## Decisão
+- Tokens de design em variáveis CSS (cores, espaçamento em escala de 4 px, tipografia, raios, sombras), com tema claro e escuro.
+- Componentes base próprios em `ui/kit/` (botão, cartão, badge de estado, tabela, diálogo, abas, tooltip), acessíveis por teclado.
+- Árvore de chamadas, linha do tempo (Gantt) e gráficos do resumo desenhados em SVG próprio.
+- Cada agente recebe uma cor e um ícone gerados de forma determinística a partir do nome, para ser reconhecível em todas as telas.
+- Protótipo de baixa fidelidade das telas principais aprovado na Fase 2.
+
+## Alternativas consideradas
+| Alternativa | Por que não |
+|---|---|
+| Biblioteca de componentes pronta | Visual genérico; peso; parte delas carrega fontes externas |
+| Biblioteca de grafos (React Flow, Cytoscape) | Pesada para árvore e linha do tempo simples |
+| Biblioteca de gráficos | O resumo usa poucos gráficos simples (barras e linhas) |
+
+## Consequências
+- (+) Controle total de acessibilidade e de identidade.
+- (−) Mais trabalho inicial na Fase 2 (kit e tokens).

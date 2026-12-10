@@ -1,0 +1,259 @@
+# agent-vision: plano de implementação
+
+> Versão 2.2 · 2026-12-10 · Status: **em revisão**
+> Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
+> 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
+> 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
+
+## 1. Documentos
+
+| Documento | Conteúdo |
+|---|---|
+| [requirements.md](requirements.md) | Visão, objetivos, escopo, personas, glossário, requisitos funcionais e não funcionais, regras de negócio, restrições, premissas |
+| [architecture.md](architecture.md) | Contexto e contêineres, coletor, contrato de eventos, camadas do app, modelo de domínio, telas, segurança, repositório |
+| [adr/](../adr/) | Decisões de arquitetura (13 propostas, 2 descartadas) |
+| [user-stories/](../user-stories/) | 7 épicos e 22 histórias com critérios de aceite |
+| Este arquivo | Fases, entregas, critérios de saída, rastreabilidade, riscos, verificação e time de agentes de desenvolvimento |
+
+## 2. Resumo da solução
+- Site estático (React + TypeScript), sem backend, hospedado na Vercel (ADR-015); abre no Chrome ou Edge e lê a pasta do projeto pela File System Access API.
+- Um coletor Node.js sem dependências, instalado pelo próprio app como hook do Claude Code, grava eventos sem conteúdo sensível em `.agent-vision/events/`.
+- Um Web Worker lê os eventos de forma incremental e reconstrói as sessões: árvore de chamadas, sequência do orquestrador por pedido, tokens e estados.
+- Domínio puro e testado primeiro; interface com design system próprio.
+
+## 3. Fases
+
+Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim de cada fase este documento é atualizado.
+
+### Fase 0: spike de validação técnica
+**Objetivo:** confirmar as premissas P-01 a P-06 em ambiente neutro, antes de investir em código de produto.
+- Criar do zero um projeto sandbox (`sandbox/`) com um time sintético mínimo: orquestrador e três agentes fictícios (ex.: `alpha`, `beta`, `gamma`).
+- Registrar hooks manualmente com um script descartável que grava o payload bruto de cada hook.
+- Exercitar: sessão simples, agentes em paralelo, agente em segundo plano, subagente chamando subagente, sessão interrompida, pasta não confiável.
+- Repetir em Windows, macOS e Linux (P-06).
+- Anonimizar os payloads e salvá-los como fixtures iniciais.
+
+**Entregas:** relatório `docs/refinements/phase-0-spike-report.md` (premissa, resultado, evidência); fixtures em `fixtures/hooks/`; ajustes nos requisitos e ADRs se alguma premissa falhar.
+**Saída:** P-01 a P-06 confirmadas ou com alternativa registrada em ADR.
+
+### Fase 1: aprovação da especificação e time de desenvolvimento
+- Revisar `requirements.md`, `architecture.md`, ADRs e histórias com o responsável pelo produto.
+- Resolver as questões em aberto (§7).
+- Mudar o status dos ADRs propostos para **Aceito**.
+- Criar o time de agentes de desenvolvimento (§8): `CLAUDE.md` na raiz, `.claude/settings.json` iniciando a sessão como `tech-lead-agent`, 8 agentes em `.claude/agents/`, 9 regras em `.claude/rules/` e 6 skills em `.claude/skills/`.
+- Validar o time com uma história de teste (§8.8).
+
+**Saída:** especificação aprovada; ADRs aceitos; backlog priorizado; time criado e validado.
+
+### Fase 2: fundação do repositório
+**Histórias:** US-04.
+- Monorepo pnpm: `apps/web`, `packages/contract`, `packages/collector`, `fixtures/`.
+- TypeScript strict, ESLint (com regra de fronteiras entre camadas), Prettier, Vitest, Playwright, axe-core.
+- CI no GitHub Actions: lint, tipos, testes, auditoria, build.
+- Vercel (ADR-015):
+  - Criar o projeto na Vercel (plano Hobby) com diretório raiz `apps/web`, framework Vite, saída `dist`; desligar Analytics e Speed Insights.
+  - `apps/web/vercel.json` com: deploy automático por Git desativado; cabeçalhos `Content-Security-Policy` (com `frame-ancestors 'none'`), `X-Content-Type-Options`, `Referrer-Policy` e `Permissions-Policy`; cache `immutable` em `/assets/*` e `no-cache` em `index.html`.
+  - Secret `VERCEL_TOKEN` e variáveis `VERCEL_ORG_ID` e `VERCEL_PROJECT_ID` no GitHub.
+  - Workflow de deploy pela CLI (`vercel build` + `vercel deploy --prebuilt`), só depois do CI verde: prévia em cada pull request (link comentado no PR) e produção na `main`.
+- Portas e adaptadores vazios (`ProjectFolder`, `Storage`, `Clock`, `EventSource`); adaptador `fs-memory` funcional.
+- Design tokens, tema claro e escuro, kit base (botão, cartão, badge, diálogo, tabela, abas).
+- Shell do app: rotas em hash, navegação, detecção de navegador sem suporte, CSP em `<meta>`.
+- Protótipo de baixa fidelidade das telas Time, Ao vivo (árvore e sequência) e Sessão, aprovado pelo responsável.
+
+**Saída:** CI verde; prévia da Vercel publicada a partir de um pull request; cabeçalhos conferidos na prévia (CSP presente, nenhuma requisição externa na aba Rede); teste E2E abre o app com pasta em memória; protótipo aprovado.
+
+### Fase 3: contrato, coletor e instalação
+**Histórias:** US-09 a US-13.
+- Schema do contrato v1 em `packages/contract` (Zod + JSON Schema gerado).
+- Coletor com TDD: normalização, lista de campos permitidos, marca `auto`, cálculo de tokens com deduplicação, escrita em append, tratamento de erros.
+- Build do coletor em arquivo único e embutido no app.
+- Serviço de escrita com caminhos permitidos; mesclagem de `settings.json` (acrescentar, remover, detectar estado); prévia com diff; backup; verificação de mudança concorrente.
+- Tela Monitoramento (instalar, atualizar, remover).
+
+**Saída:** instalação e remoção testadas com fixtures de `settings.json` (vazio, inexistente, com hooks de terceiros, inválido); coletor dentro do RNF06; nenhum campo fora de RN-07 nas fixtures; teste manual no sandbox registra uma sessão completa.
+
+### Fase 4: projetos e time
+**Histórias:** US-01 a US-03, US-05 a US-08.
+- Adaptador `fs-access` e persistência de handles e preferências no IndexedDB.
+- Worker: protocolo de mensagens, leitura de agentes, ciclo de leitura periódica (ADR-005).
+- Telas Projetos e Time; detalhe do agente; cor e ícone determinísticos; nome do orquestrador.
+
+**Saída:** jornadas E1 e E2 passam no E2E; edição de agente refletida em ≤ 3 s no teste manual.
+
+### Fase 5: ao vivo
+**Histórias:** US-14 a US-17.
+- Domínio com TDD: `projectSession` (RN-01 a RN-06), correlação `agent_call` → `agent_start`, deduplicação, tolerância a linhas inválidas; `callTree` e `callSequence`.
+- Worker: leitura incremental por offset, cache no IndexedDB, patches para a UI.
+- Tela Ao vivo: lista de sessões, árvore em SVG, sequência por pedido com agentes ainda não chamados, duração em curso, tokens, "sem sinal".
+
+**Saída:** 100% de ramos em `projectSession`; RNF07 e RNF10 medidos no sandbox; jornada E5 no E2E com fixtures reproduzidas em tempo real.
+
+### Fase 6: histórico, resumo, apresentação e diagnóstico
+**Histórias:** US-18 a US-22.
+- Histórico com filtros na URL; detalhe com linha do tempo em SVG.
+- `summarize` no domínio; tela Resumo com gráficos SVG simples.
+- Limpeza de histórico; modo apresentação; painel de diagnóstico.
+
+**Saída:** RNF08 medido com fixture sintética de 500 sessões; jornadas E6 e E7 no E2E.
+
+### Fase 7: endurecimento e publicação
+- Auditoria de acessibilidade (axe + revisão manual com teclado e leitor de tela).
+- Auditoria de privacidade: inspeção de rede em todas as telas; revisão do coletor contra RN-07.
+- Testes de desempenho (RNF06 a RNF10) e roteiro manual §6 em Windows, macOS e Linux.
+- Deploy de produção na Vercel pela `main`, domínio definido em Q4 (próprio ou `*.vercel.app`), teste de rollback para a versão anterior, página "Como funciona" e guia de instalação.
+
+**Saída:** todos os RNFs verificados; roteiro §6 aprovado; versão 1.0 publicada.
+
+### Depois do MVP
+Fluxo esperado e avaliação automática de aderência (base em ADR-008 e ADR-009, descartados por ora); outras fontes (Copilot, Codex) via novo adaptador; importação de sessões antigas; acesso de outro dispositivo e compartilhamento (exigem backend, ver ADR-001); custo em moeda; `FileSystemObserver` no lugar do polling.
+
+## 4. Rastreabilidade
+
+| Épico | RFs | Regras | ADRs | Fase |
+|---|---|---|---|---|
+| E1 Projetos | RF01–RF04 | — | 001, 003 | 2, 4 |
+| E2 Time | RF05–RF09 | RN-06, RN-12 | 005, 011 | 4 |
+| E3 Monitoramento | RF10–RF13 | RN-09, RN-10 | 002, 013 | 3 |
+| E4 Coleta | RF14–RF17 | RN-03, RN-04, RN-07, RN-08 | 004, 010, 013 | 3 |
+| E5 Ao vivo | RF18–RF22 | RN-01 a RN-06, RN-08 | 005, 006, 014 | 5 |
+| E6 Histórico | RF23–RF26 | RN-13 | 006 | 6 |
+| E7 Apresentação e diagnóstico | RF27, RF28 | RN-11 | 011 | 6 |
+
+## 5. Riscos
+
+| Risco | Prob. | Impacto | Mitigação |
+|---|---|---|---|
+| Claude Code muda o formato ou os nomes dos hooks | Média | Alto | Adaptador isolado no coletor; fixtures por versão; diagnóstico mostra eventos inesperados |
+| Premissa da Fase 0 falha (ex.: chamador de subagente não identificável) | Média | Médio | Spike antes de tudo; árvore cai para um nível só e a decisão é registrada em ADR |
+| Chrome muda regras de permissão da File System Access API | Baixa | Alto | Reautorização em um clique; adaptador fino; acompanhar notas de versão |
+| Hooks não rodam em pasta não confiável | Média | Médio | Diagnóstico detecta e orienta (US-22) |
+| Escrita concorrente intercala linhas de eventos | Baixa | Baixo | Escrita única por linha; leitor descarta e conta linhas inválidas |
+| Histórico grande deixa a abertura lenta | Média | Médio | Cache de projeções e offsets no IndexedDB; leitura sob demanda do detalhe |
+| Projeto passa a ter uso comercial (plano Hobby da Vercel não permite) | Baixa | Médio | Migrar para o plano Pro ou para a VPS Hostinger; o build não muda (ADR-015) |
+| Agentes saem do escopo ou ignoram a arquitetura | Média | Médio | Escopo de escrita por agente, regras com `paths`, revisor obrigatório, validação do time (§8.8) |
+| Mudança no contrato de eventos quebra a ponte entre coletor e app | Média | Alto | Contrato só muda pelo `tech-lead-agent` com consulta ao `architect-agent`; teste de contrato no CI valida coletor e app contra o mesmo schema (ADR-012) |
+| Escrita em `settings.json` corrompe configuração do usuário | Baixa | Alto | Prévia, backup, verificação de mudança concorrente, testes com fixtures variadas |
+| Sequência de chamadas difícil de ler em sessões longas | Média | Médio | Agrupamento por pedido, recolher grupos, protótipo validado na Fase 2 |
+
+## 6. Verificação ponta a ponta (roteiro manual)
+
+Executado no projeto sandbox da Fase 0, com os agentes `alpha`, `beta` e `gamma`.
+
+1. Abrir o app no Chrome, adicionar o sandbox, ver o time com os três agentes e o orquestrador; renomear o orquestrador.
+2. Instalar o monitoramento; conferir na prévia e depois no arquivo que hooks pré-existentes no `settings.json` continuam iguais e que o backup existe.
+3. Iniciar uma sessão pedindo uma tarefa que use `alpha` e depois `beta`; os agentes aparecem ativos em até 3 s; a árvore mostra o orquestrador na raiz; a sequência mostra `1. alpha`, `2. beta` sob o pedido 1, com descrições; `gamma` aparece em "ainda não chamados".
+4. Pedir uma tarefa com `beta` e `gamma` em paralelo; ambos ativos ao mesmo tempo e marcados "em paralelo" na sequência.
+5. Fazer um segundo pedido na mesma sessão; as novas chamadas aparecem num grupo "Pedido 2".
+6. Pedir que um agente chame outro; a árvore mostra o segundo como filho do primeiro.
+7. Interromper o Claude Code com um agente ativo; após o prazo, o agente aparece "sem sinal".
+8. Comparar os tokens de uma sessão no app com a soma manual dos transcripts: diferença 0.
+9. Abrir os arquivos de `events/`: nenhum prompt, resposta ou código.
+10. Editar a descrição de um agente; a tela Time atualiza em até 3 s.
+11. Aba Rede do DevTools aberta durante todo o roteiro: nenhuma requisição além do carregamento inicial.
+12. Remover o monitoramento; `settings.json` volta a ser igual ao anterior à instalação.
+
+## 7. Questões em aberto (decidir na Fase 1)
+
+| # | Questão | Proposta atual |
+|---|---|---|
+| Q1 | Prazo para "sem sinal" e para sessão inativa | **Decidido:** 15 min e 30 min, configuráveis (RN-05, RN-02) |
+| Q2 | `collector.mjs` deve ir para o git? | Sim, opcional: quem clona o projeto já tem a coleta |
+| Q3 | Licença do projeto | A definir (sugestão: MIT) |
+| Q4 | Nome e domínio definitivos | A definir antes da Fase 7; até lá, `*.vercel.app` |
+| Q5 | Mostrar custo estimado em moeda no MVP? | Não; só tokens |
+| Q6 | Acesso de outro dispositivo ou compartilhamento entram no MVP? | Não; mantêm o app sem backend (ADR-001) |
+
+## 8. Time de agentes de desenvolvimento
+
+O agent-vision é desenvolvido por um time de agentes do Claude Code criado para este projeto, do zero. Nenhum agente, regra ou skill de outros projetos serve de base. O time é criado na Fase 1 e usado da Fase 2 em diante.
+
+### 8.1 Princípios
+- **O `tech-lead-agent` é o orquestrador.** A sessão principal do Claude Code roda como ele (`claude --agent tech-lead-agent`, ou `"agent": "tech-lead-agent"` em `.claude/settings.json`), porque a delegação para os demais agentes parte da sessão principal. Ele lê a história, quebra em tarefas, delega, confere a definição de pronto, faz os commits e atualiza o plano.
+- **O tech lead é dono do núcleo.** Além de orquestrar, ele escreve o domínio puro e o contrato de eventos, a parte mais crítica e mais testada do produto. Todo o resto ele delega.
+- **Um dono por área de código.** Cada agente edita só os caminhos do seu escopo; o que estiver fora vira pedido ao tech lead.
+- **Revisores só leem.** Os agentes de revisão não editam arquivos; devolvem achados para o dono corrigir.
+- **Contexto vem dos documentos.** Os agentes citam requisitos, regras de negócio, ADRs e histórias pelos IDs (RF, RNF, RN, ADR, US) em vez de repetir o conteúdo.
+- **O próprio agent-vision observa o time.** A partir da Fase 3, o monitoramento é instalado neste repositório, com `tech-lead-agent` como nome do orquestrador; as sessões de desenvolvimento viram dados reais para testar o produto.
+
+### 8.2 Estrutura de pastas
+```
+agent-vision/
+├── CLAUDE.md                     # visão curta do projeto, como iniciar a sessão como tech-lead-agent, links para docs/ e para as regras
+└── .claude/
+    ├── settings.json             # "agent": "tech-lead-agent"
+    ├── agents/                   # um arquivo .md por agente (frontmatter: name, description, tools, model)
+    ├── rules/                    # regras do projeto; as específicas usam `paths` no frontmatter para carregar só quando o arquivo editado bate
+    └── skills/                   # uma pasta por skill, com SKILL.md e arquivos de apoio
+```
+
+Nomes de arquivos de `docs/` e de `.claude/` (agentes, regras e skills) seguem inglês em kebab-case curto, sem preposições (ex.: `session-execution-unit`); o conteúdo dos documentos fica em português. Agentes terminam com o sufixo `-agent`.
+
+### 8.3 Agentes (`.claude/agents/`)
+
+8 agentes:
+
+| Agente | Responsabilidade | Escopo de escrita | Ferramentas | Modelo |
+|---|---|---|---|---|
+| `tech-lead-agent` | **Orquestrador.** Planeja e delega cada história, confere a definição de pronto, faz commits e atualiza este plano. Dono do núcleo: domínio puro com TDD (`projectSession`, `callTree`, `callSequence`, `summarize`) e schemas em `packages/contract` | `apps/web/src/domain/`, `packages/contract/`, `docs/refinements/implementation-plan.md` | Read, Grep, Glob, Write, Edit, Bash, Agent | opus |
+| `architect-agent` | Guardião da arquitetura: responde dúvidas de desenho, escreve e atualiza ADRs, mantém `architecture.md` e o contrato de eventos coerentes | `docs/adr/`, `docs/refinements/architecture.md` | Read, Grep, Glob, Write, Edit | opus |
+| `integration-engineer-agent` | Tudo que toca o Claude Code e a máquina do usuário: **coletor** (normalização dos hooks, filtro de campos permitidos, cálculo de tokens, escrita em append, log de erros, build em arquivo único); **instalação** (mesclagem, remoção e detecção de estado em `settings.json`, backup, verificação de mudança concorrente); adaptador `claude-code` (leitura dos agentes `.md` e mapeamento dos eventos da fonte) | `packages/collector/`, `apps/web/src/application/install/`, `apps/web/src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `web-engineer-agent` | Tudo que roda no navegador fora do núcleo: **app web** (casos de uso, worker, adaptadores `fs-access`, `fs-memory` e `indexeddb`, telas, estado, rotas); **interface** (design tokens, kit de componentes, visualizações SVG da árvore, sequência e linha do tempo, protótipos, textos pt-BR, acessibilidade). Inclui a tela de Monitoramento, que chama os casos de uso de instalação | `apps/web/src/` (exceto `domain/`, `application/install/` e `adapters/claude-code/`), `docs/prototypes/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `qa-engineer-agent` | Transforma critérios de aceite em testes E2E (Playwright + `fs-memory`), mantém fixtures sintéticas, roda axe e o roteiro §6 | `apps/web/e2e/`, `fixtures/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `devops-engineer-agent` | Monorepo, ferramentas de lint e teste, GitHub Actions, Vercel e `vercel.json` | raiz do repositório (configs), `.github/`, `apps/web/vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `code-reviewer-agent` | Revisa o diff contra arquitetura, regras, testes e critérios de aceite; aponta achados com arquivo e linha | nenhum | Read, Grep, Glob, Bash | opus |
+| `security-reviewer-agent` | Revisa privacidade e segurança: RN-07, RNF01 a RNF05, CSP, caminhos de escrita, dependências novas | nenhum | Read, Grep, Glob, Bash | opus |
+
+Cada arquivo de agente traz: missão, escopo (o que faz e o que não faz), documentos de referência pelos IDs, passo a passo de trabalho, formato da resposta ao tech lead (o que mudou, testes rodados, pendências) e critérios para devolver a tarefa sem concluir.
+
+`integration-engineer-agent` e `web-engineer-agent` se encontram em dois pontos: o contrato de eventos (do `tech-lead-agent`) e as portas da camada `application/`. Quando uma história envolve os dois (ex.: US-09, instalar monitoramento), o tech lead define primeiro a interface entre eles e depois os chama em paralelo.
+
+### 8.4 Fluxo de trabalho por história
+O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relação com a história são pulados.
+
+1. **Preparar:** ler a história, os RF/RN/ADR citados e quebrar em tarefas. Se a história mexe em contrato, camada ou decisão, consultar `architect-agent` antes.
+2. **Núcleo primeiro:** o próprio tech lead escreve testes e implementação das regras puras do domínio e do contrato.
+3. **Implementar:** `integration-engineer-agent` (coletor, instalação, adaptador `claude-code`) e `web-engineer-agent` (app web e interface), em paralelo quando não dependem um do outro.
+4. **Testes de aceite:** `qa-engineer-agent` cobre cada critério Dado/Quando/Então com teste E2E ou de componente.
+5. **Revisar:** `code-reviewer-agent` sempre; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências.
+6. **Corrigir:** achados voltam ao dono da área; repetir a revisão até não haver achado bloqueante.
+7. **Fechar:** o tech lead confere a definição de pronto (§8.7), faz o commit na branch da história e atualiza este plano.
+
+Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança de CI, build ou deploy, e na Fase 2 inteira.
+
+### 8.5 Regras (`.claude/rules/`)
+
+| Arquivo | Carrega quando | Conteúdo |
+|---|---|---|
+| `orchestration.md` | Sempre | Papel do `tech-lead-agent`, tabela "tarefa → agente", fluxo §8.4, quando paralelizar, como descrever a tarefa ao delegar |
+| `architecture.md` | `apps/web/src/**` | Camadas e fronteiras (ADR-006), portas e adaptadores, protocolo do worker |
+| `domain-tdd.md` | `apps/web/src/domain/**`, `packages/contract/**` | Teste antes do código, funções puras, relógio injetado, metas de cobertura (RNF24) |
+| `collector.md` | `packages/collector/**` | Zero dependências, sempre sair com 0, sem saída padrão, campos permitidos (RN-07), limites de tempo (RNF06) |
+| `privacy-security.md` | Sempre | Nada de rede, telemetria ou conteúdo sensível; escrita só nos caminhos permitidos (RNF04); CSP |
+| `ui-accessibility.md` | `apps/web/src/ui/**` | Tokens em vez de valores soltos, textos só no módulo pt-BR, WCAG 2.2 AA, estado nunca só por cor |
+| `testing.md` | `**/*.test.ts`, `apps/web/e2e/**`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, nomes de teste citando a US |
+| `git.md` | Sempre | Uma branch por história (`us-NN-descricao`), Conventional Commits, PR com a US, critérios cobertos e checklist de pronto |
+| `documentation.md` | `docs/**` | Toda decisão nova vira ADR; mudança de regra ou contrato atualiza o documento correspondente no mesmo PR |
+
+### 8.6 Skills (`.claude/skills/`)
+
+| Skill | Uso |
+|---|---|
+| `implement-story` | Roteiro completo de §8.4 para uma US, com checklist de pronto ao fim |
+| `new-adr` | Modelo de ADR (Status, Contexto, Decisão, Alternativas, Consequências) e regra de numeração |
+| `event-fixture` | Gerar JSONL sintético válido no contrato v1 para um cenário (paralelo, segundo plano, sem sinal, subagente aninhado) |
+| `privacy-check` | Varredura de eventos e do coletor por campos fora de RN-07 e de requisições de rede no build |
+| `manual-test-script` | Conduzir o roteiro §6 no sandbox e registrar o resultado |
+| `close-phase` | Conferir critérios de saída da fase, atualizar este plano e a rastreabilidade |
+
+### 8.7 Definição de pronto (usada pelo tech lead e pelos revisores)
+- Critérios de aceite da história cobertos por testes automatizados e passando.
+- Lint, tipos e auditoria sem erro; cobertura dentro das metas de RNF24.
+- Acessível por teclado; textos em pt-BR no módulo de textos.
+- `code-reviewer-agent` (e `security-reviewer-agent`, quando aplicável) sem achado bloqueante.
+- Documentação atualizada quando muda contrato, regra ou decisão.
+
+### 8.8 Validação do time (critério de saída da Fase 1)
+- Confirmar que a sessão principal inicia como `tech-lead-agent` e consegue delegar aos outros 7 agentes.
+- Rodar uma história de teste curta (ex.: US-04, navegador sem suporte) do começo ao fim só com o time.
+- Conferir que cada agente ficou no seu escopo, que as regras com `paths` carregaram nos arquivos certos e que a revisão bloqueou um defeito plantado de propósito.
+- Ajustar descrições dos agentes quando o tech lead escolher o agente errado.
