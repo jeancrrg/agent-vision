@@ -1,6 +1,6 @@
 # ADR-011: Design system e visualizações próprios
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 O produto é visual (time, árvore, sequência de chamadas, linha do tempo) e precisa de identidade própria, acessibilidade AA e zero recursos externos.
@@ -10,7 +10,8 @@ O produto é visual (time, árvore, sequência de chamadas, linha do tempo) e pr
 - Componentes base próprios em `ui/kit/` (botão, cartão, badge de estado, tabela, diálogo, abas, tooltip), acessíveis por teclado.
 - Árvore de chamadas, linha do tempo (Gantt) e gráficos do resumo desenhados em SVG próprio.
 - Cada agente recebe uma cor e um ícone gerados de forma determinística a partir do nome, para ser reconhecível em todas as telas.
-- Protótipo de baixa fidelidade das telas principais aprovado na Fase 2.
+- As telas do design system (`docs/design/`) são a referência visual; substituem o protótipo de baixa fidelidade.
+- A cena do escritório é a exceção ao SVG: usa Canvas 2D (ADR-016).
 
 ## Alternativas consideradas
 | Alternativa | Por que não |

@@ -1,6 +1,6 @@
 # ADR-012: Estratégia de testes
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Decisão
 | Nível | Ferramenta | Escopo | Meta |

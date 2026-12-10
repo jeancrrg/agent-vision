@@ -1,6 +1,6 @@
 # ADR-013: Coletor em Node.js sem dependências
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 O coletor roda a cada hook, no computador do usuário, dentro do projeto dele. Precisa ser rápido, seguro, legível e instalável pelo navegador (que só grava arquivos, não roda `npm install`).

@@ -1,6 +1,6 @@
 # ADR-003: Leitura local pela File System Access API
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 Sem backend (ADR-001), o navegador precisa ler e escrever arquivos do projeto e lembrar o acesso entre visitas.

@@ -36,3 +36,23 @@ Prioridade: M · Tamanho: P · RF22 · RN-05
 
 - **Dado** uma chamada sem término e 15 minutos sem eventos da sessão, **então** ela aparece como "sem sinal", com ícone e texto (não só cor).
 - **Dado** que o término chega depois, **então** a chamada volta a "concluída".
+
+## US-23 Escritório virtual
+**Como** dev orquestrador, **quero** ver o time como robôs num escritório, **para** entender num olhar quem está trabalhando.
+Prioridade: M · Tamanho: G · RF29, RF31 · RN-05, RN-06 · RNF20, RNF21, RNF30
+
+- **Dado** um projeto com agentes, **quando** abro a aba Ao vivo, **então** vejo o orquestrador (maior e dourado) e um robô por agente, com a mesma aparência a cada abertura.
+- **Dado** um agente nunca chamado na sessão, **então** ele aparece na copa; **dado** um agente ativo, **então** ele aparece trabalhando.
+- **Dado** um agente sem sinal, **então** o robô aparece desligado com ícone e texto "sem sinal".
+- **Quando** seleciono um robô, **então** o mesmo agente é destacado na árvore e na sequência, e vice-versa.
+- **Dado** um leitor de tela, **então** todo estado da cena está disponível nos painéis em DOM.
+
+## US-24 Delegação visível
+**Como** dev orquestrador, **quero** ver o momento em que um agente chama outro, **para** acompanhar a delegação sem ler listas.
+Prioridade: M · Tamanho: G · RF30 · RN-04 · RNF07, RNF30
+
+- **Quando** uma chamada começa, **então** o robô chamado vai até a mesa de reunião, recebe um balão com a descrição e volta à baia.
+- **Enquanto** a chamada dura, **então** há uma linha do chamador até o chamado, inclusive entre subagentes, e uma etiqueta com estado e tempo.
+- **Quando** a chamada termina, **então** a linha some e o robô volta à copa.
+- **Dado** chamadas paralelas, **então** os robôs se sentam juntos à mesa.
+- **Dado** `prefers-reduced-motion`, **então** o robô muda de posição sem animação de caminhada.

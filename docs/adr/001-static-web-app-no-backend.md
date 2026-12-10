@@ -1,6 +1,6 @@
 # ADR-001: App web estático, sem backend
 
-**Status:** Proposto · 2026-12-10
+**Status:** Aceito · 2026-12-10
 
 ## Contexto
 O usuário quer acessar o agent-vision pelo navegador, sem instalar nada além do monitoramento no projeto. Os dados (agentes, execuções, tokens) são do computador do usuário e não devem sair dele. O MVP tem um usuário só, sem login.
