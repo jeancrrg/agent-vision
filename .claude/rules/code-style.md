@@ -40,7 +40,7 @@ Fonte única das convenções. Vale para produção e teste. O `code-reviewer-ag
 ## React e CSS
 - Componentes de função, um componente público por arquivo de tela; sem regra de negócio no componente.
 - Estado global em Zustand, um store por área; selecionar só o campo usado.
-- CSS Modules com classes em camelCase; cor, espaço, raio, fonte, sombra e duração só por token de `ui/tokens/`.
+- CSS Modules com classes em camelCase; cor, espaço, raio, fonte, sombra e duração só por token de `ui/theme/`.
 - Textos só em `ui/texts.ts`. Nunca `dangerouslySetInnerHTML` sem sanitização.
 
 ## Dependências

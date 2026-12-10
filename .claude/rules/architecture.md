@@ -17,7 +17,7 @@ Os caminhos de `ProjectFolder` são relativos à pasta `.claude` do projeto (ADR
 | `application/` | casos de uso; `install/` mescla o `settings.json` | `application`, `domain`, `ports`, `contract` |
 | `adapters/<nome>/` | `fs-access`, `fs-memory`, `claude-code`, `indexeddb` | `ports`, `domain`, `contract`, o próprio adaptador |
 | `worker/` | leitura incremental e protocolo de mensagens | `worker`, `application`, `domain`, `ports`, `adapters`, `contract` |
-| `ui/` | kit, tokens, texts, viz (SVG), scene (Canvas), screens | `ui`, `application`, `domain`; `worker` só tipos |
+| `ui/` | kit, theme, texts, viz (SVG), scene (Canvas), screens | `ui`, `application`, `domain`; `worker` só tipos |
 | `main.tsx` | composição | todas |
 
 Testes de `application`, `worker` e `ui` podem importar `adapters` e `ports` para montar a pasta em memória. As fronteiras são verificadas por `eslint-plugin-boundaries`; erro de lint aqui se corrige no desenho, não na configuração.

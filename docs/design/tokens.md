@@ -1,6 +1,6 @@
 # Design tokens
 
-> Extraído de `agent-vision · design system e telas - Telas.html` (2026-12-10). A implementação está em [`src/ui/tokens/`](../../src/ui/tokens/).
+> Extraído de `agent-vision · design system e telas - Telas.html` (2026-12-10). A implementação está em [`src/ui/theme/`](../../src/ui/theme/).
 >
 > O arquivo traz 13 telas, sem uma página de design system. Cada tabela diz o que veio do design e o que foi **definido na implementação**.
 
@@ -49,7 +49,7 @@ O padrão do app é o **claro**, como no arquivo de telas e em [`design-plan.md`
 | `--color-agent-11` | `#8487F5` | `#0B0F88` |
 | `--color-agent-12` | `#2AD964` | `#0F5727` |
 
-O contraste (4,5:1 para texto, 3:1 para borda forte e foco) é verificado por teste em `tokens.test.ts`.
+O contraste (4,5:1 para texto, 3:1 para borda forte e foco) é verificado por teste em `colors.test.ts`.
 
 `--color-backdrop` (fundo do diálogo modal) foi definido na implementação.
 
@@ -64,7 +64,7 @@ O contraste (4,5:1 para texto, 3:1 para borda forte e foco) é verificado por te
 
 ## Tipografia
 
-Famílias do design, empacotadas no build (subconjunto latino, licença OFL em `ui/tokens/fonts/OFL.txt`):
+Famílias do design, empacotadas no build (subconjunto latino, licença OFL em `ui/theme/fonts/OFL.txt`):
 
 | Token | Fonte | Pesos | Uso |
 |---|---|---|---|

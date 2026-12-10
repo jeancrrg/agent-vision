@@ -4,7 +4,7 @@ import { createDemoProjectFolder } from './adapters/fs-memory/demo-project';
 import { describeProject, type ProjectSummary } from './application/describe-project';
 import { App } from './ui/shell/app/app';
 import { hasDirectoryPicker, isDemoMode } from './ui/support';
-import './ui/tokens';
+import './ui/theme';
 
 const container: HTMLElement | null = document.getElementById('root');
 if (!container) throw new Error('Elemento #root não encontrado');

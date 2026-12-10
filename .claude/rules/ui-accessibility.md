@@ -15,7 +15,7 @@ Referências: `docs/design/` (telas, `design-plan.md`, `tokens.md`, `robots.md`)
 - Cor e ícone do agente derivam do nome, iguais em todas as telas.
 
 ## Acessibilidade (RNF20, RNF21, RNF30)
-- WCAG 2.2 AA: contraste 4,5:1 em texto, 3:1 em borda forte e foco (`tokens.test.ts`).
+- WCAG 2.2 AA: contraste 4,5:1 em texto, 3:1 em borda forte e foco (`colors.test.ts`).
 - Tudo por teclado, foco visível, foco movido para o conteúdo na troca de rota.
 - Estado nunca só por cor: ícone e texto (▶ ativo, ✓ concluído, ⚠ sem sinal, ⏸ aguardando, ◌ nunca chamado).
 - Canvas com `aria-hidden`; os painéis em DOM são a fonte, com `aria-live` no início e fim de chamada.

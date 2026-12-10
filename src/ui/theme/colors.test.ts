@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const css: string = readFileSync('src/ui/tokens/tokens.css', 'utf8');
+const css: string = readFileSync('src/ui/theme/colors.css', 'utf8');
 
 function themeBlock(selector: string): Map<string, string> {
 	const start: number = css.indexOf(`${selector} {`);

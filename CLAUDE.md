@@ -97,7 +97,7 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | `src/ui/screens/` | telas: `projects` (modo demonstração), `not-found`, `unsupported-browser`, `screen` (moldura comum) |
 | `src/ui/kit/` | componentes base: `button`, `card`, `dialog`, `state-badge`, `table`, `tabs`, `icons` |
 | `src/ui/state/` | `ui-store.ts` (Zustand: tema e estado de tela) e `demo-context.ts` |
-| `src/ui/tokens/` | `tokens.css` (valores de design), `base.css`, `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL) |
+| `src/ui/theme/` | `colors.css` (cores e sombras, claro e escuro), `typography.css`, `base.css` (espaços, raios, tamanhos, foco, movimento e reset), `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL), `index.ts`, `colors.test.ts` (contraste WCAG) |
 | `src/ui/assets/` | `logo.svg` e `closed-office.svg`, empacotados |
 | `src/ui/texts.ts` | textos da interface |
 | `src/ui/support.ts` | detecção de navegador com suporte e de modo demonstração |

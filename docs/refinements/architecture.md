@@ -136,7 +136,7 @@ src/
 ├── worker/            # entrada do Web Worker e protocolo de mensagens
 ├── ui/
 │   ├── kit/           # componentes base do design system
-│   ├── tokens/        # design tokens (CSS custom properties), temas claro e escuro
+│   ├── theme/         # tokens de design em CSS: cores, tipografia e base, temas claro e escuro
 │   ├── texts.ts       # textos pt-BR centralizados
 │   ├── viz/           # SVG: árvore, sequência e linha do tempo
 │   ├── scene/         # escritório em Canvas 2D (ADR-016)
