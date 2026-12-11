@@ -321,7 +321,7 @@ Exemplos: `feature/phase-0-spike`, `feature/phase-2-foundation`, `feature/phase-
 **Quando:** somente depois de todo o MVP implementado e **aprovado pelo usuário**. Antes disso não há deploy, nem de prévia. Nenhum agente nem o CI publicam; quem executa os passos abaixo é o usuário (ADR-015).
 
 **Antes de começar**
-- Todas as fases concluídas, CI verde na `master` e roteiro §6 aprovado.
+- Todas as fases concluídas, CI verde no último PR mesclado na `master` e roteiro §6 aprovado.
 - Conta na Vercel (plano Hobby, uso não comercial) e Node 22.
 
 **Passos**

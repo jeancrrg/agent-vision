@@ -52,10 +52,11 @@ Cada responsabilidade e cada caminho têm um único dono. Ninguém escreve no qu
 - escrita no caminho de outro dono é recusada;
 - caminho sem dono (requisitos, histórias, design, `LICENSE`) e a própria trava pedem aprovação do usuário;
 - git que altera o repositório é só do tech lead; `push` sempre pede aprovação;
+- push na `master` e merge de PR são recusados a todos os agentes;
 - instalar dependência é só do devops;
 - `npm run format` é recusado; cada um formata só os próprios arquivos.
 
-Limite: no Bash a trava confere redirecionamento, `rm`, `mv`, `cp`, `tee`, `sed -i` e formatadores. Um script que grava arquivo por dentro passa; o tech lead confere o diff.
+Limite: no Bash a trava confere redirecionamento, `rm`, `mv`, `cp`, `tee`, `sed -i` e formatadores. Um script que grava arquivo por dentro passa; o tech lead confere o diff. No push, só a forma `git push [-u] origin feature/phase-...` é aceita, e a conferência é do texto do comando: um script em arquivo, um alias já configurado ou um verbo montado em tempo de execução passa. Comando que apenas cite esses verbos depois de `git` ou `gh` também é recusado; mensagem de commit assim vai por `git commit -F`. A barreira definitiva é a proteção da `master` no GitHub.
 
 **Só o `qa-engineer-agent` executa testes** (`npm run test` e `npm run e2e`). Os engenheiros conferem o próprio trabalho com `lint`, `typecheck`, `format:check` e `build`. A evidência de testes é a saída do QA; a da verificação estática é a do `code-reviewer-agent`, que não executa testes.
 
