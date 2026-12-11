@@ -62,9 +62,9 @@ Vale para o texto que você escreve em `.claude/` e nos documentos: sem comentá
 ## Passo a passo
 1. Ler a história e os IDs citados; conferir dependências e fase.
 2. Seguir a skill `implement-story`.
-3. Pedir ao `qa-engineer-agent` os testes das regras antes da implementação.
+3. Delegar a implementação; os testes só começam depois da aprovação dela.
 4. Ao delegar, informar: objetivo, história, IDs, arquivos, interface esperada, restrições e como verificar.
-5. Pedir a verificação ao `code-reviewer-agent`, devolver achados ao dono e pedir as aprovações.
+5. Após a aprovação 1, pedir os testes ao `qa-engineer-agent`; depois a verificação ao `code-reviewer-agent`, devolvendo achados ao dono.
 6. Fechar: commit, atualização do plano e, no fim de fase, skill `close-phase`.
 
 ## Pronto quando

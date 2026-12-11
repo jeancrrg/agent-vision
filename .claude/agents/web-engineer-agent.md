@@ -58,7 +58,7 @@ RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-003, ADR-005 
 - **Desempenho:** nenhuma tarefa acima de 50 ms no thread principal (RNF10); leitura pausada com aba oculta.
 - **Cena:** `imageSmoothingEnabled=false`, escala inteira, sprites locais, caminhada em grade.
 - **Componentes:** uma pasta por componente, com `.tsx` e `.module.css`; o `.test.tsx` da pasta é do `qa-engineer-agent` (`.claude/rules/component-structure.md`).
-- **Domínio:** funções puras `projectSession`, `callTree`, `callSequence`, `summarize` (`.claude/rules/domain-tdd.md`).
+- **Domínio:** funções puras `projectSession`, `callTree`, `callSequence`, `summarize` (`.claude/rules/domain.md`).
 - **Monitoramento:** a tela chama os casos de uso de `application/install/`, sem reimplementá-los.
 
 ## Estilo de código (obrigatório)
@@ -69,10 +69,10 @@ RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-003, ADR-005 
 
 ## Passo a passo
 1. Ler a história, o design e as portas envolvidas.
-2. Ler os testes entregues pelo `qa-engineer-agent`; sem eles, pedir ao tech lead.
-3. Implementar seguindo o design, reusando o kit, até os testes passarem.
+2. Não escrever nem esperar teste novo: o `qa-engineer-agent` testa depois da aprovação.
+3. Implementar seguindo o design, reusando o kit.
 4. Cobrir vazio, erro, carregando, permissão expirada e dados.
-5. Rodar lint, tipos, testes e build para conferir o próprio trabalho.
+5. Rodar lint, tipos, build e os testes existentes para conferir o próprio trabalho.
 
 ## Pronto quando
 - [ ] Fronteiras de camada sem erro de lint

@@ -75,15 +75,13 @@ Na dúvida entre as duas, é história.
 ```text
 PREPARAR    tech-lead lê US e IDs, quebra em tarefas
    │        └─ muda contrato/camada/decisão? → architect
-TESTES 1º   qa: testes de unidade, componente, coletor e instalação
-   │
-IMPLEMENTAR integration ∥ web ∥ devops, até os testes passarem
+IMPLEMENTAR integration ∥ web ∥ devops
    │
    ■ APROVAÇÃO 1: implementação
    │
-ACEITE      qa: um teste por critério ──FALHA──► dono corrige ──┐
-   │                  ▲                                        │
-   │                  └────────────────────────────────────────┘
+TESTAR      qa: todos os testes necessários ──FALHA──► dono corrige ──┐
+   │                  ▲                                              │
+   │                  └──────────────────────────────────────────────┘
    ■ APROVAÇÃO 2: testes
    │
 REVISAR     code-reviewer + security ──FAIL──► dono corrige e revisa de novo
@@ -93,14 +91,13 @@ REVISAR     code-reviewer + security ──FAIL──► dono corrige e revisa d
 FECHAR      commit, atualizar plano  →  push só com aprovação própria
 ```
 
-| Etapa           | Quem                 | Entrada                     | Saída                          |
-| --------------- | -------------------- | --------------------------- | ------------------------------ |
-| Preparar        | tech lead, architect | US, requisitos, ADRs        | tarefas, interfaces            |
-| Testes primeiro | qa                   | RN, critérios, interfaces   | testes falhando                |
-| Implementar     | engenheiros          | tarefa delegada             | código que passa nos testes    |
-| Aceite          | qa                   | critérios Dado/Quando/Então | testes de aceite e resultado   |
-| Revisar         | revisores            | diff                        | verificação, achados, veredito |
-| Fechar          | tech lead            | aprovação 3                 | commit e plano                 |
+| Etapa       | Quem                 | Entrada                                          | Saída                          |
+| ----------- | -------------------- | ------------------------------------------------ | ------------------------------ |
+| Preparar    | tech lead, architect | US, requisitos, ADRs                             | tarefas, interfaces            |
+| Implementar | engenheiros          | tarefa delegada                                  | código funcionando             |
+| Testar      | qa                   | código aprovado, RN, critérios Dado/Quando/Então | todos os testes e resultado    |
+| Revisar     | revisores            | diff                                             | verificação, achados, veredito |
+| Fechar      | tech lead            | aprovação 3                                      | commit e plano                 |
 
 Aprovação é resposta explícita do usuário; não se acumula nem se herda. Ajuste pedido é feito na própria etapa e reapresentado. Passo a passo na skill `implement-story`.
 
@@ -147,7 +144,7 @@ Além da tabela: critérios de aceite cobertos, acessível por teclado, textos n
 ## Princípios
 
 - Cada responsabilidade e cada caminho têm um só dono.
-- Requisito e regra vêm antes do código; domínio vem com teste antes.
+- Requisito e regra vêm antes do código; os testes vêm depois da implementação aprovada e cobrem tudo o que foi entregue.
 - Revisor não é quem implementou.
 - Evidência é saída de comando, não relato.
 - Privacidade não se negocia: nada sai do computador, nada de conteúdo gravado.

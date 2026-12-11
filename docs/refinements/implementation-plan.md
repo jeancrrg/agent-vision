@@ -73,7 +73,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 ### Fase 3: contrato, coletor e instalação
 **Histórias:** US-09 a US-13.
 - Schema do contrato v1 em `src/contract` (Zod + JSON Schema gerado).
-- Coletor com TDD: normalização, lista de campos permitidos, marca `auto`, cálculo de tokens com deduplicação, escrita em append, tratamento de erros.
+- Coletor testado: normalização, lista de campos permitidos, marca `auto`, cálculo de tokens com deduplicação, escrita em append, tratamento de erros.
 - Build do coletor em arquivo único e embutido no app.
 - Serviço de escrita com caminhos permitidos; mesclagem de `settings.json` (acrescentar, remover, detectar estado); prévia com diff; backup; verificação de mudança concorrente.
 - Tela Monitoramento (instalar, atualizar, remover).
@@ -92,7 +92,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 ### Fase 5: ao vivo
 **Histórias:** US-14 a US-17.
-- Domínio com TDD: `projectSession` (RN-01 a RN-06), correlação `agent_call` → `agent_start`, deduplicação, tolerância a linhas inválidas; `callTree` e `callSequence`.
+- Domínio testado: `projectSession` (RN-01 a RN-06), correlação `agent_call` → `agent_start`, deduplicação, tolerância a linhas inválidas; `callTree` e `callSequence`.
 - Worker: leitura incremental por offset, cache no IndexedDB, patches para a UI.
 - Tela Ao vivo: lista de sessões, árvore em SVG, sequência por pedido com agentes ainda não chamados, duração em curso, tokens, "sem sinal".
 
@@ -237,10 +237,10 @@ Nenhum agente usa Opus. Em tarefas simples, o `tech-lead-agent` chama o agente c
 O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relação com a história são pulados.
 
 1. **Preparar:** ler a história, os RF/RN/ADR citados e quebrar em tarefas. Se a história mexe em contrato, camada ou decisão, consultar `architect-agent` antes.
-2. **Testes primeiro:** `qa-engineer-agent` escreve os testes de unidade, componente, coletor e instalação.
+2. **Núcleo primeiro:** `integration-engineer-agent` implementa o contrato e `web-engineer-agent` o domínio, quando a história os muda.
 3. **Implementar:** `integration-engineer-agent` (coletor, instalação, contrato, adaptador `claude-code`) e `web-engineer-agent` (domínio, app web e interface), em paralelo quando não dependem um do outro.
 4. **Aprovação 1, implementação:** o usuário aprova o que foi feito antes dos testes de aceite.
-5. **Testes de aceite:** `qa-engineer-agent` cobre cada critério Dado/Quando/Então com teste E2E ou de componente.
+5. **Testes:** `qa-engineer-agent` escreve todos os testes necessários (unidade, componente, coletor, instalação, E2E e axe), com um por critério Dado/Quando/Então.
 6. **Aprovação 2, testes:** o usuário aprova a cobertura e os resultados antes da revisão.
 7. **Revisar e corrigir:** `code-reviewer-agent` sempre; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências. Achados voltam ao dono da área até não haver bloqueante; o tech lead confere a definição de pronto (§8.7).
 8. **Aprovação 3, validação final:** o usuário aprova achados, correções e checklist.
@@ -256,7 +256,7 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 |---|---|---|
 | `orchestration.md` | Sempre | Papel do `tech-lead-agent`, tabela "tarefa → agente", fluxo §8.4, quando paralelizar, como descrever a tarefa ao delegar |
 | `architecture.md` | `src/**` | Camadas e fronteiras (ADR-006), portas e adaptadores, protocolo do worker |
-| `domain-tdd.md` | `src/domain/**`, `src/contract/**` | Teste antes do código, funções puras, relógio injetado, metas de cobertura (RNF24) |
+| `domain.md` | `src/domain/**`, `src/contract/**` | Funções puras, relógio injetado, casos obrigatórios de teste, metas de cobertura (RNF24) |
 | `collector.md` | `src/collector/**` | Zero dependências, sempre sair com 0, sem saída padrão, campos permitidos (RN-07), limites de tempo (RNF06) |
 | `privacy-security.md` | Sempre | Nada de rede, telemetria ou conteúdo sensível; escrita só nos caminhos permitidos (RNF04); CSP |
 | `ui-accessibility.md` | `src/ui/**` | Tokens em vez de valores soltos, textos só no módulo pt-BR, WCAG 2.2 AA, estado nunca só por cor |
