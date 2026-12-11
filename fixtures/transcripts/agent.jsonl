@@ -1,0 +1,8 @@
+{"type":"user","isSidechain":true,"message":{"role":"user","content":"MARCA-TRANSCRITO"}}
+{"type":"assistant","isSidechain":true,"message":{"id":"msg_agent_01","role":"assistant","content":[{"type":"thinking","text":"MARCA-TRANSCRITO"}],"usage":{"input_tokens":11,"output_tokens":130,"cache_read_input_tokens":0,"cache_creation_input_tokens":900}}}
+{"type":"assistant","isSidechain":true,"message":{"id":"msg_agent_01","role":"assistant","content":[{"type":"text","text":"MARCA-TRANSCRITO"}],"usage":{"input_tokens":11,"output_tokens":130,"cache_read_input_tokens":0,"cache_creation_input_tokens":900}}}
+{"type":"assistant","isSidechain":true,"message":{"id":"msg_agent_01","role":"assistant","content":[{"type":"tool_use","text":"MARCA-TRANSCRITO"}],"usage":{"input_tokens":11,"output_tokens":130,"cache_read_input_tokens":0,"cache_creation_input_tokens":900}}}
+{"type":"user","isSidechain":true,"message":{"role":"user","content":"MARCA-TRANSCRITO"}}
+{"type":"assistant","isSidechain":true,"message":{"id":"msg_agent_02","role":"assistant","content":[{"type":"thinking","text":"MARCA-TRANSCRITO"}],"usage":{"input_tokens":4,"output_tokens":27,"cache_read_input_tokens":900,"cache_creation_input_tokens":100}}}
+{"type":"assistant","isSidechain":true,"message":{"id":"msg_agent_02","role":"assistant","content":[{"type":"text","text":"MARCA-TRANSCRITO"}],"usage":{"input_tokens":4,"output_tokens":27,"cache_read_input_tokens":900,"cache_creation_input_tokens":100}}}
+{"type":"assistant","isSidechain":true,"message":{"id":"msg_agent_03","role":"assistant","content":[{"type":"thinking","text":"MARCA-TRANSCRITO"}],"usage":{"input_tokens":2,"output_tokens":8,"cache_read_input_tokens":1000,"cache_creation_input_tokens":0}}}

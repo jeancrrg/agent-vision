@@ -1,1 +1,2 @@
-export const CONTRACT_VERSION: number = 1;
+export * from './event';
+export * from './version';

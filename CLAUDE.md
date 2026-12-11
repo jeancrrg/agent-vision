@@ -54,10 +54,11 @@ O app também instala o coletor: mostra a prévia, faz backup e acrescenta hooks
 |---|---|
 | Linguagem | TypeScript 6 `strict`, Node 22.13 no repositório, coletor compatível com Node 18+ |
 | App | React 19, React Router em hash, Zustand, CSS Modules e tokens próprios |
-| Build | Vite 8; esbuild no coletor (Fase 3) |
+| Build | Vite 8; esbuild no coletor |
 | Testes | Vitest 5, Testing Library, Playwright, axe-core |
 | Projeto | pacote único, sem monorepo (ADR-018); npm com `package-lock.json` |
-| Planejado | Zod, `yaml`, `marked`, DOMPurify (ADR-007), ainda não instalados |
+| Contrato | Zod 4, com JSON Schema gerado |
+| Planejado | `yaml`, `marked`, DOMPurify (ADR-007), ainda não instalados |
 
 ## Estrutura
 ```text
@@ -68,10 +69,12 @@ agent-vision/
 ├── src/                        SPA React e código compartilhado
 │   ├── ui/ · application/ · ports/ · adapters/ · main.tsx
 │   ├── domain/                 regras puras, ainda não criada (Fase 3)
-│   ├── contract/               contrato de eventos (Fase 3)
-│   └── collector/              coletor Node.js, sem dependências (Fase 3)
+│   ├── contract/               contrato de eventos v1
+│   └── collector/              coletor Node.js, sem dependências
 ├── e2e/                        Playwright e axe
-├── fixtures/                   hooks anonimizados e eventos sintéticos
+├── fixtures/                   hooks anonimizados, eventos e transcripts sintéticos
+├── scripts/                    build do coletor
+├── generated/                  saída do build do coletor, fora do git
 ├── csp.ts · vercel.json        CSP do build e cabeçalhos
 ├── vite.config.ts · vitest.config.ts · playwright.config.ts · eslint.config.js
 ├── tsconfig.json · tsconfig.node.json
@@ -91,8 +94,8 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | `src/ports/` | interfaces: `clock.ts`, `event-source.ts`, `project-folder.ts`, `storage.ts` |
 | `src/adapters/fs-memory/` | implementação de `project-folder` em memória e projeto de demonstração (`demo-project.ts`) |
 | `src/application/` | casos de uso: `describe-project.ts` lista agentes da pasta `.claude` |
-| `src/contract/index.ts` | contrato dos eventos (esqueleto, Fase 3) |
-| `src/collector/index.ts` | coletor Node.js sem dependências (esqueleto, Fase 3) |
+| `src/contract/` | contrato dos eventos v1: `event.ts` (tipos e schema Zod), `version.ts` (sem dependências, usado pelo coletor), `event.schema.json` |
+| `src/collector/` | coletor Node.js sem dependências: `main.ts` (entrada), `run.ts`, `normalize.ts` (campos permitidos), `tokens.ts`, `paths.ts` (contenção de escrita), `log.ts`, `ulid.ts` |
 | `src/ui/shell/` | casca do app: `app.tsx` (rotas e navegador sem suporte), `layout.tsx` (cabeçalho, navegação, tema), `brand.tsx`, `routes.tsx` |
 | `src/ui/screens/` | telas: `projects` (modo demonstração), `not-found`, `unsupported-browser`, `screen` (moldura comum) |
 | `src/ui/kit/` | componentes base: `button`, `card`, `dialog`, `state-badge`, `table`, `tabs`, `icons` |
@@ -102,8 +105,10 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | `src/ui/texts.ts` | textos da interface |
 | `src/ui/support.ts` | detecção de navegador com suporte e de modo demonstração |
 | `src/ui/csp.test.ts` | teste da CSP do build |
-| `e2e/` | Playwright: `demo`, `headers`, `us-04-shell`, `us-04-unsupported-browser`; `support.ts` com utilitários |
+| `e2e/` | Playwright: `demo`, `headers`, `app-shell`, `unsupported-browser`, `collector-events`, `collector-failures`, `collector-timing` (roda sozinho, depois dos demais), `agent-tokens`; `support.ts` e `collector-harness.ts` com utilitários |
 | `fixtures/hooks/win32/` | cinco transcrições sintéticas de hooks (`s1` a `s5`), sem dados reais |
+| `fixtures/transcripts/` | transcripts sintéticos para o cálculo de tokens |
+| `scripts/build-collector.mjs` | empacota o coletor em `generated/collector.mjs` com esbuild |
 
 Testes `*.test.ts(x)` ficam ao lado do código que testam. Estilo de componente é `*.module.css` na mesma pasta.
 
@@ -114,13 +119,14 @@ Testes `*.test.ts(x)` ficam ao lado do código que testam. Estilo de componente 
 | `npm run dev` | desenvolvimento (a CSP só vale no build) |
 | `npm run lint` · `npm run typecheck` · `npm run format:check` | verificação estática |
 | `npm run test` | Vitest com cobertura |
-| `npm run build` · `npm run e2e` | build e ponta a ponta |
+| `npm run build:collector` | gera `generated/collector.mjs` |
+| `npm run build` · `npm run e2e` | build e ponta a ponta; ambos geram o coletor antes |
 | `npm run audit` | auditoria |
 
 Se `npm` não estiver no PATH, rodar o binário de cada ferramenta em `node_modules` e declarar que a verificação ficou `NÃO VALIDADO`.
 
 ## Estado
-Fases 0 (parcial: falta Linux), 1 e 2 feitas; a Fase 2 espera CI verde no GitHub. Próxima: Fase 3 (contrato, coletor, instalação; US-09 a US-13). `src/contract` e `src/collector` ainda são esqueletos. Conferir o plano §3 antes de confiar neste resumo.
+Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3 em andamento: US-12 e US-13 (contrato e coletor) entregues, sem validação com o Claude Code real; faltam US-09 a US-11 (instalação). Conferir o plano §3 antes de confiar neste resumo.
 
 ## Como trabalhar aqui
 A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.

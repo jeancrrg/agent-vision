@@ -20,7 +20,8 @@ paths:
 | Manual | plano §6 | `qa-engineer-agent` com o usuário | antes de publicar |
 
 ## Convenções
-- Nome em português citando a história: `US-14: mostra o agente como ativo`.
+- Nome do teste em português citando a história: `US-14: mostra o agente como ativo`.
+- Nome do arquivo E2E descreve o assunto testado, nunca a história: `collector-events.spec.ts`, não `us-12-collector-events.spec.ts`.
 - Um teste por critério Dado/Quando/Então; caso negativo junto do positivo.
 - Consultar por papel e nome acessível (`getByRole`), não por classe.
 - E2E importa `test` e `expect` de `e2e/support.ts`: falha com requisição externa, WebSocket ou erro de console. Usar `expectNoSeriousViolations`.

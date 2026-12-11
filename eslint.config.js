@@ -12,6 +12,7 @@ const elements = (...types) => ({ element: { types } });
 export default defineConfig(
 	globalIgnores([
 		'**/dist/',
+		'generated/',
 		'**/coverage/',
 		'**/playwright-report/',
 		'**/test-results/',
@@ -46,7 +47,14 @@ export default defineConfig(
 		},
 	},
 	{
-		files: ['**/*.js', 'src/collector/**', 'src/contract/**', '*.config.ts', 'vitest.setup.ts'],
+		files: [
+			'**/*.js',
+			'scripts/**/*.mjs',
+			'src/collector/**',
+			'src/contract/**',
+			'*.config.ts',
+			'vitest.setup.ts',
+		],
 		languageOptions: { globals: globals.node },
 	},
 	{
