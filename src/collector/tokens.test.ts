@@ -24,8 +24,8 @@ function request(path: string, overrides: Partial<TokenRequest> = {}): TokenRequ
 	};
 }
 
-describe('US-13: soma do transcript', () => {
-	it('confere com o total calculado à mão, contando cada message.id uma vez', async (): Promise<void> => {
+describe('readTokens', () => {
+	it('should match the hand-computed total when each message.id is counted once', async (): Promise<void> => {
 		const path: string = join(workspace.projects, 'work', 'agent.jsonl');
 		await writeFile(
 			path,
@@ -55,7 +55,7 @@ describe('US-13: soma do transcript', () => {
 		});
 	});
 
-	it('monta linhas partidas entre vários blocos de leitura', async (): Promise<void> => {
+	it('should reassemble lines split across several read chunks', async (): Promise<void> => {
 		const path: string = join(workspace.projects, 'work', 'grande.jsonl');
 		const lines: string[] = Array.from({ length: 2000 }, (_: unknown, index: number): string =>
 			assistantLine(`m${index}`, usage(1, 2, 3, 4), false),
@@ -73,7 +73,7 @@ describe('US-13: soma do transcript', () => {
 	});
 });
 
-describe('RN-14: só transcript sob ~/.claude/projects (ADR-017)', () => {
+describe('readTokens path containment', () => {
 	async function outside(name: string): Promise<string> {
 		const path: string = join(workspace.home, name);
 		await writeTranscript(path, [assistantLine('m1', usage(1, 1, 1, 1), false)]);
@@ -81,16 +81,16 @@ describe('RN-14: só transcript sob ~/.claude/projects (ADR-017)', () => {
 	}
 
 	it.each([
-		['fora da pasta', async (): Promise<string> => outside('fora.jsonl')],
+		['outside the folder', async (): Promise<string> => outside('fora.jsonl')],
 		[
-			'com .. para escapar',
+			'escaping with ..',
 			async (): Promise<string> => {
 				await outside('fora.jsonl');
 				return [workspace.projects, 'work', '..', '..', '..', 'fora.jsonl'].join(sep);
 			},
 		],
 		[
-			'em pasta vizinha com o mesmo prefixo',
+			'in a sibling folder with the same prefix',
 			async (): Promise<string> => {
 				await mkdir(`${workspace.projects}-x`);
 				const path: string = join(`${workspace.projects}-x`, 'a.jsonl');
@@ -99,17 +99,17 @@ describe('RN-14: só transcript sob ~/.claude/projects (ADR-017)', () => {
 			},
 		],
 		[
-			'que não é .jsonl',
+			'not a .jsonl file',
 			async (): Promise<string> => {
 				const path: string = join(workspace.projects, 'work', 'segredo.txt');
 				await writeTranscript(path, []);
 				return path;
 			},
 		],
-		['relativo', (): Promise<string> => Promise.resolve('work/a.jsonl')],
-		['vazio', (): Promise<string> => Promise.resolve('')],
+		['relative', (): Promise<string> => Promise.resolve('work/a.jsonl')],
+		['empty', (): Promise<string> => Promise.resolve('')],
 		[
-			'que sai por link',
+			'leaving through a link',
 			async (): Promise<string> => {
 				const target: string = join(workspace.root, 'alheio');
 				await mkdir(target);
@@ -118,9 +118,12 @@ describe('RN-14: só transcript sob ~/.claude/projects (ADR-017)', () => {
 				return join(workspace.projects, 'link', 'a.jsonl');
 			},
 		],
-	])('recusa caminho %s', async (_name: string, create: () => Promise<string>) => {
-		await expect(readTokens(request(await create()))).rejects.toMatchObject({
-			code: 'transcript-refused',
-		});
-	});
+	])(
+		'should refuse the path when it is %s',
+		async (_name: string, create: () => Promise<string>) => {
+			await expect(readTokens(request(await create()))).rejects.toMatchObject({
+				code: 'transcript-refused',
+			});
+		},
+	);
 });

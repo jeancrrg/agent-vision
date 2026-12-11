@@ -5,6 +5,8 @@ description: Use para conduzir o roteiro manual ponta a ponta no sandbox.
 
 # Roteiro manual
 
+Quem executa: `qa-engineer-agent`.
+
 ## Pré-condições
 - App em build local, aberto no Chrome ou Edge.
 - `sandbox/` com os agentes `alpha`, `beta`, `gamma` e o orquestrador.

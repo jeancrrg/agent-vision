@@ -17,15 +17,15 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe('US-04: navegador sem suporte', () => {
-	it('abre no tema claro e não oferece alternância de tema', () => {
+describe('App unsupported browser', () => {
+	it('should use the light theme and offer no theme toggle', () => {
 		open('#/', false);
 
 		expect(document.documentElement.dataset.theme).toBe('light');
 		expect(screen.queryByRole('button', { name: /tema/ })).not.toBeInTheDocument();
 	});
 
-	it('explica que funciona em Chrome ou Edge no computador, em Windows e Linux', () => {
+	it('should explain that it works in desktop Chrome or Edge on Windows or Linux', () => {
 		open('#/', false);
 
 		expect(
@@ -36,7 +36,7 @@ describe('US-04: navegador sem suporte', () => {
 		expect(screen.getByText('Navegador sem suporte')).toBeVisible();
 	});
 
-	it('vale para qualquer rota e não mostra navegação nem botão sem função', () => {
+	it('should show no navigation nor useless buttons when on any route', () => {
 		vi.stubGlobal('navigator', {});
 		open('#/p/abc/time', false);
 
@@ -45,7 +45,7 @@ describe('US-04: navegador sem suporte', () => {
 		expect(screen.queryByRole('button')).not.toBeInTheDocument();
 	});
 
-	it('copia o endereço quando o navegador permite', async () => {
+	it('should copy the address when the browser allows it', async () => {
 		const writeText: Mock<(...args: unknown[]) => unknown> = vi
 			.fn()
 			.mockResolvedValue(undefined);
@@ -60,7 +60,7 @@ describe('US-04: navegador sem suporte', () => {
 		);
 	});
 
-	it('avisa quando a cópia falha', async () => {
+	it('should warn when copying fails', async () => {
 		vi.stubGlobal('navigator', {
 			clipboard: { writeText: vi.fn().mockRejectedValue(new Error('negado')) },
 		});
@@ -74,7 +74,7 @@ describe('US-04: navegador sem suporte', () => {
 	});
 });
 
-describe('US-04: rotas em hash (arquitetura §4.5)', () => {
+describe('App hash routes', () => {
 	it.each([
 		['#/', 'Projetos'],
 		['#/p/abc/time', 'Time'],
@@ -84,20 +84,20 @@ describe('US-04: rotas em hash (arquitetura §4.5)', () => {
 		['#/p/abc/resumo', 'Resumo do time'],
 		['#/p/abc/monitoramento', 'Monitoramento'],
 		['#/nao-existe', 'Página não encontrada'],
-	])('%s abre a tela %s', (hash: string, title: string) => {
+	])('should open on route %s the screen %s', (hash: string, title: string) => {
 		open(hash);
 
 		expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
 		expect(document.title).toBe(`${title} · agent-vision`);
 	});
 
-	it('na tela de projetos não há abas de projeto', () => {
+	it('should not show project tabs when on the projects screen', () => {
 		open('#/');
 
 		expect(screen.queryByRole('navigation', { name: 'Seções' })).not.toBeInTheDocument();
 	});
 
-	it('navega entre as seções do projeto, marcando a atual e movendo o foco', async () => {
+	it('should mark the current section and move focus when navigating between project sections', async () => {
 		open('#/p/abc/ao-vivo');
 		const nav: HTMLElement = screen.getByRole('navigation', { name: 'Seções' });
 		const link = (name: string): HTMLElement => within(nav).getByRole('link', { name });
@@ -113,7 +113,7 @@ describe('US-04: rotas em hash (arquitetura §4.5)', () => {
 		expect(screen.getByRole('main')).toHaveFocus();
 	});
 
-	it('o detalhe da sessão mantém Histórico marcado', () => {
+	it('should keep history marked when on the session detail', () => {
 		open('#/p/abc/sessao/s1');
 
 		expect(screen.getByRole('link', { name: 'Histórico' })).toHaveAttribute(
@@ -122,7 +122,7 @@ describe('US-04: rotas em hash (arquitetura §4.5)', () => {
 		);
 	});
 
-	it('o link de pular leva o foco ao conteúdo sem mudar a rota', () => {
+	it('should focus the content without changing the route when the skip link is used', () => {
 		open('#/p/abc/time');
 
 		fireEvent.click(screen.getByRole('button', { name: 'Pular para o conteúdo' }));
@@ -132,12 +132,12 @@ describe('US-04: rotas em hash (arquitetura §4.5)', () => {
 	});
 });
 
-describe('US-04: alternância de tema', () => {
-	it('o tema padrão é o claro', () => {
+describe('App theme toggle', () => {
+	it('should default to the light theme', () => {
 		expect(useUiStore.getInitialState().theme).toBe('light');
 	});
 
-	it('começa no claro e alterna para o escuro e de volta', () => {
+	it('should switch to dark and back to light when the toggle is clicked', () => {
 		open('#/');
 		expect(document.documentElement.dataset.theme).toBe('light');
 
@@ -149,10 +149,10 @@ describe('US-04: alternância de tema', () => {
 	});
 });
 
-describe('US-04: modo demonstração na tela Projetos', () => {
+describe('App demo mode on the projects screen', () => {
 	const project: { name: string; agentCount: number } = { name: 'projeto-demo', agentCount: 3 };
 
-	it('mostra o projeto lido, rotulado como demonstração', () => {
+	it('should display the project read, labelled as demo', () => {
 		window.location.hash = '#/';
 		render(<App supported demoProject={project} />);
 
@@ -162,21 +162,21 @@ describe('US-04: modo demonstração na tela Projetos', () => {
 		expect(screen.queryByText('Esta tela ainda não tem conteúdo.')).not.toBeInTheDocument();
 	});
 
-	it('usa o singular para um agente', () => {
+	it('should use the singular when there is one agent', () => {
 		window.location.hash = '#/';
 		render(<App supported demoProject={{ ...project, agentCount: 1 }} />);
 
 		expect(screen.getByRole('article')).toHaveTextContent('1 agente encontrado');
 	});
 
-	it('sem demonstração não há projeto', () => {
+	it('should display no project when demo mode is off', () => {
 		open('#/');
 
 		expect(screen.queryByRole('article')).not.toBeInTheDocument();
 		expect(screen.queryByText('Demonstração')).not.toBeInTheDocument();
 	});
 
-	it('não contorna a tela de navegador sem suporte', () => {
+	it('should still show the unsupported browser screen when a demo project is given', () => {
 		window.location.hash = '#/';
 		render(<App supported={false} demoProject={project} />);
 
@@ -185,8 +185,8 @@ describe('US-04: modo demonstração na tela Projetos', () => {
 	});
 });
 
-describe('US-04: raiz do projeto', () => {
-	it('#/p/:id sem seção abre Ao vivo', async () => {
+describe('App project root', () => {
+	it('should redirect to the live section when the project route has no section', async () => {
 		open('#/p/abc');
 
 		expect(await screen.findByRole('heading', { level: 1, name: 'Ao vivo' })).toBeVisible();

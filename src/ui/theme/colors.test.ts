@@ -47,33 +47,38 @@ const texts: string[] = [
 	...Array.from({ length: 12 }, (_: unknown, i: number) => `agent-${i + 1}`),
 ];
 
-describe('US-04: tokens de cor', () => {
-	it('os dois temas definem os mesmos tokens', () => {
+describe('colors.css', () => {
+	it('should define the same tokens in both themes', () => {
 		expect([...light.keys()].sort()).toEqual([...dark.keys()].sort());
 		expect(dark.size).toBeGreaterThanOrEqual(30);
 	});
 
 	describe.each([
-		['escuro', dark],
-		['claro', light],
-	])('tema %s (RNF20, WCAG 2.2 AA)', (_name: string, theme: Map<string, string>) => {
+		['dark', dark],
+		['light', light],
+	])('colors.css %s theme', (_name: string, theme: Map<string, string>) => {
 		const color = (token: string): string => {
 			const value: string | undefined = theme.get(`--color-${token}`);
 			if (!value) throw new Error(`token ausente: ${token}`);
 			return value;
 		};
 
-		it.each(texts)('texto %s tem 4,5:1 sobre todas as superfícies', (token: string) => {
-			for (const surface of surfaces) {
-				expect(contrast(color(token), color(surface)), surface).toBeGreaterThanOrEqual(4.5);
-			}
-		});
+		it.each(texts)(
+			'should give text %s a 4.5:1 contrast over all surfaces',
+			(token: string) => {
+				for (const surface of surfaces) {
+					expect(contrast(color(token), color(surface)), surface).toBeGreaterThanOrEqual(
+						4.5,
+					);
+				}
+			},
+		);
 
-		it('texto sobre o acento tem 4,5:1', () => {
+		it('should give text on accent a 4.5:1 contrast', () => {
 			expect(contrast(color('on-accent'), color('accent'))).toBeGreaterThanOrEqual(4.5);
 		});
 
-		it('borda forte e foco têm 3:1 sobre as superfícies', () => {
+		it('should give strong border and focus a 3:1 contrast over the surfaces', () => {
 			for (const surface of surfaces) {
 				expect(contrast(color('border-strong'), color(surface))).toBeGreaterThanOrEqual(3);
 				expect(contrast(color('focus'), color(surface))).toBeGreaterThanOrEqual(3);

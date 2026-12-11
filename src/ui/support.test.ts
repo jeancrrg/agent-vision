@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { hasDirectoryPicker, isDemoMode } from './support';
 
-describe('US-04: detecção de suporte', () => {
-	it('há suporte quando existe window.showDirectoryPicker', () => {
+describe('hasDirectoryPicker', () => {
+	it('should return true when showDirectoryPicker exists', () => {
 		expect(hasDirectoryPicker({ showDirectoryPicker: () => undefined })).toBe(true);
 	});
 
-	it('não há suporte sem a função', () => {
+	it('should return false when the function is missing', () => {
 		expect(hasDirectoryPicker({})).toBe(false);
 		expect(hasDirectoryPicker({ showDirectoryPicker: undefined })).toBe(false);
 	});
 });
 
-describe('US-04: modo demonstração', () => {
+describe('isDemoMode', () => {
 	it.each([
 		['?demo=1', true],
 		['?x=y&demo=1', true],
 		['', false],
 		['?demo=0', false],
 		['?demo', false],
-	])('a query "%s" liga a demonstração: %s', (search: string, expected: boolean) => {
+	])('should resolve demo mode for query "%s" as %s', (search: string, expected: boolean) => {
 		expect(isDemoMode(search)).toBe(expected);
 	});
 });

@@ -20,7 +20,7 @@ Orquestrador e trabalhadores. O `tech-lead-agent` recebe o objetivo, divide o tr
                         USUÁRIO
                            │
                            ▼
-                    tech-lead-agent  (domínio e contrato)
+                    tech-lead-agent
                            │
    ┌──────────┬────────────┼─────────────┬────────────┐
    ▼          ▼            ▼             ▼            ▼
@@ -32,18 +32,32 @@ architect  integration    web            qa         devops
 
 ## Integrantes
 
-| Agente                       | Papel                                              | Escreve em                                                                |
-| ---------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------- |
-| `tech-lead-agent`            | Orquestra, escreve domínio e contrato, faz commits | `src/domain/`, `src/contract/`, plano, documentos do time                 |
-| `architect-agent`            | Decisões de desenho e ADRs                         | `docs/adr/`, `docs/refinements/architecture.md`                           |
-| `integration-engineer-agent` | Coletor, instalação, adaptador `claude-code`       | `src/collector/`, `src/application/install/`, `src/adapters/claude-code/` |
-| `web-engineer-agent`         | App web, worker, telas, escritório                 | restante de `src/`, `docs/prototypes/`                                    |
-| `qa-engineer-agent`          | Testes de aceite, fixtures, acessibilidade         | `e2e/`, `fixtures/`                                                       |
-| `devops-engineer-agent`      | Ferramentas, CI, `vercel.json`                     | configs da raiz, `.github/`, `vercel.json`                                |
-| `code-reviewer-agent`        | Revisão de código, em toda entrega                 | nada                                                                      |
-| `security-reviewer-agent`    | Revisão de privacidade e segurança                 | nada                                                                      |
+| Agente                       | Responsabilidade exclusiva                             | Escreve em                                                                                 | Ferramentas                                            |
+| ---------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `tech-lead-agent`            | orquestrar, delegar, commit, push aprovado             | plano, `CLAUDE.md`, `TEAM.md`, `.claude/`                                                  | Read, Grep, Glob, Write, Edit, Bash, Agent (só o time) |
+| `architect-agent`            | decidir desenho, propor ADR                            | `docs/adr/`, `architecture.md`                                                             | Read, Grep, Glob, Write, Edit                          |
+| `integration-engineer-agent` | coletor, instalação, contrato, adaptador `claude-code` | `src/collector/`, `src/contract/`, `src/application/install/`, `src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash                    |
+| `web-engineer-agent`         | app, telas, worker, domínio                            | restante de `src/`, `index.html`, `docs/prototypes/`                                       | Read, Grep, Glob, Write, Edit, Bash                    |
+| `qa-engineer-agent`          | todo teste, axe, roteiro manual                        | `*.test.ts(x)`, `e2e/`, `fixtures/`, `sandbox/`, `vitest.setup.ts`, `manual-test-*.md`     | Read, Grep, Glob, Write, Edit, Bash                    |
+| `devops-engineer-agent`      | CI, lint, build, dependências                          | `.github/`, `scripts/`, configs da raiz, `vercel.json`                                     | Read, Grep, Glob, Write, Edit, Bash                    |
+| `code-reviewer-agent`        | revisar, rodar verificação                             | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
+| `security-reviewer-agent`    | revisar privacidade                                    | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
 
 Modelos: `sonnet` por padrão, `haiku` em tarefa simples, nunca Opus.
+
+## Permissões
+
+Cada responsabilidade e cada caminho têm um único dono. Ninguém escreve no que é de outro, nem o tech lead e nem a pedido. A trava `.claude/hooks/guard.mjs`, ligada em `.claude/settings.json`, aplica isso antes de cada Write, Edit e Bash:
+
+- escrita no caminho de outro dono é recusada;
+- caminho sem dono (requisitos, histórias, design, `LICENSE`) e a própria trava pedem aprovação do usuário;
+- git que altera o repositório é só do tech lead; `push` sempre pede aprovação;
+- instalar dependência é só do devops;
+- `npm run format` é recusado; cada um formata só os próprios arquivos.
+
+Limite: no Bash a trava confere redirecionamento, `rm`, `mv`, `cp`, `tee`, `sed -i` e formatadores. Um script que grava arquivo por dentro passa; o tech lead confere o diff.
+
+Rodar teste, lint e build para conferir o próprio trabalho é permitido a quem tem Bash. A verificação que vale como evidência é a do `code-reviewer-agent`.
 
 ## Duas frentes de trabalho
 
@@ -61,13 +75,13 @@ Na dúvida entre as duas, é história.
 ```text
 PREPARAR    tech-lead lê US e IDs, quebra em tarefas
    │        └─ muda contrato/camada/decisão? → architect
-NÚCLEO      tech-lead: teste → domínio e contrato
+TESTES 1º   qa: testes de unidade, componente, coletor e instalação
    │
-IMPLEMENTAR integration ∥ web ∥ devops
+IMPLEMENTAR integration ∥ web ∥ devops, até os testes passarem
    │
    ■ APROVAÇÃO 1: implementação
    │
-TESTAR      qa: um teste por critério ──FALHA──► dono corrige ──┐
+ACEITE      qa: um teste por critério ──FALHA──► dono corrige ──┐
    │                  ▲                                        │
    │                  └────────────────────────────────────────┘
    ■ APROVAÇÃO 2: testes
@@ -79,22 +93,22 @@ REVISAR     code-reviewer + security ──FAIL──► dono corrige e revisa d
 FECHAR      commit, atualizar plano  →  push só com aprovação própria
 ```
 
-| Etapa       | Quem                 | Entrada                     | Saída                              |
-| ----------- | -------------------- | --------------------------- | ---------------------------------- |
-| Preparar    | tech lead, architect | US, requisitos, ADRs        | tarefas, interfaces                |
-| Núcleo      | tech lead            | RN, contrato                | testes e funções puras             |
-| Implementar | engenheiros          | tarefa delegada             | código com testes do próprio nível |
-| Testar      | qa                   | critérios Dado/Quando/Então | testes de aceite e resultado       |
-| Revisar     | revisores            | diff                        | achados e veredito                 |
-| Fechar      | tech lead            | aprovação 3                 | commit e plano                     |
+| Etapa           | Quem                 | Entrada                     | Saída                          |
+| --------------- | -------------------- | --------------------------- | ------------------------------ |
+| Preparar        | tech lead, architect | US, requisitos, ADRs        | tarefas, interfaces            |
+| Testes primeiro | qa                   | RN, critérios, interfaces   | testes falhando                |
+| Implementar     | engenheiros          | tarefa delegada             | código que passa nos testes    |
+| Aceite          | qa                   | critérios Dado/Quando/Então | testes de aceite e resultado   |
+| Revisar         | revisores            | diff                        | verificação, achados, veredito |
+| Fechar          | tech lead            | aprovação 3                 | commit e plano                 |
 
 Aprovação é resposta explícita do usuário; não se acumula nem se herda. Ajuste pedido é feito na própria etapa e reapresentado. Passo a passo na skill `implement-story`.
 
 ## Fluxo da correção rápida
 
 1. Tech lead confirma a classificação e o dono.
-2. O dono aplica só o ajuste. Sem história nova e sem ADR.
-3. Verificação: lint, tipos, formato e testes existentes; `security-reviewer-agent` se tocar nos gatilhos dele; `code-reviewer-agent` se mudar comportamento.
+2. O dono aplica só o ajuste. Teste afetado é ajustado pelo `qa-engineer-agent`. Sem história nova e sem ADR.
+3. Verificação pelo `code-reviewer-agent`; `security-reviewer-agent` se tocar nos gatilhos dele.
 4. Tech lead apresenta o diff e o resultado; commit só após aprovação do usuário.
 
 Se aparecer regra, contrato ou desenho no meio, parar e passar para o fluxo da história.
@@ -132,7 +146,7 @@ Além da tabela: critérios de aceite cobertos, acessível por teclado, textos n
 
 ## Princípios
 
-- Cada área tem um dono.
+- Cada responsabilidade e cada caminho têm um só dono.
 - Requisito e regra vêm antes do código; domínio vem com teste antes.
 - Revisor não é quem implementou.
 - Evidência é saída de comando, não relato.

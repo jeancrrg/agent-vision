@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { texts } from '../texts';
+import { Monitoring } from '../screens/monitoring/monitoring';
 import { NotFound } from '../screens/not-found/not-found';
 import { Projects } from '../screens/projects/projects';
 import { EmptyScreen } from '../screens/screen/screen';
@@ -28,7 +29,7 @@ export const routes: RouteObject[] = [
 			screen('historico', texts.screens.history),
 			screen('sessao/:sid', texts.screens.session),
 			screen('resumo', texts.screens.summary),
-			screen('monitoramento', texts.screens.monitoring),
+			{ path: 'monitoramento', element: <Monitoring /> },
 		],
 	},
 ];

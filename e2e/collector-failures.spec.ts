@@ -25,37 +25,37 @@ interface Failure {
 
 const FAILURES: Failure[] = [
 	{
-		title: 'JSON inválido',
+		title: 'the JSON is invalid',
 		hook: 'Stop',
 		input: '{"session_id":"x","prompt":"MARCA-segredo"',
 		log: /^\S+Z Stop SyntaxError\n$/,
 	},
 	{
-		title: 'entrada vazia',
+		title: 'the input is empty',
 		hook: 'SessionStart',
 		input: '',
 		log: /^\S+Z SessionStart SyntaxError\n$/,
 	},
 	{
-		title: 'JSON que não é objeto',
+		title: 'the JSON is not an object',
 		hook: 'Stop',
 		input: '["MARCA-segredo"]',
 		log: /^\S+Z Stop invalid-payload\n$/,
 	},
 	{
-		title: 'hook desconhecido',
+		title: 'the hook is unknown',
 		hook: 'MARCA-hook',
 		input: '{"session_id":"x"}',
 		log: /^\S+Z - unknown-hook\n$/,
 	},
 	{
-		title: 'sessão ausente',
+		title: 'the session is missing',
 		hook: 'UserPromptSubmit',
 		input: '{"prompt":"MARCA-segredo"}',
 		log: /^\S+Z UserPromptSubmit invalid-session\n$/,
 	},
 	{
-		title: 'sessão que tenta sair da pasta',
+		title: 'the session tries to escape the folder',
 		hook: 'UserPromptSubmit',
 		input: '{"session_id":"../../../MARCA-fora","prompt":"x"}',
 		log: /^\S+Z UserPromptSubmit invalid-session\n$/,
@@ -73,7 +73,7 @@ test.afterEach(async (): Promise<void> => {
 });
 
 for (const failure of FAILURES) {
-	test(`US-12: erro por ${failure.title} sai com 0, sem saída, e vai para o log (RNF11)`, async (): Promise<void> => {
+	test(`should exit with 0, print nothing and log the error when ${failure.title}`, async (): Promise<void> => {
 		expectSilentSuccess(runHook(sandbox, failure.hook, failure.input));
 
 		expect(await readLog(sandbox)).toMatch(failure.log);
@@ -85,7 +85,7 @@ for (const failure of FAILURES) {
 	});
 }
 
-test('US-12: falha ao escrever o evento não aparece no terminal e vai para o log', async (): Promise<void> => {
+test('should log the error without terminal output when the event cannot be written', async (): Promise<void> => {
 	await writeFile(join(sandbox.folder, 'events'), 'ocupado', 'utf8');
 
 	send(sandbox, 'UserPromptSubmit', { session_id: 'sem-escrita', prompt: 'MARCA-segredo' });
@@ -94,13 +94,13 @@ test('US-12: falha ao escrever o evento não aparece no terminal e vai para o lo
 	expect(await readWrittenText(sandbox)).not.toContain('MARCA');
 });
 
-test('US-12: falha ao escrever o próprio log continua silenciosa', async (): Promise<void> => {
+test('should stay silent when the error log cannot be written', async (): Promise<void> => {
 	await mkdir(join(sandbox.folder, 'collector-errors.log'));
 
 	expectSilentSuccess(runHook(sandbox, 'Stop', 'não é JSON'));
 });
 
-test('US-12: o log de erros não passa de 1 MB (RNF11)', async (): Promise<void> => {
+test('should keep the error log within 1 MB when it is nearly full', async (): Promise<void> => {
 	const log: string = join(sandbox.folder, 'collector-errors.log');
 	await writeFile(log, 'x'.repeat(1024 * 1024 - 5), 'utf8');
 
@@ -110,7 +110,7 @@ test('US-12: o log de erros não passa de 1 MB (RNF11)', async (): Promise<void>
 	expect(await readLog(sandbox)).toContain('Stop SyntaxError');
 });
 
-test('US-12: stdin que nunca fecha é abandonado antes dos 5 s, sem saída (RNF11)', async (): Promise<void> => {
+test('should give up silently within 5 s when stdin never closes', async (): Promise<void> => {
 	const started: number = performance.now();
 	const child: ChildProcessWithoutNullStreams = spawn(
 		process.execPath,

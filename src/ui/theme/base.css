@@ -24,6 +24,8 @@
 	--size-logo: 20px;
 	--size-dialog: 480px;
 	--size-prose: 560px;
+	--size-panel: 880px;
+	--size-diff-max: 320px;
 	--border-width: 1px;
 	--indicator-width: 2px;
 	--focus-width: 2px;

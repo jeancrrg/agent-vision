@@ -36,7 +36,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 
 for (const theme of ['claro', 'escuro'] as const) {
 	for (const [hash, title] of routes) {
-		test(`US-04: ${hash} no tema ${theme} abre sem violação séria de acessibilidade`, async ({
+		test(`should open ${hash} without serious accessibility violations when the theme is ${theme === 'claro' ? 'light' : 'dark'}`, async ({
 			page,
 		}: {
 			page: Page;
@@ -67,7 +67,7 @@ for (const theme of ['claro', 'escuro'] as const) {
 	}
 }
 
-test('US-04: a ordem de Tab percorre todos os controles do shell, com foco visível', async ({
+test('should reach every shell control with visible focus when pressing Tab', async ({
 	page,
 }: {
 	page: Page;
@@ -84,7 +84,7 @@ test('US-04: a ordem de Tab percorre todos os controles do shell, com foco visí
 	await tabTo(page, page.getByRole('button', { name: 'Usar tema escuro' }));
 });
 
-test('US-04: pelo teclado, o link de pular leva o foco ao conteúdo sem mudar a rota', async ({
+test('should focus the content without changing the route when the skip link is activated by keyboard', async ({
 	page,
 }: {
 	page: Page;
@@ -101,7 +101,7 @@ test('US-04: pelo teclado, o link de pular leva o foco ao conteúdo sem mudar a 
 	expect(new URL(page.url()).hash).toBe('#/p/abc/time');
 });
 
-test('US-04: pelo teclado, cada seção abre, fica marcada e recebe o foco no conteúdo', async ({
+test('should open and mark each section and focus its content when activated by keyboard', async ({
 	page,
 }: {
 	page: Page;
@@ -123,7 +123,7 @@ test('US-04: pelo teclado, cada seção abre, fica marcada e recebe o foco no co
 	}
 });
 
-test('US-04: pelo teclado, o botão de tema alterna com Enter e com Espaço', async ({
+test('should toggle the theme when the theme button is activated with Enter and Space', async ({
 	page,
 }: {
 	page: Page;
@@ -144,7 +144,7 @@ test('US-04: pelo teclado, o botão de tema alterna com Enter e com Espaço', as
 	await expect(page.getByRole('button', { name: 'Usar tema escuro' })).toBeFocused();
 });
 
-test('US-04: pelo teclado, a marca leva a Projetos e o foco vai para o conteúdo', async ({
+test('should go to Projects and focus the content when the brand is activated by keyboard', async ({
 	page,
 }: {
 	page: Page;
@@ -161,7 +161,7 @@ test('US-04: pelo teclado, a marca leva a Projetos e o foco vai para o conteúdo
 	await expect(page.getByRole('main')).toBeFocused();
 });
 
-test('US-04: pelo teclado, "Voltar para Projetos" funciona na rota inexistente', async ({
+test('should return to Projects when the back link is activated by keyboard on an unknown route', async ({
 	page,
 }: {
 	page: Page;
@@ -176,7 +176,7 @@ test('US-04: pelo teclado, "Voltar para Projetos" funciona na rota inexistente',
 	await expect(page.getByRole('main')).toBeFocused();
 });
 
-test('US-04: percorrer o app não faz requisição externa nem viola a CSP', async ({
+test('should make no external request and no CSP violation when browsing the app', async ({
 	page,
 	baseURL,
 }: {
@@ -254,7 +254,7 @@ const required: string[] = [
 const directives = (policy: string): string[] =>
 	policy.split(';').map((directive: string): string => directive.trim());
 
-test('US-04: a CSP vem no cabeçalho do preview e no <meta> do build', async ({
+test('should deliver the CSP in the preview header and in the build <meta> tag', async ({
 	page,
 }: {
 	page: Page;
@@ -274,7 +274,7 @@ test('US-04: a CSP vem no cabeçalho do preview e no <meta> do build', async ({
 	).toBe(true);
 });
 
-test('US-04: só com o <meta>, sem o cabeçalho, o navegador já bloqueia a rede', async ({
+test('should block network access when only the <meta> CSP is present', async ({
 	page,
 	observed,
 }: {

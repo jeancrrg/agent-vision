@@ -1,6 +1,6 @@
 # agent-vision: plano de implementação
 
-> Versão 2.11 · 2026-12-10 · Status: **aprovado**
+> Versão 2.13 · 2026-12-11 · Status: **aprovado**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
@@ -13,6 +13,7 @@
 > 2.9: projeto único em npm, sem monorepo nem pnpm (ADR-018); código em `src/`.
 > 2.10: componentes em pasta própria, com `.tsx`, `.module.css` e `.test.tsx` (`.claude/rules/component-structure.md`).
 > 2.11: pastas e arquivos de componente em minúsculo com traço (`state-badge`).
+> 2.12: instalação pela interface em pasta real sai dos critérios de saída da Fase 3 e entra nos da Fase 4, porque escolher a pasta é a US-01.
 
 ## 1. Documentos
 
@@ -77,9 +78,9 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Serviço de escrita com caminhos permitidos; mesclagem de `settings.json` (acrescentar, remover, detectar estado); prévia com diff; backup; verificação de mudança concorrente.
 - Tela Monitoramento (instalar, atualizar, remover).
 
-**Saída:** instalação e remoção testadas com fixtures de `settings.json` (vazio, inexistente, com hooks de terceiros, inválido); coletor dentro do RNF06; nenhum campo fora de RN-07 nas fixtures; teste manual no sandbox registra uma sessão completa.
+**Saída:** instalação e remoção testadas com fixtures de `settings.json` (vazio, inexistente, com hooks de terceiros, inválido); coletor dentro do RNF06; nenhum campo fora de RN-07 nas fixtures; teste manual com o Claude Code real, com o coletor instalado à mão, registra uma sessão completa. Na Fase 3 a instalação pela interface é provada só com pasta em memória.
 
-**Estado em 2026-12-11:** US-12 e US-13 entregues e aprovadas (contrato v1, coletor e empacotamento); lint, tipos, formato, 256 testes, 82 E2E, build e auditoria passam no Windows. Faltam US-09 a US-11 e o coletor embutido no app. **Não validado:** Claude Code real, formato real do transcript (US-13), Linux e Node 18.
+**Estado em 2026-12-11:** US-12 e US-13 entregues e aprovadas (contrato v1, coletor e empacotamento); lint, tipos, formato, 256 testes, 82 E2E, build e auditoria passam no Windows. Faltam US-09 a US-11 e o coletor embutido no app. Teste manual do coletor no Windows (Claude Code 2.1.341, Node 22.13, modo não interativo, projeto de teste isolado com os agentes do sandbox): os 8 tipos de evento, agentes em paralelo, subagente aninhado, segundo plano, pedido `auto`, nenhum erro no log e tokens iguais ao total informado pelo Claude Code (diferença 0). **Não validado:** modo interativo, interrupção, RNF06 medido na sessão real, Linux e Node 18.
 
 ### Fase 4: projetos e time
 **Histórias:** US-01 a US-03, US-05 a US-08.
@@ -87,7 +88,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Worker: protocolo de mensagens, leitura de agentes, ciclo de leitura periódica (ADR-005).
 - Telas Projetos e Time; detalhe do agente; cor e ícone determinísticos; nome do orquestrador.
 
-**Saída:** jornadas E1 e E2 passam no E2E; edição de agente refletida em ≤ 3 s no teste manual.
+**Saída:** jornadas E1 e E2 passam no E2E; edição de agente refletida em ≤ 3 s no teste manual; instalação e remoção do monitoramento pela interface em uma pasta `.claude` real do sandbox, com sessão registrada em seguida.
 
 ### Fase 5: ao vivo
 **Histórias:** US-14 a US-17.
@@ -190,8 +191,8 @@ O agent-vision é desenvolvido por um time de agentes do Claude Code criado para
 
 ### 8.1 Princípios
 - **O `tech-lead-agent` é o orquestrador.** A sessão principal do Claude Code roda como ele (`claude --agent tech-lead-agent`, ou `"agent": "tech-lead-agent"` em `.claude/settings.json`), porque a delegação para os demais agentes parte da sessão principal. Ele lê a história, quebra em tarefas, delega, confere a definição de pronto, faz os commits e atualiza o plano.
-- **O tech lead é dono do núcleo.** Além de orquestrar, ele escreve o domínio puro e o contrato de eventos, a parte mais crítica e mais testada do produto. Todo o resto ele delega.
-- **Um dono por área de código.** Cada agente edita só os caminhos do seu escopo; o que estiver fora vira pedido ao tech lead.
+- **O tech lead só coordena.** Orquestra, delega, faz commit e push aprovado; não escreve código, teste nem configuração (2.13).
+- **Um dono por responsabilidade e por caminho.** A trava `.claude/hooks/guard.mjs` recusa escrita no que é de outro. Todo teste é do `qa-engineer-agent`.
 - **Revisores só leem.** Os agentes de revisão não editam arquivos; devolvem achados para o dono corrigir.
 - **Contexto vem dos documentos.** Os agentes citam requisitos, regras de negócio, ADRs e histórias pelos IDs (RF, RNF, RN, ADR, US) em vez de repetir o conteúdo.
 - **O próprio agent-vision observa o time.** A partir da Fase 3, o monitoramento é instalado neste repositório, com `tech-lead-agent` como nome do orquestrador; as sessões de desenvolvimento viram dados reais para testar o produto.
@@ -202,7 +203,8 @@ agent-vision/
 ├── CLAUDE.md                     # visão curta do projeto, como iniciar a sessão como tech-lead-agent, links para docs/ e para as regras
 ├── TEAM.md                       # time, frentes de trabalho, fluxo e definição de pronto
 └── .claude/
-    ├── settings.json             # "agent": "tech-lead-agent"
+    ├── settings.json             # "agent": "tech-lead-agent" e a trava
+    ├── hooks/                    # guard.mjs, trava de permissões por agente
     ├── agents/                   # um arquivo .md por agente (frontmatter: name, description, tools, model)
     ├── rules/                    # regras do projeto; as específicas usam `paths` no frontmatter para carregar só quando o arquivo editado bate
     └── skills/                   # uma pasta por skill, com SKILL.md e arquivos de apoio
@@ -216,18 +218,18 @@ Nomes de arquivos de `docs/` e de `.claude/` (agentes, regras e skills) seguem i
 
 | Agente | Responsabilidade | Escopo de escrita | Ferramentas | Modelo |
 |---|---|---|---|---|
-| `tech-lead-agent` | **Orquestrador.** Planeja e delega cada história, confere a definição de pronto, faz commits e atualiza este plano. Dono do núcleo: domínio puro com TDD (`projectSession`, `callTree`, `callSequence`, `summarize`) e schemas em `src/contract` | `src/domain/`, `src/contract/`, `docs/refinements/implementation-plan.md` | Read, Grep, Glob, Write, Edit, Bash, Agent | sonnet |
-| `architect-agent` | Guardião da arquitetura: responde dúvidas de desenho, escreve e atualiza ADRs, mantém `architecture.md` e o contrato de eventos coerentes | `docs/adr/`, `docs/refinements/architecture.md` | Read, Grep, Glob, Write, Edit | sonnet |
-| `integration-engineer-agent` | Tudo que toca o Claude Code e a máquina do usuário: **coletor** (normalização dos hooks, filtro de campos permitidos, cálculo de tokens, escrita em append, log de erros, build em arquivo único); **instalação** (mesclagem, remoção e detecção de estado em `settings.json`, backup, verificação de mudança concorrente); adaptador `claude-code` (leitura dos agentes `.md` e mapeamento dos eventos da fonte) | `src/collector/`, `src/application/install/`, `src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `web-engineer-agent` | Tudo que roda no navegador fora do núcleo: **app web** (casos de uso, worker, adaptadores `fs-access`, `fs-memory` e `indexeddb`, telas, estado, rotas); **interface** (design tokens, kit de componentes, visualizações SVG da árvore, sequência e linha do tempo, protótipos, textos pt-BR, acessibilidade). Inclui a tela de Monitoramento, que chama os casos de uso de instalação | `src/` (exceto `domain/`, `application/install/` e `adapters/claude-code/`), `docs/prototypes/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `qa-engineer-agent` | Transforma critérios de aceite em testes E2E (Playwright + `fs-memory`), mantém fixtures sintéticas, roda axe e o roteiro §6 | `e2e/`, `fixtures/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `devops-engineer-agent` | Ferramentas de lint e teste, GitHub Actions e `vercel.json`; não faz deploy | raiz do repositório (configs), `.github/`, `vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `code-reviewer-agent` | Revisa o diff contra arquitetura, regras, testes e critérios de aceite; aponta achados com arquivo e linha | nenhum | Read, Grep, Glob, Bash | sonnet |
-| `security-reviewer-agent` | Revisa privacidade e segurança: RN-07, RNF01 a RNF05, CSP, caminhos de escrita, dependências novas | nenhum | Read, Grep, Glob, Bash | sonnet |
+| `tech-lead-agent` | Orquestrar, delegar, commit, push aprovado | `docs/refinements/implementation-plan.md`, documentos do time | Read, Grep, Glob, Write, Edit, Bash, Agent (só o time) | sonnet |
+| `architect-agent` | Decidir desenho, propor ADR | `docs/adr/`, `docs/refinements/architecture.md` | Read, Grep, Glob, Write, Edit | sonnet |
+| `integration-engineer-agent` | Coletor, instalação, contrato de eventos e adaptador `claude-code` | `src/collector/`, `src/contract/`, `src/application/install/`, `src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `web-engineer-agent` | App, telas, worker e domínio puro | restante de `src/`, `index.html`, `docs/prototypes/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `qa-engineer-agent` | Todo teste (unidade, componente, coletor, instalação, E2E), axe, fixtures e roteiro §6 | `*.test.ts(x)`, `e2e/`, `fixtures/`, `sandbox/`, `vitest.setup.ts`, `manual-test-*.md` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `devops-engineer-agent` | CI, lint, build, dependências; não faz deploy | `.github/`, `scripts/`, configs da raiz, `vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `code-reviewer-agent` | Revisar e rodar a verificação | nenhum | Read, Grep, Glob, Bash | sonnet |
+| `security-reviewer-agent` | Revisar privacidade e segurança | nenhum | Read, Grep, Glob, Bash | sonnet |
 
 Cada arquivo de agente traz: propósito, contexto, alma, personalidade, escopo, leitura obrigatória, guard rails, conhecimento da função, passo a passo, pronto, formato da resposta e critérios para devolver a tarefa sem concluir.
 
-`integration-engineer-agent` e `web-engineer-agent` se encontram em dois pontos: o contrato de eventos (do `tech-lead-agent`) e as portas da camada `application/`. Quando uma história envolve os dois (ex.: US-09, instalar monitoramento), o tech lead define primeiro a interface entre eles e depois os chama em paralelo.
+`integration-engineer-agent` e `web-engineer-agent` se encontram em dois pontos: o contrato de eventos (do `integration-engineer-agent`) e as portas da camada `application/`. Quando uma história envolve os dois (ex.: US-09, instalar monitoramento), o tech lead define primeiro a interface entre eles e depois os chama em paralelo.
 
 Nenhum agente usa Opus. Em tarefas simples, o `tech-lead-agent` chama o agente com `model: haiku` (regra `orchestration.md`).
 
@@ -235,8 +237,8 @@ Nenhum agente usa Opus. Em tarefas simples, o `tech-lead-agent` chama o agente c
 O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relação com a história são pulados.
 
 1. **Preparar:** ler a história, os RF/RN/ADR citados e quebrar em tarefas. Se a história mexe em contrato, camada ou decisão, consultar `architect-agent` antes.
-2. **Núcleo primeiro:** o próprio tech lead escreve testes e implementação das regras puras do domínio e do contrato.
-3. **Implementar:** `integration-engineer-agent` (coletor, instalação, adaptador `claude-code`) e `web-engineer-agent` (app web e interface), em paralelo quando não dependem um do outro.
+2. **Testes primeiro:** `qa-engineer-agent` escreve os testes de unidade, componente, coletor e instalação.
+3. **Implementar:** `integration-engineer-agent` (coletor, instalação, contrato, adaptador `claude-code`) e `web-engineer-agent` (domínio, app web e interface), em paralelo quando não dependem um do outro.
 4. **Aprovação 1, implementação:** o usuário aprova o que foi feito antes dos testes de aceite.
 5. **Testes de aceite:** `qa-engineer-agent` cobre cada critério Dado/Quando/Então com teste E2E ou de componente.
 6. **Aprovação 2, testes:** o usuário aprova a cobertura e os resultados antes da revisão.
@@ -258,7 +260,7 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 | `collector.md` | `src/collector/**` | Zero dependências, sempre sair com 0, sem saída padrão, campos permitidos (RN-07), limites de tempo (RNF06) |
 | `privacy-security.md` | Sempre | Nada de rede, telemetria ou conteúdo sensível; escrita só nos caminhos permitidos (RNF04); CSP |
 | `ui-accessibility.md` | `src/ui/**` | Tokens em vez de valores soltos, textos só no módulo pt-BR, WCAG 2.2 AA, estado nunca só por cor |
-| `testing.md` | `**/*.test.ts`, `e2e/**`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, nomes de teste citando a US |
+| `testing.md` | `**/*.test.ts`, `e2e/**`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, descrição de teste em inglês no padrão `should ... when ...` |
 | `git.md` | Sempre | Padrão de branches (§8.9), Conventional Commits, PR com a US, critérios cobertos e checklist de pronto |
 | `code-style.md` | `src/**`, `e2e/**`, configs, `.github/**` | Padrões de código: sem comentário, tab 4, TypeScript, nomes, dependências |
 | `documentation.md` | `docs/**`, `CLAUDE.md`, `TEAM.md`, `.claude/**` | Toda decisão nova vira ADR; mudança de regra ou contrato atualiza o documento correspondente no mesmo PR |

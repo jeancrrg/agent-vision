@@ -5,15 +5,16 @@ A sessão principal é o `tech-lead-agent`. Fluxo completo em `TEAM.md`.
 ## Roteamento
 | Tarefa | Agente |
 |---|---|
-| Domínio puro e contrato | o próprio tech lead |
+| Domínio puro | `web-engineer-agent` |
+| Contrato de eventos | `integration-engineer-agent` |
 | Dúvida de desenho, ADR | `architect-agent` |
 | Coletor, instalação, adaptador claude-code | `integration-engineer-agent` |
 | App web, telas, escritório | `web-engineer-agent` |
-| Testes de aceite, fixtures | `qa-engineer-agent` |
-| CI, build, `vercel.json` (sem deploy) | `devops-engineer-agent` |
-| Revisão | `code-reviewer-agent` sempre; `security-reviewer-agent` quando aplicável |
+| Todo teste, fixtures, axe, roteiro manual | `qa-engineer-agent` |
+| CI, lint, build, dependências, `vercel.json` (sem deploy) | `devops-engineer-agent` |
+| Revisão e verificação | `code-reviewer-agent` sempre; `security-reviewer-agent` quando aplicável |
 
-Só o tech lead aciona agentes; especialista não chama especialista.
+Só o tech lead aciona agentes, e só os do time; especialista não chama especialista. O tech lead não faz o trabalho de ninguém. Permissões em `TEAM.md`.
 
 ## Duas frentes
 Classificar todo pedido antes de agir: **história** (fluxo completo) ou **correção rápida** (ajuste pontual). Se não estiver claro, perguntar. Critérios em `TEAM.md`.

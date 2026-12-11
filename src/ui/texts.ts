@@ -30,6 +30,47 @@ interface Texts {
 	dialog: {
 		close: string;
 	};
+	diff: {
+		added: string;
+		removed: string;
+		summary: (added: number, removed: number) => string;
+	};
+	monitoring: {
+		project: (name: string) => string;
+		noProject: string;
+		demoNotice: string;
+		checking: string;
+		checkAgain: string;
+		retry: string;
+		stateTitle: string;
+		statuses: Record<'not_installed' | 'installed' | 'outdated' | 'problem', string>;
+		versions: (installed: string, app: string) => string;
+		problems: {
+			invalidSettings: (line: number) => string;
+			missingHooks: (hooks: string) => string;
+			missingCollector: string;
+			unknownCollector: string;
+		};
+		actions: Record<'install' | 'update' | 'repair' | 'remove' | 'cancel', string>;
+		previewTitles: Record<'install' | 'update' | 'remove', string>;
+		confirm: Record<'install' | 'update' | 'remove', string>;
+		applied: Record<'install' | 'update' | 'remove', string>;
+		appliedWithProblem: string;
+		preparing: string;
+		writing: string;
+		settingsTitle: string;
+		settingsDiff: string;
+		settingsUnchanged: string;
+		filesTitle: string;
+		fileActions: Record<'create' | 'update' | 'delete', string>;
+		gitignoreTitle: string;
+		deleteHistory: string;
+		settingsChanged: string;
+		nothingToDo: string;
+		readError: string;
+		writeError: string;
+		openMonitoring: string;
+	};
 	unsupported: Record<
 		| 'badge'
 		| 'title'
@@ -85,6 +126,79 @@ export const texts: Texts = {
 	},
 	dialog: {
 		close: 'Fechar',
+	},
+	diff: {
+		added: 'Linha adicionada:',
+		removed: 'Linha removida:',
+		summary: (added: number, removed: number) =>
+			`${added === 1 ? '1 linha adicionada' : `${added} linhas adicionadas`}, ${
+				removed === 1 ? '1 linha removida' : `${removed} linhas removidas`
+			}`,
+	},
+	monitoring: {
+		project: (name: string) => `Projeto ${name}. Nada é alterado sem a sua confirmação.`,
+		noProject:
+			'Nenhum projeto aberto. Por enquanto, só o projeto de demonstração está disponível.',
+		demoNotice:
+			'Modo demonstração: nada é gravado em disco. As mudanças ficam só na memória desta aba.',
+		checking: 'Verificando o monitoramento…',
+		checkAgain: 'Verificar de novo',
+		retry: 'Tentar de novo',
+		stateTitle: 'Estado do monitoramento',
+		statuses: {
+			not_installed: 'Não instalado',
+			installed: 'Instalado',
+			outdated: 'Desatualizado',
+			problem: 'Com problema',
+		},
+		versions: (installed: string, app: string) =>
+			`Coletor do projeto: ${installed}. Coletor deste app: ${app}.`,
+		problems: {
+			invalidSettings: (line: number) =>
+				`O .claude/settings.json tem JSON inválido ou formato inesperado na linha ${line}. Corrija o arquivo e verifique de novo. Nada é gravado enquanto isso.`,
+			missingHooks: (hooks: string) => `Faltam hooks no settings.json: ${hooks}.`,
+			missingCollector: 'O arquivo .claude/agent-vision/collector.mjs não existe.',
+			unknownCollector: 'Não foi possível ler a versão do collector.mjs.',
+		},
+		actions: {
+			install: 'Instalar',
+			update: 'Atualizar',
+			repair: 'Corrigir instalação',
+			remove: 'Remover',
+			cancel: 'Cancelar',
+		},
+		previewTitles: {
+			install: 'Prévia da instalação',
+			update: 'Prévia da atualização',
+			remove: 'Prévia da remoção',
+		},
+		confirm: {
+			install: 'Confirmar instalação',
+			update: 'Confirmar atualização',
+			remove: 'Confirmar remoção',
+		},
+		applied: {
+			install: 'Instalado: a próxima sessão do Claude Code já será registrada',
+			update: 'Monitoramento atualizado: vale a partir da próxima sessão do Claude Code',
+			remove: 'Monitoramento removido',
+		},
+		appliedWithProblem: 'As mudanças foram gravadas, mas o monitoramento ainda tem problemas.',
+		preparing: 'Preparando a prévia…',
+		writing: 'Gravando…',
+		settingsTitle: 'Configuração do Claude Code',
+		settingsDiff: 'Mudanças em .claude/settings.json',
+		settingsUnchanged: 'O settings.json não muda.',
+		filesTitle: 'Arquivos',
+		fileActions: { create: 'Criar', update: 'Alterar', delete: 'Apagar' },
+		gitignoreTitle: 'Linhas para .claude/agent-vision/.gitignore',
+		deleteHistory: 'Apagar também o histórico de execuções',
+		settingsChanged:
+			'O settings.json mudou depois da prévia. Nada foi gravado. Confira a nova situação.',
+		nothingToDo: 'Não há nada a alterar.',
+		readError: 'Não foi possível ler a pasta .claude.',
+		writeError:
+			'Não foi possível gravar na pasta .claude. Parte das mudanças pode ter sido feita: confira o estado.',
+		openMonitoring: 'Configurar monitoramento',
 	},
 	unsupported: {
 		badge: 'Navegador sem suporte',

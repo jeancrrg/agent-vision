@@ -31,8 +31,8 @@ const directives = (policy: string): string[] =>
 const plugin: ReturnType<typeof cspMetaPlugin> = cspMetaPlugin(headerPolicy);
 const [tag] = plugin.transformIndexHtml();
 
-describe('US-04: CSP em <meta> (arquitetura §7, RNF02)', () => {
-	it('só é injetada no build de produção', () => {
+describe('cspMetaPlugin', () => {
+	it('should inject the meta tag only in the production build', () => {
 		expect(plugin.apply).toBe('build');
 		expect(tag).toMatchObject({
 			tag: 'meta',
@@ -41,14 +41,14 @@ describe('US-04: CSP em <meta> (arquitetura §7, RNF02)', () => {
 		});
 	});
 
-	it('é a mesma do vercel.json, sem frame-ancestors', () => {
+	it('should match the vercel.json policy without frame-ancestors', () => {
 		expect(directives(tag!.attrs.content)).toEqual(
 			directives(headerPolicy).filter((d: string) => !d.startsWith('frame-ancestors')),
 		);
 		expect(headerPolicy).toContain("frame-ancestors 'none'");
 	});
 
-	it('é a política descrita na arquitetura', () => {
+	it('should produce the expected restrictive policy', () => {
 		expect(directives(tag!.attrs.content)).toEqual(
 			directives(
 				"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",

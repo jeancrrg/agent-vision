@@ -26,7 +26,7 @@ const rule = (source: string): Record<string, string> =>
 		),
 	);
 
-test('US-04: o preview envia os cabeçalhos de segurança do vercel.json', async ({
+test('should send the vercel.json security headers from the preview server', async ({
 	page,
 }: {
 	page: Page;
@@ -42,7 +42,7 @@ test('US-04: o preview envia os cabeçalhos de segurança do vercel.json', async
 	}
 });
 
-test('US-04: o vercel.json define o cache dos arquivos publicados (ADR-015)', (): void => {
+test('should define the cache policy of published files in vercel.json', (): void => {
 	expect(rule('/assets/(.*)')['cache-control']).toBe('public, max-age=31536000, immutable');
 	expect(rule('/')['cache-control']).toBe('no-cache');
 	expect(rule('/index.html')['cache-control']).toBe('no-cache');

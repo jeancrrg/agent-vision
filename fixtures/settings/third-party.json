@@ -1,0 +1,33 @@
+{
+	"permissions": {
+		"allow": ["Bash(npm run test)"],
+		"deny": []
+	},
+	"env": {
+		"EXEMPLO": "valor sintético"
+	},
+	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Bash",
+				"hooks": [{ "type": "command", "command": "guarda-sintetica", "timeout": 10 }]
+			},
+			{
+				"matcher": "Agent",
+				"hooks": [{ "type": "command", "command": "node", "args": ["outra-ferramenta.mjs"] }]
+			}
+		],
+		"SubagentStop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "tail .claude/agent-vision/collector-errors.log"
+					}
+				]
+			}
+		],
+		"Notification": [{ "hooks": [{ "type": "command", "command": "aviso-sintetico" }] }]
+	},
+	"model": "sonnet"
+}
