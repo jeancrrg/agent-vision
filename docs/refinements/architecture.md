@@ -1,6 +1,7 @@
 # agent-vision: arquitetura
 
-> Versão 2.17 · 2026-12-11 · Status: **aprovado**
+> Versão 2.18 · 2026-12-11 · Status: **aprovado**
+> 2.18: fonte real da tela Ao vivo (§4.1, §4.3, ADR-019, aceito): motor `application/live/`, protocolo em `ports/`, adaptador `live-worker`.
 > 2.17: porta `LiveFeed` (§4.1), formatos de `callSequence`, `callTree`, `callerOf` e `teamRoster` e "em paralelo" sem chamada "sem sinal" (§4.2), paralelos lado a lado na sequência (§4.5).
 > 2.16: chamada aberta antes de um `session_end` segue "sem sinal" e `agent_start` tardio reabre a chamada (§4.2, RN-05); parâmetro `limits` de `projectSession` (§4.2) e módulo `domain/event-lines.ts` (§4.1).
 > 2.15: decisões da Fase 5: modelo e reconstrução da sessão (§4.2), ciclo de leitura (§4.3, ADR-005), estado derivado (§4.4) e tela Ao vivo (§4.5).
@@ -134,14 +135,16 @@ O schema fica em `src/contract` (TypeScript + Zod para o app; JSON Schema gerado
 src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
-│   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
+│   ├── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
+│   └── live/          # motor de leitura incremental (`createLiveReader`) e nomes do time; sem timer (ADR-019)
 ├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, LiveFeed, Storage, Clock
 ├── adapters/
 │   ├── fs-access/     # File System Access API (produção)
 │   ├── fs-memory/     # pasta em memória (testes e demonstração)
 │   ├── claude-code/   # leitura de agentes .md e mapeamento de eventos da fonte
+│   ├── live-worker/   # `LiveFeed` na thread principal: cria o worker e fala o protocolo (ADR-019)
 │   └── indexeddb/     # handles, preferências, cache
-├── worker/            # entrada do Web Worker e protocolo de mensagens
+├── worker/            # entrada do Web Worker e ciclo de leitura (2 s / 10 s); o protocolo fica em ports/live-worker-protocol.ts
 ├── ui/
 │   ├── kit/           # componentes base do design system
 │   ├── theme/         # tokens de design em CSS: cores, tipografia e base, temas claro e escuro
@@ -314,6 +317,7 @@ sequenceDiagram
 - O cache invalida sozinho se o arquivo encolher (apagado ou truncado).
 - Arquivo ativo é o de sessão `active`; os demais são inativos (ADR-005).
 - "Sem sinal" e "inativa" dependem só do tempo: o ciclo reavalia o estado mesmo sem bytes novos, e o cache não congela estados.
+- Fonte real da tela Ao vivo (ADR-019, aceito): o motor `createLiveReader` roda no worker, que recebe o handle em `open` e encadeia `poll` a cada 2 s (inativos a cada 10 s), pausado com a aba oculta. Entrega snapshots completos, só quando mudam. Arquivo nunca visto com `lastModified` anterior a `now - limits.inactiveMs` (30 min por padrão, RN-02) não é lido, mesmo em `full`, até mudar. O cache IndexedDB deste diagrama fica para a Fase 6.
 
 ### 4.4 Estado na interface
 - **Zustand** com um store por área: `projects`, `team`, `sessions`, `ui`. Cada store é criado quando houver estado compartilhado entre componentes.

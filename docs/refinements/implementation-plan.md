@@ -1,6 +1,6 @@
 # agent-vision: plano de implementação
 
-> Versão 2.16 · 2026-12-11 · Status: **aprovado**
+> Versão 2.17 · 2026-12-11 · Status: **aprovado**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
@@ -17,6 +17,7 @@
 > 2.14: só o `qa-engineer-agent` executa testes, e o revisor faz verificação estática; todo o time segue o design system (`docs/design/design-system.html`). Detalhe em `TEAM.md`; prevalece sobre o §8 no que divergir.
 > 2.16: a pedido do usuário, uma única branch por fase (§8.9).
 > 2.15: a pedido do usuário, a Fase 5 começa antes do fim da Fase 4, trazendo dela só a leitura mínima dos agentes (nome, modelo, cor e ícone). US-02 está num commit local com os testes não validados.
+> 2.17: ADR-019 aceito pelo usuário: fonte real da tela Ao vivo em fatias F2 a F6; cache no IndexedDB sai da Fase 5 e vai para a Fase 6; o corte por `lastModified` o substitui (§3, Fase 5).
 
 ## 1. Documentos
 
@@ -98,12 +99,14 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 ### Fase 5: ao vivo
 **Histórias:** US-14 a US-17.
 - Domínio testado: `projectSession` (RN-01 a RN-06), correlação `agent_call` → `agent_start`, deduplicação, tolerância a linhas inválidas; `callTree` e `callSequence`.
-- Worker: leitura incremental por offset, cache no IndexedDB, patches para a UI.
+- Worker: leitura incremental por offset, snapshot completo para a UI (ADR-019). O cache no IndexedDB e os patches ficam para a Fase 6, depois da medição de RNF07 e RNF10; no lugar, arquivo antigo e nunca lido não é aberto (corte por `lastModified`).
 - Tela Ao vivo: lista de sessões, árvore em SVG, sequência por pedido com agentes ainda não chamados, duração em curso, tokens, "sem sinal".
 
 **Saída:** 100% de ramos em `projectSession`; RNF07 e RNF10 medidos no sandbox; jornada E5 no E2E com fixtures reproduzidas em tempo real.
 
 **Estado em 2026-12-11:** fatia F1 (domínio: `projectSession` e leitura de linhas) entregue, com 100% de ramos na projeção. Faltam sequência e árvore, leitor incremental, leitura mínima dos agentes, worker, telas e medições. Os `e2e` da US-02 não foram validados.
+
+**Fonte real (ADR-019), em 2026-12-11:** F2 entregue e aprovada (`application/live/live-reader.ts`, `team-names.ts` e `ports/live-worker-protocol.ts`), com 54 testes e 100% de ramos nos dois arquivos; suíte de 936 testes, lint, tipos e formato passam no Windows. Faltam F3 (`worker/live-loop.ts` e `live.worker.ts`), F4 (adaptador `live-worker`, fábrica no catálogo e composição em `main.tsx`), F5 (E2E com OPFS e medição de RNF07 e RNF10) e F6. Até a F4, projeto real continua com a tela "leitura indisponível"; só a demonstração mostra dados. **Não validado:** permissão da pasta dentro do worker e `list` no `fs-access` real quando `events/` não existe.
 
 ### Fase 5b: escritório virtual
 **Histórias:** US-23, US-24.
