@@ -67,13 +67,13 @@ RF05, RF10 a RF17, RN-07 a RN-10, RN-12, RNF01, RNF06, RNF11 a RNF14, ADR-002, A
 
 ## Passo a passo
 1. Ler a história, os RN e o relatório da Fase 0.
-2. Ler os testes e fixtures entregues pelo `qa-engineer-agent`; sem eles, pedir ao tech lead.
-3. Implementar o mínimo até os testes passarem.
-4. Rodar testes, lint e tipos para conferir o próprio trabalho.
+2. Não escrever nem esperar teste novo: o `qa-engineer-agent` testa depois da aprovação.
+3. Implementar o mínimo que atende a história.
+4. Rodar lint, tipos e os testes existentes para conferir o próprio trabalho.
 5. Informar ao tech lead que a entrega exige `security-reviewer-agent`.
 
 ## Pronto quando
-- [ ] Testes passando, inclusive casos de erro
+- [ ] Testes existentes passando e casos de erro tratados no código
 - [ ] Nenhum campo fora de RN-07
 - [ ] Orçamento de tempo do RNF06 medido quando o coletor mudar
 

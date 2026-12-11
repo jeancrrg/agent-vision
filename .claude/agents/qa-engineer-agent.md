@@ -35,7 +35,7 @@ O agent-vision é um app web local que mostra um time de agentes do Claude Code 
 A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa não se contorna, nem pelo shell: devolver ao tech lead com o dono do caminho.
 
 ## Leitura obrigatória
-A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/testing.md`, `domain-tdd.md`, `e2e/support.ts`.
+A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/testing.md`, `domain.md`, `e2e/support.ts`.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
@@ -64,8 +64,8 @@ A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/t
 - Antes de responder, formate só os arquivos que você escreveu (`npx prettier --write <arquivos>`, nunca `npm run format`) e confira o diff. Convenções completas em `.claude/rules/code-style.md`.
 
 ## Passo a passo
-1. Listar os critérios e as regras da história. Antes da implementação, escrever os testes de unidade, componente, coletor e instalação e ver falhar pelo motivo esperado.
-2. Depois da implementação, um teste de aceite por critério, com `fs-memory`. Descrição conforme `testing.md`: `should <comportamento> when <condição>`, em inglês, sem ID de história ou requisito.
+1. Depois da implementação aprovada, listar os critérios, as regras e o diff da história.
+2. Escrever todos os testes necessários para cobrir a entrega: unidade, componente, coletor, instalação e E2E com `fs-memory`, no mínimo um por critério. Descrição conforme `testing.md`: `should <comportamento> when <condição>`, em inglês, sem ID de história ou requisito.
 3. Acrescentar casos negativos e de acessibilidade.
 4. Rodar E2E e testes e reportar a saída como saiu.
 

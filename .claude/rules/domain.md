@@ -4,14 +4,14 @@ paths:
   - "src/contract/**"
 ---
 
-# Domínio com TDD
+# Domínio
 
 Donos: testes, `qa-engineer-agent`; código de `domain/`, `web-engineer-agent`; código de `contract/`, `integration-engineer-agent`.
 
 ## Ciclo
-1. O `qa-engineer-agent` escreve o teste que descreve a regra, com a descrição no padrão de `testing.md`.
-2. Rodar e ver falhar pelo motivo esperado.
-3. O dono do código escreve o mínimo para passar.
+1. O dono do código implementa a regra.
+2. Depois da aprovação da implementação, o `qa-engineer-agent` escreve os testes, com a descrição no padrão de `testing.md`.
+3. Teste que falha volta ao dono do código.
 4. Refatorar com os testes verdes.
 
 ## Funções centrais (arquitetura §4.2)

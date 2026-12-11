@@ -1,6 +1,6 @@
 # agent-vision: arquitetura
 
-> Versão 2.8 · 2026-12-11 · Status: **aprovado**
+> Versão 2.9 · 2026-12-11 · Status: **aprovado**
 > Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
 
 ## 1. Visão geral
@@ -160,7 +160,7 @@ classDiagram
   class Request { id; time; auto }
 ```
 
-Funções puras centrais (todas com TDD):
+Funções puras centrais (testes conforme ADR-012, com a cobertura de RNF24):
 - `projectSession(events[], now) → Session`: reconstrói a sessão aplicando RN-01 a RN-05.
 - `callSequence(session) → SequenceItem[]`: chamadas em ordem de início, agrupadas por pedido (RF20).
 - `callTree(session) → TreeNode`: árvore de quem chamou quem, com o orquestrador na raiz (RF19).

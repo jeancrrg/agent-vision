@@ -11,8 +11,8 @@ paths:
 ## Níveis (ADR-012)
 | Nível | Ferramenta | Quem escreve | Meta |
 |---|---|---|---|
-| Domínio | Vitest | `qa-engineer-agent`, antes do código | RNF24 |
-| Coletor e instalação | Vitest | `qa-engineer-agent`, antes do código | payloads anonimizados como fixture |
+| Domínio | Vitest | `qa-engineer-agent` | RNF24 |
+| Coletor e instalação | Vitest | `qa-engineer-agent` | payloads anonimizados como fixture |
 | Contrato | Vitest + Zod | `qa-engineer-agent` | toda fixture de evento valida; bloqueia o CI |
 | Componentes | Vitest + Testing Library | `qa-engineer-agent` | vazio, erro, carregando, dados |
 | Ponta a ponta | Playwright + `fs-memory` | `qa-engineer-agent` | uma jornada por épico |
@@ -20,6 +20,7 @@ paths:
 | Manual | plano §6 | `qa-engineer-agent` com o usuário | antes de publicar |
 
 ## Convenções
+- Todo teste é escrito depois da implementação aprovada, nunca antes, e cobre tudo o que foi entregue.
 - Só o `qa-engineer-agent` cria, altera ou remove teste e fixture. Defeito no teste é reportado ao tech lead por quem o encontrar.
 - Descrição de teste sempre em inglês, sem história de usuário nem ID de requisito, regra ou ADR. Vale para todo teste, unitário ou E2E, e para todo agente que o escreve.
 - Unitário: `describe` leva o nome da unidade testada (componente, função, classe ou módulo); cada `it` segue `should <comportamento esperado> [when <condição>]`.
