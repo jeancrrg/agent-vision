@@ -24,8 +24,35 @@ interface Texts {
 	states: Record<'active' | 'done' | 'noSignal' | 'idle' | 'neverCalled', string>;
 	demo: {
 		label: string;
-		agentsFound: (count: number) => string;
 		notice: string;
+	};
+	projects: {
+		title: string;
+		subtitle: string;
+		building: string;
+		openOffice: string;
+		openHint: string;
+		floor: (floor: number) => string;
+		agentCount: (count: number) => string;
+		checkingFolder: string;
+		accessExpired: string;
+		unreadableFolder: string;
+		add: string;
+		nameLabel: string;
+		confirm: string;
+		cancel: string;
+		list: string;
+		loading: string;
+		opening: string;
+		empty: string;
+		wrongFolder: (folderName: string) => string;
+		globalFolder: string;
+		noAgents: (name: string) => string;
+		accessRequired: string;
+		accessTitle: string;
+		accessQuestion: (name: string) => string;
+		allowAccess: string;
+		genericError: string;
 	};
 	dialog: {
 		close: string;
@@ -47,6 +74,7 @@ interface Texts {
 		versions: (installed: string, app: string) => string;
 		problems: {
 			invalidSettings: (line: number) => string;
+			invalidEncoding: string;
 			missingHooks: (hooks: string) => string;
 			missingCollector: string;
 			unknownCollector: string;
@@ -120,9 +148,40 @@ export const texts: Texts = {
 	},
 	demo: {
 		label: 'Demonstração',
-		agentsFound: (count: number) =>
-			count === 1 ? '1 agente encontrado' : `${count} agentes encontrados`,
 		notice: 'Projeto sintético, guardado só na memória desta aba.',
+	},
+	projects: {
+		title: 'Escolha um escritório',
+		subtitle:
+			'Cada projeto é um andar. Tudo fica no seu computador: o app só lê a pasta que você escolher.',
+		building: 'Prédio com um andar por projeto',
+		openOffice: 'Abrir escritório',
+		openHint: 'Escolha a pasta .claude de um projeto com Claude Code.',
+		floor: (floor: number) => `${floor}º`,
+		agentCount: (count: number) => (count === 1 ? '1 agente' : `${count} agentes`),
+		checkingFolder: 'verificando a pasta…',
+		accessExpired: 'permissão da pasta expirou',
+		unreadableFolder: 'não foi possível ler a pasta',
+		add: 'Adicionar projeto',
+		nameLabel: 'Nome do projeto',
+		confirm: 'Adicionar',
+		cancel: 'Cancelar',
+		list: 'Seus projetos',
+		loading: 'Carregando projetos…',
+		opening: 'Abrindo o projeto…',
+		empty: 'Nenhum projeto ainda. Abra o escritório de um projeto para começar.',
+		wrongFolder: (folderName: string) =>
+			`A pasta "${folderName}" não foi aceita e nada dela foi lido. Escolha a pasta .claude que fica dentro do seu projeto, e não a .claude global do seu usuário. No Linux, use Ctrl+H no seletor para ver pastas ocultas.`,
+		globalFolder:
+			'Esta é a .claude global do seu usuário e não foi aceita. Nada dela foi aberto nem guardado. Escolha a pasta .claude que fica dentro do seu projeto.',
+		noAgents: (name: string) =>
+			`Nenhum agente encontrado em ${name}. Crie cada agente como um arquivo .md em .claude/agents/, dentro do seu projeto.`,
+		accessRequired: 'O acesso à pasta .claude deste projeto não está liberado neste navegador.',
+		accessTitle: 'Liberar acesso',
+		accessQuestion: (name: string) =>
+			`O projeto ${name} já foi adicionado. Para abri-lo, libere o acesso à pasta .claude dele.`,
+		allowAccess: 'Liberar acesso',
+		genericError: 'Algo deu errado. Tente de novo.',
 	},
 	dialog: {
 		close: 'Fechar',
@@ -138,7 +197,7 @@ export const texts: Texts = {
 	monitoring: {
 		project: (name: string) => `Projeto ${name}. Nada é alterado sem a sua confirmação.`,
 		noProject:
-			'Nenhum projeto aberto. Por enquanto, só o projeto de demonstração está disponível.',
+			'Projeto não encontrado neste navegador. Volte para Projetos e escolha um projeto da lista.',
 		demoNotice:
 			'Modo demonstração: nada é gravado em disco. As mudanças ficam só na memória desta aba.',
 		checking: 'Verificando o monitoramento…',
@@ -156,6 +215,8 @@ export const texts: Texts = {
 		problems: {
 			invalidSettings: (line: number) =>
 				`O .claude/settings.json tem JSON inválido ou formato inesperado na linha ${line}. Corrija o arquivo e verifique de novo. Nada é gravado enquanto isso.`,
+			invalidEncoding:
+				'O .claude/settings.json não está em UTF-8. Salve o arquivo como UTF-8 e verifique de novo. Nada é gravado enquanto isso.',
 			missingHooks: (hooks: string) => `Faltam hooks no settings.json: ${hooks}.`,
 			missingCollector: 'O arquivo .claude/agent-vision/collector.mjs não existe.',
 			unknownCollector: 'Não foi possível ler a versão do collector.mjs.',

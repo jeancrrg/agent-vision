@@ -9,7 +9,7 @@ test('should open with an in-memory folder when in demo mode', async ({
 
 	const project: Locator = page.getByRole('article', { name: 'projeto-demo' });
 	await expect(project).toContainText('Demonstração');
-	await expect(project).toContainText('3 agentes encontrados');
+	await expect(project).toContainText('3 agentes');
 });
 
 test('should show no demo project when ?demo=1 is absent', async ({
@@ -19,6 +19,9 @@ test('should show no demo project when ?demo=1 is absent', async ({
 }): Promise<void> => {
 	await page.goto('/');
 
-	await expect(page.getByRole('heading', { level: 1, name: 'Projetos' })).toBeVisible();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Escolha um escritório' }),
+	).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Abrir escritório' })).toBeVisible();
 	await expect(page.getByRole('article')).toHaveCount(0);
 });

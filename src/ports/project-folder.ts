@@ -1,6 +1,7 @@
 export interface ProjectFolder {
 	readonly name: string;
 	list(path: string): Promise<DirectoryEntry[]>;
+	exists(path: string): Promise<boolean>;
 	stat(path: string): Promise<FileStat | null>;
 	readText(path: string): Promise<string | null>;
 	readBytes(path: string, offset: number): Promise<Uint8Array | null>;

@@ -39,11 +39,13 @@ export class JsonTextError extends Error {
 	}
 }
 
+export const BYTE_ORDER_MARK: string = '\uFEFF';
+
 const SPACE: RegExp = /[ \t\r\n]*/y;
 const SCALAR: RegExp = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null/y;
 
 export function parseJsonText(text: string): JsonNode {
-	let position: number = 0;
+	let position: number = text.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK.length : 0;
 
 	function skipSpace(): void {
 		SPACE.lastIndex = position;

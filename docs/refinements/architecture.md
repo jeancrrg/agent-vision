@@ -1,6 +1,9 @@
 # agent-vision: arquitetura
 
-> Versão 2.9 · 2026-12-11 · Status: **aprovado**
+> Versão 2.12 · 2026-12-11 · Status: **aprovado**
+> 2.12: recusa da `.claude` global (§4.7, ADR-017) e arquivo que não é UTF-8 (§4.8, §5, §6).
+> 2.11: §4.7 descreve a reautorização de pasta salva sem acesso (`access_required`).
+> 2.10: porta `FolderPicker`, catálogo de projetos e fluxo de adição (§4.7).
 > Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
 
 ## 1. Visão geral
@@ -127,7 +130,7 @@ src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
 │   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
-├── ports/             # interfaces: ProjectFolder (inclui createDirectory), EventSource, Storage, Clock
+├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, Storage, Clock
 ├── adapters/
 │   ├── fs-access/     # File System Access API (produção)
 │   ├── fs-memory/     # pasta em memória (testes e demonstração)
@@ -192,7 +195,7 @@ sequenceDiagram
 - O cache invalida sozinho se o arquivo encolher (apagado ou truncado).
 
 ### 4.4 Estado na interface
-- **Zustand** com um store por área: `projects`, `team`, `sessions`, `ui`.
+- **Zustand** com um store por área: `projects`, `team`, `sessions`, `ui`. Cada store é criado quando houver estado compartilhado entre componentes.
 - O worker é a fonte de verdade dos dados derivados; o store só recebe snapshots e patches.
 - Seleções e filtros vão na URL (hash), para permitir voltar e compartilhar a tela no modo apresentação.
 
@@ -210,6 +213,55 @@ sequenceDiagram
 
 ### 4.6 Interface visual
 Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`design-plan.md`](../design/design-plan.md).
+
+### 4.7 Projetos
+A porta `FolderPicker` isola o seletor e a permissão; nenhum tipo do navegador sai de `adapters/`:
+```ts
+interface FolderPicker {
+	pick(): Promise<FolderGrant | null>;
+	restore(handle: unknown): FolderGrant | null;
+}
+
+interface FolderGrant {
+	readonly name: string;
+	readonly handle: unknown;
+	isSameFolder(other: FolderGrant): Promise<boolean>;
+	hasAccess(): Promise<boolean>;
+	requestAccess(): Promise<boolean>;
+	open(): ProjectFolder;
+}
+```
+`handle` é opaco: serve só para persistir (e, depois, transferir ao worker). `hasAccess` e `requestAccess` referem-se a leitura e escrita.
+
+Adicionar (RF01, ADR-017), nesta ordem:
+1. `pick` abre o seletor só com leitura; cancelamento ou recusa devolve `null`.
+2. Nome diferente de `.claude`: recusa (`wrong_folder`), sem chamar `open` nem outro método.
+   - Pasta global (ADR-017): `open` e, na raiz, só `exists` de `.credentials.json`, `history.jsonl` e `projects`. Havendo qualquer um, recusa (`global_folder`), antes de consultar os projetos salvos, de `requestAccess` e de gravar. Nenhuma outra operação é feita na pasta. Erro em `exists` não aceita a pasta.
+3. Pasta já salva (`isSameFolder`, sobre `isSameEntry`):
+   - com acesso (`hasAccess`): devolve `existing` e abre o projeto salvo;
+   - sem acesso: devolve `access_required` com `id`, `name` e `confirm`. A tela pede um clique de confirmação ("Liberar acesso"); `confirm` chama `requestAccess` como primeira operação assíncrona. Concedida: o handle recém-escolhido substitui o handle salvo daquele projeto, e os demais registros não mudam. Negada ou cancelada: nada muda.
+4. Pasta nova: o usuário informa o nome; no clique de confirmação, `requestAccess` pede a escrita, como primeira operação assíncrona. Negada ou cancelada: nada é salvo.
+5. Pasta nova: grava o registro `{ id, name, handle }`.
+
+`application/project-catalog.ts` é o único acesso da interface aos projetos. Os registros ficam na chave `projects` da porta `Storage`, implementada em `adapters/indexeddb/`. O modo demonstração não usa catálogo, seletor nem IndexedDB. A validação de caminho relativo (RNF31) fica em `domain/` e é usada por `fs-access` e `fs-memory`.
+
+Nas recusas (`wrong_folder` e `global_folder`), o navegador já concedeu a leitura da pasta antes da conferência; o app não lê o conteúdo nem guarda o handle. `ProjectFolder.exists(path)` responde se há uma entrada, arquivo ou pasta, naquele caminho, sem abrir o arquivo nem listar a pasta.
+
+### 4.8 Leitura de texto
+Regravar um arquivo lido com substituição de bytes inválidos o corrompe. Por isso, em `ProjectFolder`:
+- `readText` devolve `null` se o arquivo não existe e lança `InvalidEncodingError` se os bytes não são UTF-8 válido.
+- Um BOM inicial é mantido no texto, como `U+FEFF`; `writeText` grava o texto como recebeu, sem acrescentar nem retirar BOM. Ler e regravar preserva os bytes.
+- Quem interpreta o texto ignora o BOM inicial.
+
+O erro e a decodificação ficam em `domain/`, usados por `fs-access` e `fs-memory` e reconhecidos por `application/`:
+```ts
+export class InvalidEncodingError extends Error {
+	readonly path: string;
+}
+
+export function decodeUtf8(bytes: Uint8Array, path: string): string;
+```
+A interface não vê o erro: `application/` o converte em estado.
 
 ## 5. Instalação do monitoramento
 ```mermaid
@@ -242,6 +294,13 @@ interface MonitoringInstaller {
 ```
 `planInstall` serve para instalar e atualizar. `apply` relê o `settings.json` e devolve `settings_changed`, com nova prévia, se ele difere do lido na prévia (RNF14).
 
+Arquivo que não é UTF-8 (§4.8):
+- `settings.json`: `describe` devolve o problema `{ kind: 'invalid_encoding' }`; `planInstall` e `planRemoval` devolvem `{ status: 'invalid_encoding' }`; nada é gravado. Se deixar de ser UTF-8 depois da prévia, `apply` o trata como mudado: não o grava e devolve `settings_changed` com esse resultado.
+- `agent-vision/.gitignore`: fica como está; o plano não o inclui nem sugere linhas. Não bloqueia.
+- `agent-vision/collector.mjs`: é arquivo do app; conta como coletor sem versão legível e é regravado.
+
+O BOM do `settings.json` permanece no arquivo editado e no backup. Arquivo só com BOM conta como vazio, e o conteúdo novo mantém o BOM.
+
 ### 5.2 Escrita
 - Só um serviço (`application/install/`) chama os métodos de escrita da porta (RNF04), com lista exata:
   - gravar: `settings.json`, `agent-vision/collector.mjs`, `agent-vision/.gitignore`, `agent-vision/settings.json.agent-vision.bak`;
@@ -257,6 +316,7 @@ interface MonitoringInstaller {
 ### 5.4 Estado (RF10)
 | Estado | Condição, nesta ordem |
 |---|---|
+| Com problema | `settings.json` que não é UTF-8 |
 | Com problema | `settings.json` inválido |
 | Não instalado | nenhum hook próprio |
 | Desatualizado | versão instalada menor que a do app |
@@ -273,6 +333,8 @@ Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 
 |---|---|
 | Permissão da pasta perdida | Banner "Reautorizar" com um clique; leitura pausada |
 | `settings.json` com JSON inválido ou formato inesperado em `hooks` | Instalação e remoção bloqueadas com o erro e a linha; nada é gravado |
+| `settings.json` que não é UTF-8 | Instalação e remoção bloqueadas com mensagem própria; nada é gravado; "Verificar de novo" |
+| Pasta `.claude` global escolhida | Recusada com mensagem própria; nada é salvo (§4.7) |
 | Linha de evento inválida | Descartada e contada no diagnóstico |
 | Evento de versão desconhecida | Ignorado; aviso para atualizar o app (RN-11) |
 | Coletor desatualizado | Estado "desatualizado" com botão de atualizar |

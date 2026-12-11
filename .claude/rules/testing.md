@@ -43,4 +43,4 @@ test('should redirect to dashboard when login succeeds');
 - Teste que falha é reportado com a saída real, nunca desativado, pulado ou afrouxado.
 
 ## Comandos
-`npm run test` (Vitest com cobertura) · `npm run e2e` (build, preview e Playwright).
+`npm run test` (Vitest com cobertura) · `npm run e2e` (build, preview e Playwright). Só o `qa-engineer-agent` os executa.

@@ -12,6 +12,20 @@ function failureLine(text: string): number {
 }
 
 describe('parseJsonText', (): void => {
+	it('should skip a leading byte order mark keeping positions relative to the text', (): void => {
+		const text: string = '\uFEFF{"a": 1}';
+		const root: JsonNode = parseJsonText(text);
+
+		expect(text.slice(root.start, root.end)).toBe('{"a": 1}');
+	});
+
+	it.each(['\uFEFF\uFEFF{}', ' \uFEFF{}', '{\uFEFF}', '{}\uFEFF', '\uFEFF'])(
+		'should reject a byte order mark when it is not the single leading one: %j',
+		(text: string): void => {
+			expect(() => parseJsonText(text)).toThrow(JsonTextError);
+		},
+	);
+
 	it('should return the source span of each node', (): void => {
 		const text: string = ' {"a": [1, "b\\"c", true, null, -2.5e3]} ';
 		const root: JsonNode = parseJsonText(text);

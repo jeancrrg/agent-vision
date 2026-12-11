@@ -4,6 +4,7 @@ import {
 	type MemoryProjectFolder,
 } from '../../adapters/fs-memory/memory-project-folder';
 import { COLLECTOR_VERSION } from '../../contract/version';
+import { InvalidEncodingError } from '../../domain/utf8-text';
 import { createMonitoringInstaller } from './monitoring-installer';
 import type {
 	ApplyResult,
@@ -691,5 +692,348 @@ describe('MonitoringInstaller removal', (): void => {
 		if (result.status !== 'settings_changed') return;
 		expect(result.result).toEqual(await target.installer.planRemoval({ deleteHistory: true }));
 		await expect(snapshot(target.folder)).resolves.toEqual(before);
+	});
+});
+
+const bytesOf = (text: string): Uint8Array => new TextEncoder().encode(text);
+const BOM: number[] = [0xef, 0xbb, 0xbf];
+const withBom = (text: string): Uint8Array => new Uint8Array([...BOM, ...bytesOf(text)]);
+const LATIN1_SETTINGS: Uint8Array = new Uint8Array([
+	...bytesOf('{\n\t"model": "'),
+	0xe9,
+	...bytesOf('"\n}\n'),
+]);
+const UTF16_SETTINGS: Uint8Array = new Uint8Array([0xff, 0xfe, 0x7b, 0x00, 0x7d, 0x00]);
+const BROKEN: Uint8Array = new Uint8Array([0x23, 0x20, 0xe9, 0x0a]);
+
+async function bytesAt(folder: MemoryProjectFolder, path: string): Promise<number[] | null> {
+	const bytes: Uint8Array | null = await folder.readBytes(path, 0);
+	return bytes ? [...bytes] : null;
+}
+
+interface Observed {
+	folder: MemoryProjectFolder;
+	installer: MonitoringInstaller;
+	calls: string[];
+	corrupt: () => void;
+}
+
+function observed(
+	files: Record<string, string | Uint8Array>,
+	corruptAfter: string | null = null,
+): Observed {
+	const folder: MemoryProjectFolder = createMemoryProjectFolder('loja', files);
+	const calls: string[] = [];
+	let corrupted: boolean = false;
+	const corrupt = (): void => {
+		corrupted = true;
+	};
+	const installer: MonitoringInstaller = createMonitoringInstaller(
+		{
+			...folder,
+			readText: (path: string): Promise<string | null> =>
+				corrupted && path === SETTINGS
+					? Promise.reject(new InvalidEncodingError(path))
+					: folder.readText(path),
+			writeText: (path: string, content: string): Promise<void> => {
+				calls.push(`write ${path}`);
+				if (path === corruptAfter) corrupt();
+				return folder.writeText(path, content);
+			},
+			createDirectory: (path: string): Promise<void> => {
+				calls.push(`mkdir ${path}`);
+				return folder.createDirectory(path);
+			},
+			remove: (path: string): Promise<void> => {
+				calls.push(`remove ${path}`);
+				return folder.remove(path);
+			},
+		},
+		COLLECTOR,
+	);
+	return { folder, installer, calls, corrupt };
+}
+
+describe.each<[string, Uint8Array]>([
+	['Latin-1', LATIN1_SETTINGS],
+	['UTF-16', UTF16_SETTINGS],
+])('MonitoringInstaller with a %s settings.json', (_: string, content: Uint8Array): void => {
+	it('should report the encoding problem without writing when describing', async (): Promise<void> => {
+		const { folder, installer, calls }: Observed = observed({ [SETTINGS]: content });
+
+		await expect(installer.describe()).resolves.toEqual({
+			status: 'problem',
+			installedVersion: null,
+			appVersion: COLLECTOR_VERSION,
+			problems: [{ kind: 'invalid_encoding' }],
+		});
+
+		expect(calls).toEqual([]);
+		await expect(bytesAt(folder, SETTINGS)).resolves.toEqual([...content]);
+	});
+
+	it('should still report the installed version when the collector exists', async (): Promise<void> => {
+		const { installer }: Observed = observed({
+			[SETTINGS]: content,
+			[COLLECTOR_PATH]: collectorOf('0.0.1'),
+		});
+
+		await expect(installer.describe()).resolves.toMatchObject({
+			status: 'problem',
+			installedVersion: '0.0.1',
+			problems: [{ kind: 'invalid_encoding' }],
+		});
+	});
+
+	it('should block the install preview without writing', async (): Promise<void> => {
+		const { folder, installer, calls }: Observed = observed({ [SETTINGS]: content });
+
+		await expect(installer.planInstall()).resolves.toEqual({ status: 'invalid_encoding' });
+
+		expect(calls).toEqual([]);
+		await expect(folder.list('agent-vision')).resolves.toEqual([]);
+	});
+
+	it.each([false, true])(
+		'should block the removal preview without deleting when deleteHistory is %s',
+		async (deleteHistory: boolean): Promise<void> => {
+			const { folder, installer, calls }: Observed = observed({
+				[SETTINGS]: content,
+				[COLLECTOR_PATH]: COLLECTOR,
+				[LOG]: 'x',
+			});
+
+			await expect(installer.planRemoval({ deleteHistory })).resolves.toEqual({
+				status: 'invalid_encoding',
+			});
+
+			expect(calls).toEqual([]);
+			await expect(folder.readText(COLLECTOR_PATH)).resolves.toBe(COLLECTOR);
+			await expect(folder.readText(LOG)).resolves.toBe('x');
+		},
+	);
+});
+
+describe('MonitoringInstaller when settings.json stops being UTF-8 after the preview', (): void => {
+	it.each<[string, Record<string, string>]>([
+		['existed', { [SETTINGS]: '{}\n' }],
+		['did not exist', {}],
+	])(
+		'should cancel the installation without any write when the file %s',
+		async (_: string, files: Record<string, string>): Promise<void> => {
+			const { installer, calls, corrupt }: Observed = observed(files);
+			const plan: ChangePlan = planOf(await installer.planInstall());
+			corrupt();
+
+			await expect(
+				installer.apply(plan, { gitignoreLines: plan.gitignoreLines }),
+			).resolves.toEqual({
+				status: 'settings_changed',
+				result: { status: 'invalid_encoding' },
+			});
+
+			expect(calls).toEqual([]);
+		},
+	);
+
+	it('should cancel the removal without any write', async (): Promise<void> => {
+		const installed: Project = project({ [SETTINGS]: '{}\n' });
+		await install(installed);
+		const { installer, calls, corrupt }: Observed = observed({
+			[SETTINGS]: (await installed.folder.readText(SETTINGS))!,
+			[COLLECTOR_PATH]: COLLECTOR,
+		});
+		const plan: ChangePlan = planOf(await installer.planRemoval({ deleteHistory: true }));
+		corrupt();
+
+		await expect(installer.apply(plan, { gitignoreLines: [] })).resolves.toEqual({
+			status: 'settings_changed',
+			result: { status: 'invalid_encoding' },
+		});
+
+		expect(calls).toEqual([]);
+	});
+
+	it('should not write settings.json when it stops being UTF-8 during the writes', async (): Promise<void> => {
+		const { folder, installer, calls }: Observed = observed({ [SETTINGS]: '{}\n' }, GITIGNORE);
+		const plan: ChangePlan = planOf(await installer.planInstall());
+
+		await expect(
+			installer.apply(plan, { gitignoreLines: plan.gitignoreLines }),
+		).resolves.toEqual({
+			status: 'settings_changed',
+			result: { status: 'invalid_encoding' },
+		});
+
+		expect(calls).not.toContain(`write ${SETTINGS}`);
+		await expect(folder.readText(SETTINGS)).resolves.toBe('{}\n');
+	});
+});
+
+describe('MonitoringInstaller with a byte order mark', (): void => {
+	it.each([
+		['LF', thirdParty],
+		['CRLF', windows],
+	])(
+		'should keep it byte for byte in settings.json and in the backup when the file uses %s',
+		async (_: string, text: string): Promise<void> => {
+			const original: number[] = [...withBom(text)];
+			const target: Observed = observed({ [SETTINGS]: new Uint8Array(original) });
+			const plan: ChangePlan = planOf(await target.installer.planInstall());
+
+			await expect(
+				target.installer.apply(plan, { gitignoreLines: plan.gitignoreLines }),
+			).resolves.toMatchObject({ status: 'applied', state: { status: 'installed' } });
+
+			const after: number[] = (await bytesAt(target.folder, SETTINGS))!;
+			expect(after.slice(0, 3)).toEqual(BOM);
+			expect(after.slice(3, 6)).not.toEqual(BOM);
+			await expect(bytesAt(target.folder, BACKUP)).resolves.toEqual(original);
+
+			const removal: ChangePlan = planOf(
+				await target.installer.planRemoval({ deleteHistory: false }),
+			);
+			await target.installer.apply(removal, { gitignoreLines: [] });
+
+			await expect(bytesAt(target.folder, SETTINGS)).resolves.toEqual(original);
+			await expect(bytesAt(target.folder, BACKUP)).resolves.toEqual(after);
+		},
+	);
+
+	it.each(['', '\n', '  \r\n'])(
+		'should treat the file as empty and keep the mark when it is followed only by %j',
+		async (rest: string): Promise<void> => {
+			const target: Observed = observed({ [SETTINGS]: withBom(rest) });
+			await expect(target.installer.describe()).resolves.toMatchObject({
+				status: 'not_installed',
+				problems: [],
+			});
+			const plan: ChangePlan = planOf(await target.installer.planInstall());
+
+			await target.installer.apply(plan, { gitignoreLines: [] });
+
+			const after: number[] = (await bytesAt(target.folder, SETTINGS))!;
+			expect(after.slice(0, 3)).toEqual(BOM);
+			const added: string = new TextDecoder().decode(new Uint8Array(after.slice(3)));
+			expect(Object.keys((JSON.parse(added) as Settings).hooks ?? {})).toEqual(HOOKS);
+			await expect(bytesAt(target.folder, BACKUP)).resolves.toEqual([...withBom(rest)]);
+		},
+	);
+
+	it('should not add a mark when the file has none', async (): Promise<void> => {
+		const target: Project = project({ [SETTINGS]: '{}\n' });
+
+		await install(target);
+
+		expect((await bytesAt(target.folder, SETTINGS))![0]).toBe('{'.charCodeAt(0));
+		expect((await bytesAt(target.folder, BACKUP))![0]).toBe('{'.charCodeAt(0));
+	});
+
+	it('should report the line of an invalid JSON when it starts with a mark', async (): Promise<void> => {
+		const { installer, calls }: Observed = observed({
+			[SETTINGS]: withBom('{\n\t"a": 1,\n}\n'),
+		});
+
+		await expect(installer.planInstall()).resolves.toMatchObject({
+			status: 'invalid_settings',
+			line: 3,
+		});
+		expect(calls).toEqual([]);
+	});
+});
+
+describe('MonitoringInstaller with files of its own that are not UTF-8', (): void => {
+	it('should install without touching or suggesting lines when .gitignore is one', async (): Promise<void> => {
+		const target: Observed = observed({ [GITIGNORE]: BROKEN });
+		const plan: ChangePlan = planOf(await target.installer.planInstall());
+
+		expect(plan.gitignoreLines).toEqual([]);
+		expect(plan.files.map((file: FileChange) => file.path)).not.toContain(GITIGNORE);
+		await expect(
+			target.installer.apply(plan, { gitignoreLines: IGNORED }),
+		).resolves.toMatchObject({ status: 'applied', state: { status: 'installed' } });
+
+		expect(target.calls).not.toContain(`write ${GITIGNORE}`);
+		await expect(bytesAt(target.folder, GITIGNORE)).resolves.toEqual([...BROKEN]);
+	});
+
+	it('should leave .gitignore alone when it stops being UTF-8 after the preview', async (): Promise<void> => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('loja', {
+			[GITIGNORE]: BROKEN,
+		});
+		let broken: boolean = false;
+		const calls: string[] = [];
+		const installer: MonitoringInstaller = createMonitoringInstaller(
+			{
+				...folder,
+				readText: (path: string): Promise<string | null> =>
+					path === GITIGNORE && !broken
+						? Promise.resolve('meu.txt\n')
+						: folder.readText(path),
+				writeText: (path: string, content: string): Promise<void> => {
+					calls.push(path);
+					return folder.writeText(path, content);
+				},
+			},
+			COLLECTOR,
+		);
+		const plan: ChangePlan = planOf(await installer.planInstall());
+		expect(plan.gitignoreLines).toEqual(IGNORED);
+		broken = true;
+
+		await expect(
+			installer.apply(plan, { gitignoreLines: plan.gitignoreLines }),
+		).resolves.toMatchObject({ status: 'applied' });
+
+		expect(calls).not.toContain(GITIGNORE);
+		await expect(bytesAt(folder, GITIGNORE)).resolves.toEqual([...BROKEN]);
+	});
+
+	it.each(['', 'events/\n'])(
+		'should append only the missing lines when .gitignore has a mark followed by %j',
+		async (rest: string): Promise<void> => {
+			const target: Project = project({ [GITIGNORE]: `\uFEFF${rest}` });
+
+			await install(target);
+
+			await expect(bytesAt(target.folder, GITIGNORE)).resolves.toEqual([
+				...withBom(`${IGNORED.join('\n')}\n`),
+			]);
+		},
+	);
+
+	it('should rewrite the collector as present without a version when it is not UTF-8', async (): Promise<void> => {
+		const installed: Project = project();
+		await install(installed);
+		const settings: string = (await installed.folder.readText(SETTINGS))!;
+		const target: Observed = observed({ [SETTINGS]: settings, [COLLECTOR_PATH]: BROKEN });
+
+		await expect(target.installer.describe()).resolves.toMatchObject({
+			status: 'problem',
+			installedVersion: null,
+			problems: [{ kind: 'unknown_collector' }],
+		});
+		const plan: ChangePlan = planOf(await target.installer.planInstall());
+		expect(plan.files).toContainEqual({ path: COLLECTOR_PATH, action: 'update' });
+		await expect(target.installer.apply(plan, { gitignoreLines: [] })).resolves.toMatchObject({
+			status: 'applied',
+			state: { status: 'installed' },
+		});
+
+		await expect(target.folder.readText(COLLECTOR_PATH)).resolves.toBe(COLLECTOR);
+	});
+
+	it('should delete the collector when removing and it is not UTF-8', async (): Promise<void> => {
+		const target: Observed = observed({ [COLLECTOR_PATH]: BROKEN });
+		await expect(target.installer.describe()).resolves.toMatchObject({
+			status: 'not_installed',
+		});
+		const plan: ChangePlan = planOf(
+			await target.installer.planRemoval({ deleteHistory: false }),
+		);
+
+		await target.installer.apply(plan, { gitignoreLines: [] });
+
+		await expect(bytesAt(target.folder, COLLECTOR_PATH)).resolves.toBeNull();
 	});
 });

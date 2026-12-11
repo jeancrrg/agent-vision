@@ -1,6 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import type { ProjectSummary } from '../../../application/describe-project';
 import type {
 	ApplyResult,
 	ChangePlan,
@@ -15,11 +14,8 @@ import { Button } from '../../kit/button/button';
 import { Card } from '../../kit/card/card';
 import { DiffView } from '../../kit/diff-view/diff-view';
 import { StateBadge, type BadgeState } from '../../kit/state-badge/state-badge';
-import {
-	DEMO_PROJECT_ID,
-	DemoInstallerContext,
-	DemoProjectContext,
-} from '../../state/demo-context';
+import { ProjectsContext } from '../../state/projects-context';
+import { type ProjectView, useProject } from '../../state/use-project';
 import { texts } from '../../texts';
 import { Screen } from '../screen/screen';
 import styles from './monitoring.module.css';
@@ -50,6 +46,8 @@ function problemText(problem: MonitoringProblem): string {
 	switch (problem.kind) {
 		case 'invalid_settings':
 			return texts.monitoring.problems.invalidSettings(problem.line);
+		case 'invalid_encoding':
+			return texts.monitoring.problems.invalidEncoding;
 		case 'missing_hooks':
 			return texts.monitoring.problems.missingHooks(problem.hooks.join(', '));
 		case 'missing_collector':
@@ -79,7 +77,8 @@ function StateCard({
 	const titleId: string = useId();
 	const { status, installedVersion, appVersion, problems } = state;
 	const blocked: boolean = problems.some(
-		(problem: MonitoringProblem) => problem.kind === 'invalid_settings',
+		(problem: MonitoringProblem) =>
+			problem.kind === 'invalid_settings' || problem.kind === 'invalid_encoding',
 	);
 	const installLabels: Record<MonitoringStatus, string | null> = {
 		not_installed: texts.monitoring.actions.install,
@@ -421,23 +420,44 @@ function MonitoringPanel({ installer }: { installer: MonitoringInstaller }): Rea
 	);
 }
 
+function ProjectMessage({ view }: { view: ProjectView }): React.JSX.Element | null {
+	switch (view.status) {
+		case 'loading':
+			return <p className={styles.muted}>{texts.projects.opening}</p>;
+		case 'error':
+			return (
+				<p role="alert" className={styles.alert}>
+					{texts.projects.genericError}
+				</p>
+			);
+		case 'access_required':
+			return <p role="alert">{texts.projects.accessRequired}</p>;
+		case 'not_found':
+			return <p className={styles.muted}>{texts.monitoring.noProject}</p>;
+		case 'ready':
+			return null;
+	}
+}
+
 export function Monitoring(): React.JSX.Element {
-	const { id } = useParams();
-	const project: ProjectSummary | undefined = useContext(DemoProjectContext);
-	const installer: MonitoringInstaller | undefined = useContext(DemoInstallerContext);
+	const { id = '' } = useParams();
+	const { demo } = useContext(ProjectsContext);
+	const view: ProjectView = useProject(id);
 
 	return (
 		<Screen title={texts.screens.monitoring}>
-			{id === DEMO_PROJECT_ID && project && installer ? (
+			{view.status === 'ready' ? (
 				<>
-					<p>{texts.monitoring.project(project.name)}</p>
-					<p className={styles.demo}>{texts.monitoring.demoNotice}</p>
-					<MonitoringPanel installer={installer} />
+					<p>{texts.monitoring.project(view.project.name)}</p>
+					{demo ? <p className={styles.demo}>{texts.monitoring.demoNotice}</p> : null}
+					<MonitoringPanel key={id} installer={view.project.installer} />
 				</>
 			) : (
 				<>
-					<p className={styles.muted}>{texts.monitoring.noProject}</p>
-					<Link to="/">{texts.screens.backToProjects}</Link>
+					<ProjectMessage view={view} />
+					{view.status === 'loading' ? null : (
+						<Link to="/">{texts.screens.backToProjects}</Link>
+					)}
 				</>
 			)}
 		</Screen>

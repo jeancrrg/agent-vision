@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { InvalidEncodingError } from '../../domain/utf8-text';
 import type { Clock } from '../../ports/clock';
 import { createMemoryProjectFolder, type MemoryProjectFolder } from './memory-project-folder';
 
@@ -185,5 +186,64 @@ describe('createMemoryProjectFolder directory creation', () => {
 		await expect(folder.list('')).resolves.toEqual([{ name: 'da', kind: 'directory' }]);
 		await expect(folder.list('d')).resolves.toEqual([]);
 		await expect(folder.writeText('d', 'x')).resolves.toBeUndefined();
+	});
+});
+
+describe('createMemoryProjectFolder existence and encoding', () => {
+	it('should report that a file or a folder exists, even when empty', async () => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', {
+			'history.jsonl': new Uint8Array([0xff]),
+			'projects/a/b.txt': 'x',
+		});
+		await folder.createDirectory('vazia');
+
+		await expect(folder.exists('history.jsonl')).resolves.toBe(true);
+		await expect(folder.exists('projects')).resolves.toBe(true);
+		await expect(folder.exists('projects/a/b.txt')).resolves.toBe(true);
+		await expect(folder.exists('vazia')).resolves.toBe(true);
+		await expect(folder.exists('.credentials.json')).resolves.toBe(false);
+		await expect(folder.exists('project')).resolves.toBe(false);
+		await expect(folder.exists('history.jsonl/x')).resolves.toBe(false);
+	});
+
+	it('should reject the existence check when the path escapes the folder', async () => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo');
+
+		for (const path of ['../x', '..', '/a', 'C:\\x', 'a//b', './a', 'a/', '']) {
+			await expect(folder.exists(path), path).rejects.toThrow('Caminho inválido');
+		}
+	});
+
+	it('should keep the byte order mark when initial bytes are read and written back', async () => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', {
+			'a.json': new Uint8Array([0xef, 0xbb, 0xbf, 0x7b, 0x7d]),
+		});
+
+		const text: string | null = await folder.readText('a.json');
+		await folder.writeText('b.json', text!);
+
+		expect(text).toBe('\uFEFF{}');
+		expect([...(await folder.readBytes('b.json', 0))!]).toEqual([0xef, 0xbb, 0xbf, 0x7b, 0x7d]);
+	});
+
+	it('should throw InvalidEncodingError naming the path when the file is not UTF-8', async () => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', {
+			'settings.json': new Uint8Array([0xff, 0xfe, 0x7b, 0x00]),
+		});
+
+		await expect(folder.readText('settings.json')).rejects.toBeInstanceOf(InvalidEncodingError);
+		await expect(folder.readText('settings.json')).rejects.toMatchObject({
+			path: 'settings.json',
+		});
+		await expect(folder.readBytes('settings.json', 0)).resolves.toHaveLength(4);
+	});
+
+	it('should keep the stored content when the caller changes the initial bytes', async () => {
+		const bytes: Uint8Array = new Uint8Array([0x61]);
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', { 'a.txt': bytes });
+
+		bytes[0] = 0x62;
+
+		await expect(folder.readText('a.txt')).resolves.toBe('a');
 	});
 });

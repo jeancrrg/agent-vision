@@ -37,6 +37,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 ## Leitura obrigatória
 RNF05, RNF23, RNF28, RNF29, ADR-007, ADR-012, ADR-015, plano §9.
 
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`. Fontes, ícones e imagens de `docs/design/design-system.html` entram como arquivos locais; nunca afrouxar a CSP nem apontar para recurso remoto para atender o desenho.
+
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
 
@@ -66,7 +69,7 @@ RNF05, RNF23, RNF28, RNF29, ADR-007, ADR-012, ADR-015, plano §9.
 ## Passo a passo
 1. Ler o workflow e os scripts atuais.
 2. Fazer a mudança com versões fixas e lockfile.
-3. Rodar localmente cada comando do CI afetado.
+3. Rodar localmente cada comando do CI afetado, menos `test` e `e2e`: quando a mudança os afeta, pedir ao tech lead a execução pelo `qa-engineer-agent`.
 4. Informar se a mudança exige `security-reviewer-agent`.
 
 ## Pronto quando

@@ -7,6 +7,7 @@ import {
 	type HookDefinition,
 } from './hooks';
 import {
+	BYTE_ORDER_MARK,
 	insertAtStart,
 	JsonTextError,
 	lineAt,
@@ -199,7 +200,10 @@ export function addHooks(text: string | null, definitions: HookDefinition[]): st
 			]),
 		);
 
-	if (isBlank(text)) return `${JSON.stringify({ hooks: groups(definitions) }, null, '\t')}\n`;
+	const mark: string = text?.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
+	if (isBlank(text)) {
+		return `${mark}${JSON.stringify({ hooks: groups(definitions) }, null, '\t')}\n`;
+	}
 
 	const root: JsonObjectNode = parseRoot(text);
 	const hooks: JsonObjectNode | null = hooksOf(root);

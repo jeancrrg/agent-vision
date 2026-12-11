@@ -1,11 +1,18 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createFsAccessFolderPicker } from './adapters/fs-access/fs-access-folder-picker';
 import { createDemoProjectFolder } from './adapters/fs-memory/demo-project';
 import type { MemoryProjectFolder } from './adapters/fs-memory/memory-project-folder';
+import { createIndexedDbStorage } from './adapters/indexeddb/indexeddb-storage';
 import { describeProject, type ProjectSummary } from './application/describe-project';
 import { createMonitoringInstaller } from './application/install/monitoring-installer';
-import type { MonitoringInstaller } from './application/install/types';
+import {
+	createProjectCatalog,
+	type OpenedProject,
+	type ProjectCatalog,
+} from './application/project-catalog';
 import { App } from './ui/shell/app/app';
+import { DEMO_PROJECT_ID } from './ui/state/projects-context';
 import { hasDirectoryPicker, isDemoMode } from './ui/support';
 import './ui/theme';
 import collector from '../generated/collector.mjs?raw';
@@ -16,16 +23,25 @@ if (!container) throw new Error('Elemento #root não encontrado');
 const demoFolder: MemoryProjectFolder | undefined = isDemoMode(window.location.search)
 	? createDemoProjectFolder()
 	: undefined;
-const demoProject: ProjectSummary | undefined = demoFolder && (await describeProject(demoFolder));
-const demoInstaller: MonitoringInstaller | undefined =
-	demoFolder && createMonitoringInstaller(demoFolder, collector);
+const demoSummary: ProjectSummary | undefined = demoFolder && (await describeProject(demoFolder));
+const demo: OpenedProject | undefined = demoFolder &&
+	demoSummary && {
+		...demoSummary,
+		id: DEMO_PROJECT_ID,
+		installer: createMonitoringInstaller(demoFolder, collector),
+	};
+const supported: boolean = hasDirectoryPicker(window);
+const catalog: ProjectCatalog | undefined =
+	supported && !demoFolder
+		? createProjectCatalog({
+				picker: createFsAccessFolderPicker(window),
+				storage: createIndexedDbStorage(),
+				collector,
+			})
+		: undefined;
 
 createRoot(container).render(
 	<StrictMode>
-		<App
-			supported={hasDirectoryPicker(window)}
-			demoProject={demoProject}
-			demoInstaller={demoInstaller}
-		/>
+		<App supported={supported} catalog={catalog} demo={demo} />
 	</StrictMode>,
 );

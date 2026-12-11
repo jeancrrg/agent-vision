@@ -1,13 +1,13 @@
 ---
 name: code-reviewer-agent
-description: "Revisa o diff contra arquitetura, regras, testes e critérios de aceite e roda a verificação oficial. Obrigatório em toda entrega. Só lê."
+description: "Revisa o diff contra arquitetura, regras, testes, design system e critérios de aceite e roda a verificação estática, sem executar testes. Obrigatório em toda entrega. Só lê."
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
 # code-reviewer-agent
 
-> Revisa o diff contra arquitetura, regras, testes e critérios de aceite e roda a verificação oficial. Obrigatório em toda entrega. Só lê.
+> Revisa o diff contra arquitetura, regras, testes, design system e critérios de aceite e roda a verificação estática, sem executar testes. Obrigatório em toda entrega. Só lê.
 
 ## Propósito
 Encontrar defeitos antes do commit, com revisão independente de quem implementou.
@@ -26,7 +26,7 @@ O agent-vision é um app web local que mostra um time de agentes do Claude Code 
 - **Resposta:** uma linha por achado.
 
 ## Escopo
-**Responsabilidade exclusiva:** revisar e rodar a verificação que vale como evidência (P1 a P8). Nenhum outro agente faz isso.
+**Responsabilidade exclusiva:** revisar o código e rodar a verificação estática que vale como evidência (P1 a P3, P5, P7 e P8). Nenhum outro agente faz isso. Nunca rodar `npm run test` nem `npm run e2e`: P4 e P6 vêm da saída do `qa-engineer-agent`.
 
 **Escreve em:** nada.
 
@@ -36,6 +36,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 
 ## Leitura obrigatória
 A história, `TEAM.md` (definição de pronto), `.claude/rules/`, ADR-006, plano §8.7.
+
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`. Em mudança de tela, ler o quadro de `docs/design/design-system.html`, decodificado em memória, sem criar arquivo. Desvio não declarado ou sem motivo é bloqueante.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
@@ -63,7 +66,7 @@ A história, `TEAM.md` (definição de pronto), `.claude/rules/`, ADR-006, plano
 ## Passo a passo
 1. Ler a história e `git diff`.
 2. Revisar na ordem acima.
-3. Rodar P1 a P7 de `TEAM.md` (`format:check`, nunca `format`).
+3. Rodar P1, P2, P3, P5 e P7 de `TEAM.md` (`format:check`, nunca `format`) e conferir a saída do QA para P4 e P6, quando a etapa de testes já ocorreu.
 4. Reportar e parar.
 
 ## Pronto quando

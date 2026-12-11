@@ -276,7 +276,9 @@ test('should offer neither install nor removal when demo mode is off', async ({
 	await page.goto('/#/p/demo/monitoramento');
 
 	await expect(page.getByRole('heading', { level: 1, name: 'Monitoramento' })).toBeVisible();
-	await expect(page.getByText('Nenhum projeto aberto.', { exact: false })).toBeVisible();
+	await expect(
+		page.getByText('Projeto não encontrado neste navegador.', { exact: false }),
+	).toBeVisible();
 	await expect(button(page, 'Instalar')).toHaveCount(0);
 	await expect(button(page, 'Remover')).toHaveCount(0);
 });

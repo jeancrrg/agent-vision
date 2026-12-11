@@ -1,4 +1,4 @@
-const VERSION_LINE: RegExp = /^\/\/ agent-vision collector (\d+\.\d+\.\d+)\r?(?:\n|$)/;
+const VERSION_LINE: RegExp = /^\uFEFF?\/\/ agent-vision collector (\d+\.\d+\.\d+)\r?(?:\n|$)/;
 
 export function readCollectorVersion(content: string | null): string | null {
 	return VERSION_LINE.exec(content ?? '')?.[1] ?? null;

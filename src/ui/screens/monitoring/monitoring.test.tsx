@@ -8,6 +8,7 @@ import type {
 	MonitoringInstaller,
 	PlanResult,
 } from '../../../application/install/types';
+import type { OpenResult, ProjectCatalog } from '../../../application/project-catalog';
 import type { ProjectFolder } from '../../../ports/project-folder';
 import { App } from '../../shell/app/app';
 
@@ -40,13 +41,7 @@ async function open(folder: ProjectFolder, id: string = 'demo'): Promise<void> {
 		await currentCollector(),
 	);
 	window.location.hash = `#/p/${id}/monitoramento`;
-	render(
-		<App
-			supported
-			demoProject={{ name: 'projeto-demo', agentCount: 0 }}
-			demoInstaller={installer}
-		/>,
-	);
+	render(<App supported demo={{ id: 'demo', name: 'projeto-demo', agentCount: 0, installer }} />);
 }
 
 const button = (name: string): HTMLElement => screen.getByRole('button', { name });
@@ -150,11 +145,11 @@ describe('Monitoring status', () => {
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 	});
 
-	it('should inform that no project is open when outside the demo project', async () => {
+	it('should inform that the project was not found when outside the demo project', async () => {
 		await open(folder, 'abc');
 
 		expect(screen.getByRole('heading', { level: 1, name: 'Monitoramento' })).toBeVisible();
-		expect(screen.getByText(/Nenhum projeto aberto/)).toBeVisible();
+		expect(screen.getByText(/Projeto não encontrado neste navegador/)).toBeVisible();
 		expect(screen.getByRole('link', { name: 'Voltar para Projetos' })).toBeVisible();
 		noButton('Instalar');
 	});
@@ -169,6 +164,92 @@ describe('Monitoring status', () => {
 
 		expect(await findButton('Instalar')).toBeEnabled();
 		expect(window.location.hash).toBe('#/p/demo/monitoramento');
+	});
+});
+
+describe('Monitoring with files that are not UTF-8', () => {
+	const message: string =
+		'O .claude/settings.json não está em UTF-8. Salve o arquivo como UTF-8 e verifique de novo. Nada é gravado enquanto isso.';
+	const broken: Uint8Array = new Uint8Array([0x7b, 0xe9, 0x7d]);
+
+	it('should offer only to check again when settings.json is not UTF-8', async () => {
+		folder = createMemoryProjectFolder('projeto-demo', { 'settings.json': broken });
+		await open(folder);
+
+		await findButton('Verificar de novo');
+		expect(status()).toHaveTextContent('Com problema');
+		expect(within(status()).getByRole('listitem')).toHaveTextContent(message);
+		noButton('Instalar');
+		noButton('Corrigir instalação');
+		noButton('Atualizar');
+		noButton('Remover');
+		await expect(folder.readBytes('settings.json', 0)).resolves.toEqual(broken);
+		await expect(folder.list('agent-vision')).resolves.toEqual([]);
+
+		await folder.writeText('settings.json', '{}');
+		await click('Verificar de novo');
+
+		expect(await findButton('Instalar')).toBeEnabled();
+		expect(status()).not.toHaveTextContent('UTF-8');
+		await waitFor(() => expect(status().parentElement).toHaveFocus());
+	});
+
+	it('should write nothing and show the problem when the file changes before confirming', async () => {
+		const other: MemoryProjectFolder = createMemoryProjectFolder('outro', {
+			'settings.json': broken,
+		});
+		let corrupted: boolean = false;
+		await open({
+			...folder,
+			readText: (path: string) =>
+				corrupted && path === 'settings.json'
+					? other.readText(path)
+					: folder.readText(path),
+		});
+		await click('Instalar');
+		await findButton('Confirmar instalação');
+		corrupted = true;
+
+		await click('Confirmar instalação');
+
+		await findButton('Verificar de novo');
+		expect(screen.getByRole('alert')).toHaveTextContent('Nada foi gravado.');
+		expect(status()).toHaveTextContent(message);
+		expect(screen.queryByRole('article', { name: /Prévia/ })).not.toBeInTheDocument();
+		await expect(folder.list('')).resolves.toEqual([]);
+	});
+
+	it('should not offer .gitignore lines when that file is not UTF-8', async () => {
+		folder = createMemoryProjectFolder('projeto-demo', { 'agent-vision/.gitignore': broken });
+		await open(folder);
+
+		await click('Instalar');
+
+		const panel: HTMLElement = await preview('Prévia da instalação');
+		expect(within(panel).queryByRole('checkbox')).not.toBeInTheDocument();
+		expect(panel).not.toHaveTextContent('.gitignore');
+		await click('Confirmar instalação');
+		await screen.findByText(INSTALLED_MESSAGE);
+		await expect(folder.readBytes('agent-vision/.gitignore', 0)).resolves.toEqual(broken);
+	});
+
+	it('should offer to repair the installation when the collector is not UTF-8', async () => {
+		await installWith(folder, await currentCollector());
+		folder = createMemoryProjectFolder('projeto-demo', {
+			'settings.json': (await folder.readText('settings.json'))!,
+			'agent-vision/collector.mjs': broken,
+		});
+		await open(folder);
+
+		await findButton('Corrigir instalação');
+		expect(status()).toHaveTextContent('Não foi possível ler a versão do collector.mjs.');
+		await click('Corrigir instalação');
+		await click('Confirmar atualização');
+
+		await screen.findByText(/Monitoramento atualizado/);
+		await expect(folder.readText('agent-vision/collector.mjs')).resolves.toBe(
+			await currentCollector(),
+		);
 	});
 });
 
@@ -374,5 +455,67 @@ describe('Monitoring removal', () => {
 		expect(await screen.findByRole('alert')).toHaveTextContent('Nada foi gravado.');
 		expect(screen.getByRole('checkbox', { name: history })).toBeChecked();
 		await expect(folder.readText('settings.json')).resolves.toBe(changed);
+	});
+});
+
+describe('Monitoring of a saved project', () => {
+	function openSaved(result: () => Promise<OpenResult>): void {
+		const catalog: ProjectCatalog = {
+			list: () => Promise.resolve([]),
+			pick: () => Promise.resolve({ status: 'cancelled' }),
+			open: result,
+		};
+		window.location.hash = '#/p/p1/monitoramento';
+		render(<App supported catalog={catalog} />);
+	}
+
+	it('should display a loading state without links while the project is opened', () => {
+		openSaved(() => new Promise<OpenResult>(() => undefined));
+
+		expect(screen.getByText('Abrindo o projeto…')).toBeVisible();
+		expect(
+			screen.queryByRole('link', { name: 'Voltar para Projetos' }),
+		).not.toBeInTheDocument();
+		noButton('Instalar');
+	});
+
+	it('should display the project without the demo notice when it is ready', async () => {
+		const installer: MonitoringInstaller = createMonitoringInstaller(
+			folder,
+			await currentCollector(),
+		);
+		openSaved(() =>
+			Promise.resolve({
+				status: 'ready',
+				project: { id: 'p1', name: 'loja', agentCount: 0, installer },
+			}),
+		);
+
+		expect(await findButton('Instalar')).toBeEnabled();
+		expect(screen.getByText(/Projeto loja\./)).toBeVisible();
+		expect(screen.queryByText(/Modo demonstração/)).not.toBeInTheDocument();
+	});
+
+	it.each<[string, OpenResult]>([
+		['não está liberado neste navegador', { status: 'access_required' }],
+		['Projeto não encontrado neste navegador', { status: 'not_found' }],
+	])(
+		'should display "%s" with a way back and no write action',
+		async (text: string, result: OpenResult) => {
+			openSaved(() => Promise.resolve(result));
+
+			expect(await screen.findByText(new RegExp(text))).toBeVisible();
+			expect(screen.getByRole('link', { name: 'Voltar para Projetos' })).toBeVisible();
+			noButton('Instalar');
+			noButton('Remover');
+		},
+	);
+
+	it('should display a generic error when the project cannot be opened', async () => {
+		openSaved(() => Promise.reject(new Error('detalhe')));
+
+		expect(await screen.findByRole('alert')).toHaveTextContent('Algo deu errado.');
+		expect(screen.queryByText('detalhe')).not.toBeInTheDocument();
+		noButton('Instalar');
 	});
 });

@@ -6,7 +6,7 @@ function Icon({
 	size = 'sm',
 }: {
 	children: ReactNode;
-	size?: 'sm' | 'md';
+	size?: 'sm' | 'base' | 'md';
 }): React.JSX.Element {
 	return (
 		<svg
@@ -65,6 +65,12 @@ export const CloseIcon = (): React.JSX.Element => (
 export const CopyIcon = (): React.JSX.Element => (
 	<Icon size="md">
 		<path d="M9 9h11v11H9zM5 15H4V4h11v1" />
+	</Icon>
+);
+
+export const FolderIcon = (): React.JSX.Element => (
+	<Icon size="base">
+		<path d="M3 6h6l2 2h10v11H3z" />
 	</Icon>
 );
 

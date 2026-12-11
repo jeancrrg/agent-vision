@@ -18,11 +18,11 @@ Quem executa: `tech-lead-agent`. Visão geral do fluxo em `TEAM.md`.
 3. Contrato, camada, porta ou decisão afetada: consultar `architect-agent`.
 4. Núcleo: `integration-engineer-agent` implementa o contrato e `web-engineer-agent` o domínio, quando a história os muda.
 5. Implementação: `integration-engineer-agent` e `web-engineer-agent`, em paralelo se independentes; `devops-engineer-agent` se mudar CI, build ou dependência. Nenhum teste novo nesta etapa.
-6. Conferir o diff e pedir a verificação ao `code-reviewer-agent`. Nesta etapa a cobertura (P4) fica `NÃO VALIDADO`; ela vale depois dos testes.
+6. Conferir o diff e pedir a verificação estática ao `code-reviewer-agent`. Testes não rodam nesta etapa: P4 e P6 ficam `NÃO VALIDADO`. Em mudança de tela, conferir os desvios do design system.
 7. **Aprovação 1, implementação.** Apresentar o que foi feito, arquivos, como ver funcionando e pendências. Parar e esperar.
-8. Testes: `qa-engineer-agent` escreve todos os necessários para cobrir a entrega: unidade, componente, coletor, instalação, E2E e axe, com um teste por critério. Defeito volta ao dono do código.
+8. Testes: `qa-engineer-agent` escreve todos os necessários para cobrir a entrega: unidade, componente, coletor, instalação, E2E e axe, com um teste por critério. Só ele executa `test` e `e2e`. Defeito volta ao dono do código.
 9. **Aprovação 2, testes.** Apresentar critério por critério, comandos rodados, saída real e o que não foi testado. Parar e esperar.
-10. Revisão: `code-reviewer-agent`; `security-reviewer-agent` quando aplicável. O dono de cada arquivo corrige até não haver bloqueante, e o `code-reviewer-agent` verifica de novo.
+10. Revisão: `code-reviewer-agent`; `security-reviewer-agent` quando aplicável. O dono de cada arquivo corrige até não haver bloqueante, o `qa-engineer-agent` roda os testes de novo e o `code-reviewer-agent` verifica de novo.
 11. **Aprovação 3, validação final.** Apresentar achados, correções (inclusive o que mudou depois das aprovações 1 e 2), tabela de pronto e pendências. Parar e esperar.
 12. Só então fazer o commit e atualizar o plano. Push continua pedindo aprovação própria.
 
