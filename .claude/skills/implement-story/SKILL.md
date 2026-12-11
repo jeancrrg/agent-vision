@@ -16,13 +16,13 @@ Quem executa: `tech-lead-agent`. Visão geral do fluxo em `TEAM.md`.
 1. Ler a história e os RF, RN, RNF e ADR citados. Criar a branch `feature/phase-<fase>-<descricao>` (plano §8.9).
 2. Quebrar em tarefas com dono, arquivos e ordem.
 3. Contrato, camada, porta ou decisão afetada: consultar `architect-agent`.
-4. Núcleo: o tech lead escreve teste e código do domínio e do contrato.
-5. Implementação: `integration-engineer-agent` e `web-engineer-agent`, em paralelo se independentes; `devops-engineer-agent` se mudar CI ou build.
-6. Conferir o diff e rodar a verificação.
+4. Testes primeiro: `qa-engineer-agent` escreve os testes de unidade, componente, coletor e instalação e mostra que falham.
+5. Implementação: `integration-engineer-agent` e `web-engineer-agent`, em paralelo se independentes, até os testes passarem; `devops-engineer-agent` se mudar CI, build ou dependência.
+6. Conferir o diff e pedir a verificação ao `code-reviewer-agent`.
 7. **Aprovação 1, implementação.** Apresentar o que foi feito, arquivos, como ver funcionando e pendências. Parar e esperar.
 8. Testes de aceite: `qa-engineer-agent`, um teste por critério.
 9. **Aprovação 2, testes.** Apresentar critério por critério, comandos rodados, saída real e o que não foi testado. Parar e esperar.
-10. Revisão: `code-reviewer-agent`; `security-reviewer-agent` quando aplicável. Corrigir até não haver bloqueante, rodar tudo de novo e conferir o pronto.
+10. Revisão: `code-reviewer-agent`; `security-reviewer-agent` quando aplicável. O dono de cada arquivo corrige até não haver bloqueante, e o `code-reviewer-agent` verifica de novo.
 11. **Aprovação 3, validação final.** Apresentar achados, correções (inclusive o que mudou depois das aprovações 1 e 2), tabela de pronto e pendências. Parar e esperar.
 12. Só então fazer o commit e atualizar o plano. Push continua pedindo aprovação própria.
 

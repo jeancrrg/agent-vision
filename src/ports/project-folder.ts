@@ -5,6 +5,7 @@ export interface ProjectFolder {
 	readText(path: string): Promise<string | null>;
 	readBytes(path: string, offset: number): Promise<Uint8Array | null>;
 	writeText(path: string, content: string): Promise<void>;
+	createDirectory(path: string): Promise<void>;
 	remove(path: string): Promise<void>;
 }
 

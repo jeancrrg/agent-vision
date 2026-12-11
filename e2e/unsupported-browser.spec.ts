@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }: { page: Page }): Promise<void> => {
 	});
 });
 
-test('US-04: sem showDirectoryPicker, explica que funciona em Chrome ou Edge no computador', async ({
+test('should explain that it works on desktop Chrome or Edge when showDirectoryPicker is missing', async ({
 	page,
 }: {
 	page: Page;
@@ -33,7 +33,7 @@ test('US-04: sem showDirectoryPicker, explica que funciona em Chrome ou Edge no 
 		.toBeGreaterThan(0);
 });
 
-test('US-04: o único controle é "Copiar endereço" e ele copia o endereço aberto', async ({
+test('should offer only the copy address control and copy the current address when it is clicked', async ({
 	page,
 	context,
 }: {
@@ -56,7 +56,7 @@ test('US-04: o único controle é "Copiar endereço" e ele copia o endereço abe
 	);
 });
 
-test('US-04: o botão de copiar funciona só com o teclado, com foco visível', async ({
+test('should copy the address with visible focus when using only the keyboard', async ({
 	page,
 	context,
 }: {
@@ -86,7 +86,7 @@ test('US-04: o botão de copiar funciona só com o teclado, com foco visível', 
 	}
 });
 
-test('US-04: se a cópia é negada, o botão responde com a instrução manual', async ({
+test('should show manual instructions when copying is denied', async ({
 	page,
 }: {
 	page: Page;
@@ -104,7 +104,7 @@ test('US-04: se a cópia é negada, o botão responde com a instrução manual',
 	);
 });
 
-test('US-04: sem a API de área de transferência, nenhum botão é oferecido', async ({
+test('should offer no button when the clipboard API is missing', async ({
 	page,
 }: {
 	page: Page;
@@ -129,7 +129,7 @@ for (const hash of [
 	'#/p/abc/time?apresentacao=1',
 	'#/nao-existe',
 ]) {
-	test(`US-04: sem suporte, ${hash} mostra a mesma tela explicativa`, async ({
+	test(`should show the same explanation screen when ${hash} is opened in an unsupported browser`, async ({
 		page,
 	}: {
 		page: Page;
@@ -142,7 +142,7 @@ for (const hash of [
 	});
 }
 
-test('US-04: a tela explicativa abre no tema claro sem violação séria de acessibilidade', async ({
+test('should open in the light theme without serious accessibility violations when the browser is unsupported', async ({
 	page,
 }: {
 	page: Page;

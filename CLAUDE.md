@@ -129,7 +129,7 @@ Se `npm` não estiver no PATH, rodar o binário de cada ferramenta em `node_modu
 Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3 em andamento: US-12 e US-13 (contrato e coletor) entregues, sem validação com o Claude Code real; faltam US-09 a US-11 (instalação). Conferir o plano §3 antes de confiar neste resumo.
 
 ## Como trabalhar aqui
-A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.
+A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Cada agente tem responsabilidade exclusiva, aplicada pela trava `.claude/hooks/guard.mjs`: o tech lead não escreve código, e só o `qa-engineer-agent` escreve testes. Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.
 
 Modelos: `sonnet` por padrão e `haiku` em tarefas simples. Nunca Opus.
 

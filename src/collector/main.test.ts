@@ -75,8 +75,8 @@ function expectSilentSuccess(result: SpawnSyncReturns<string>): void {
 	expect(result.stderr).toBe('');
 }
 
-describe('US-12: collector.mjs executado como hook', () => {
-	it('é um único arquivo que só importa módulos node:', async (): Promise<void> => {
+describe('collector.mjs run as a hook', () => {
+	it('should be a single file that only imports node: modules', async (): Promise<void> => {
 		const code: string = await readFile(join(output, 'collector.mjs'), 'utf8');
 		const imports: string[] = [
 			...code.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g),
@@ -87,7 +87,7 @@ describe('US-12: collector.mjs executado como hook', () => {
 		expect(imports.filter((name: string): boolean => !name.startsWith('node:'))).toEqual([]);
 	});
 
-	it('grava ao lado do próprio arquivo, soma tokens e não escreve na saída', async (): Promise<void> => {
+	it('should write next to its own file, sum tokens and print nothing', async (): Promise<void> => {
 		const transcript: string = join(workspace.projects, 'work', 's1.jsonl');
 		await writeTranscript(transcript, [assistantLine('m1', usage(1, 2, 3, 4), false)]);
 
@@ -110,7 +110,7 @@ describe('US-12: collector.mjs executado como hook', () => {
 		expect(eventSchema.parse(lines[0])).toEqual(lines[0]);
 	});
 
-	it('grava ao lado do link quando collector.mjs aponta para fora (RN-14)', async (): Promise<void> => {
+	it('should write next to the link when collector.mjs points outside', async (): Promise<void> => {
 		const outside: string = join(workspace.root, 'outside');
 		const script: string = join(workspace.folder, 'collector.mjs');
 		await mkdir(outside);
@@ -132,11 +132,16 @@ describe('US-12: collector.mjs executado como hook', () => {
 		['Stop', 'não é JSON'],
 		['Stop', ''],
 		['Outro', '{}'],
-	])('sai com 0 e sem saída em %s com entrada %j', async (hook: string, input: string) => {
-		expectSilentSuccess(execute(hook, input));
+	])(
+		'should exit with 0, print nothing and log an error on hook %s with input %j',
+		async (hook: string, input: string) => {
+			expectSilentSuccess(execute(hook, input));
 
-		expect(await readFile(join(workspace.folder, 'collector-errors.log'), 'utf8')).not.toBe('');
-	});
+			expect(await readFile(join(workspace.folder, 'collector-errors.log'), 'utf8')).not.toBe(
+				'',
+			);
+		},
+	);
 });
 
 interface OpenRun {
@@ -161,6 +166,8 @@ const HUNG_APPEND: string = [
 	'fs.promises.appendFile = () => new Promise(() => {});',
 	'syncBuiltinESMExports();',
 ].join('\n');
+
+const SLOW_START: string = 'Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500);';
 
 async function executeOpen(hook: string, preload?: string): Promise<OpenRun> {
 	const nodeArguments: string[] = [];
@@ -206,20 +213,26 @@ function expectSilentAbort(run: OpenRun): void {
 	expect(run.elapsedMs).toBeLessThan(5000);
 }
 
-describe('US-12: collector.mjs abandonado registra o motivo (RNF11)', () => {
-	it('registra timeout quando o stdin nunca fecha', async (): Promise<void> => {
+describe('collector.mjs when the run is abandoned', () => {
+	it('should log a timeout when stdin never closes', async (): Promise<void> => {
 		expectSilentAbort(await executeOpen('Stop'));
 
 		expect(await readErrorLog()).toMatch(/^\S+Z Stop timeout\n$/);
 	}, 15_000);
 
-	it('não registra o nome de um hook desconhecido', async (): Promise<void> => {
+	it('should count the deadline from process start rather than from the end of startup', async (): Promise<void> => {
+		expectSilentAbort(await executeOpen('Stop', SLOW_START));
+
+		expect(await readErrorLog()).toMatch(/^\S+Z Stop timeout\n$/);
+	}, 15_000);
+
+	it('should not log the name of an unknown hook', async (): Promise<void> => {
 		expectSilentAbort(await executeOpen('SEGREDO-hook', HUNG_FIRST_APPEND));
 
 		expect(await readErrorLog()).toMatch(/^\S+Z - timeout\n$/);
 	}, 15_000);
 
-	it('sai mesmo que a escrita do log trave', async (): Promise<void> => {
+	it('should exit when writing the log hangs', async (): Promise<void> => {
 		expectSilentAbort(await executeOpen('Stop', HUNG_APPEND));
 
 		expect(await readErrorLog()).toBe('');
@@ -229,7 +242,7 @@ describe('US-12: collector.mjs abandonado registra o motivo (RNF11)', () => {
 		['uncaught-exception', "setTimeout(() => { throw new Error('SEGREDO'); }, 200);"],
 		['unhandled-rejection', "setTimeout(() => Promise.reject(new Error('SEGREDO')), 200);"],
 	])(
-		'registra %s sem a mensagem do erro',
+		'should log %s without the error message',
 		async (code: string, preload: string) => {
 			expectSilentAbort(await executeOpen('Stop', preload));
 

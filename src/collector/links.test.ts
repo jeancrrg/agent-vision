@@ -38,8 +38,8 @@ function inFolder(...parts: string[]): string {
 	return join(workspace.folder, ...parts);
 }
 
-describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
-	it('não grava em events/ que aponta para fora', async (): Promise<void> => {
+describe('runCollector links leaving the agent-vision folder', () => {
+	it('should not write when events/ points outside', async (): Promise<void> => {
 		await symlink(outside, inFolder('events'), 'junction');
 
 		await run();
@@ -48,7 +48,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 		expect(await errorLog()).toContain('SessionEnd link-refused');
 	});
 
-	it('não cria o destino de events/ quebrado', async (): Promise<void> => {
+	it('should not create the destination when the events/ link is broken', async (): Promise<void> => {
 		await symlink(join(outside, 'nada'), inFolder('events'), 'junction');
 
 		await run();
@@ -57,7 +57,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 		expect(await errorLog()).toContain('link-refused');
 	});
 
-	it('não grava em arquivo de sessão que aponta para fora', async (): Promise<void> => {
+	it('should not write when the session file points outside', async (): Promise<void> => {
 		const target: string = join(outside, 'alvo.jsonl');
 		await writeFile(target, ORIGINAL, 'utf8');
 		await mkdir(inFolder('events'));
@@ -69,7 +69,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 		expect(await errorLog()).toContain('link-refused');
 	});
 
-	it('não cria o destino de um arquivo de sessão quebrado', async (): Promise<void> => {
+	it('should not create the destination when the session file link is broken', async (): Promise<void> => {
 		await mkdir(inFolder('events'));
 		await symlink(join(outside, 'nada'), inFolder('events', `${SESSION}.jsonl`), 'file');
 
@@ -79,7 +79,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 		expect(await errorLog()).toContain('link-refused');
 	});
 
-	it('recusa junção no lugar do arquivo de sessão', async (): Promise<void> => {
+	it('should refuse a junction in place of the session file', async (): Promise<void> => {
 		await mkdir(inFolder('events'));
 		await symlink(outside, inFolder('events', `${SESSION}.jsonl`), 'junction');
 
@@ -90,7 +90,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 	});
 
 	it.each([['{}'], ['x'.repeat(1024 * 1024)]])(
-		'não grava em log que aponta para fora',
+		'should not write when the error log points outside',
 		async (original: string): Promise<void> => {
 			const target: string = join(outside, 'alvo.log');
 			await writeFile(target, original, 'utf8');
@@ -102,7 +102,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 		},
 	);
 
-	it('não cria o destino de um log quebrado', async (): Promise<void> => {
+	it('should not create the destination when the error log link is broken', async (): Promise<void> => {
 		await symlink(join(outside, 'nada'), inFolder('collector-errors.log'), 'file');
 
 		await run('não é JSON');
@@ -110,7 +110,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 		expect(await readdir(outside)).toEqual([]);
 	});
 
-	it('não grava em junção no lugar do log', async (): Promise<void> => {
+	it('should resolve without writing outside when a junction replaces the error log', async (): Promise<void> => {
 		await symlink(outside, inFolder('collector-errors.log'), 'junction');
 
 		await expect(run('não é JSON')).resolves.toBeUndefined();
@@ -118,7 +118,7 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 		expect(await readdir(outside)).toEqual([]);
 	});
 
-	it('não grava nada quando events/ e o log apontam para fora', async (): Promise<void> => {
+	it('should write nothing when both events/ and the error log point outside', async (): Promise<void> => {
 		const target: string = join(outside, 'alvo.log');
 		await writeFile(target, ORIGINAL, 'utf8');
 		await symlink(outside, inFolder('events'), 'junction');
@@ -131,8 +131,8 @@ describe('US-12: links que saem da pasta agent-vision (RN-14)', () => {
 	});
 });
 
-describe('US-12: links legítimos', () => {
-	it('grava quando events/ aponta para dentro da pasta agent-vision', async (): Promise<void> => {
+describe('runCollector legitimate links', () => {
+	it('should write when events/ points inside the agent-vision folder', async (): Promise<void> => {
 		await mkdir(inFolder('stored'));
 		await symlink(inFolder('stored'), inFolder('events'), 'junction');
 
@@ -142,7 +142,7 @@ describe('US-12: links legítimos', () => {
 		expect(await errorLog()).toBe('');
 	});
 
-	it('grava eventos e log quando .claude é um link para fora', async (): Promise<void> => {
+	it('should write events and errors when .claude is a link to outside', async (): Promise<void> => {
 		const path: string = dirname(workspace.folder);
 		const moved: string = join(outside, 'moved');
 		await rename(path, moved);
@@ -157,13 +157,16 @@ describe('US-12: links legítimos', () => {
 	});
 });
 
-describe('US-12: pasta agent-vision que é link para outro lugar (RN-14)', () => {
+describe('runCollector with the agent-vision folder linked elsewhere', () => {
 	it.each([
-		['fora do projeto', (): string => join(outside, 'moved')],
-		['no projeto, fora da .claude', (): string => join(workspace.folder, '../../moved')],
-		['dentro da .claude', (): string => join(workspace.folder, '../agents')],
+		['outside the project', (): string => join(outside, 'moved')],
+		[
+			'inside the project, outside .claude',
+			(): string => join(workspace.folder, '../../moved'),
+		],
+		['inside .claude', (): string => join(workspace.folder, '../agents')],
 	])(
-		'não escreve evento nem log com agent-vision %s',
+		'should write no event or log when agent-vision points %s',
 		async (_name: string, destination: () => string): Promise<void> => {
 			const moved: string = destination();
 			await rename(workspace.folder, moved);
@@ -177,8 +180,8 @@ describe('US-12: pasta agent-vision que é link para outro lugar (RN-14)', () =>
 	);
 });
 
-describe('US-12: alvos que não são arquivo comum (RN-14)', () => {
-	it('não grava em arquivo de sessão com mais de um nome', async (): Promise<void> => {
+describe('runCollector targets that are not plain files', () => {
+	it('should not write when the session file has more than one name', async (): Promise<void> => {
 		const target: string = join(outside, 'alvo.jsonl');
 		await writeFile(target, ORIGINAL, 'utf8');
 		await mkdir(inFolder('events'));
@@ -191,7 +194,7 @@ describe('US-12: alvos que não são arquivo comum (RN-14)', () => {
 	});
 
 	it.each([['{}'], ['x'.repeat(1024 * 1024)]])(
-		'não grava em log com mais de um nome',
+		'should not write when the error log has more than one name',
 		async (original: string): Promise<void> => {
 			const target: string = join(outside, 'alvo.log');
 			await writeFile(target, original, 'utf8');
@@ -203,7 +206,7 @@ describe('US-12: alvos que não são arquivo comum (RN-14)', () => {
 		},
 	);
 
-	it('recusa pasta no lugar do arquivo de sessão', async (): Promise<void> => {
+	it('should refuse a folder in place of the session file', async (): Promise<void> => {
 		await mkdir(inFolder('events', `${SESSION}.jsonl`), { recursive: true });
 
 		await run();

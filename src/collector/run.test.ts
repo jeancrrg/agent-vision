@@ -25,12 +25,12 @@ const FIXTURES: string = join(import.meta.dirname, '../../fixtures/hooks/win32')
 const SESSION: string = '4ba0c1';
 const LONE_SURROGATES: string = '\udc00'.repeat(128);
 const UNSAFE: [string, string][] = [
-	['longo demais', `SEGREDO${'a'.repeat(122)}`],
-	['com quebra de linha', 'SEGREDO\nx'],
-	['com retorno de carro', 'SEGREDO\rx'],
-	['com separador de linha', 'SEGREDO\u2028x'],
-	['com caractere de controle', 'SEGREDO\u0000x'],
-	['com controle C1', 'SEGREDO\u0085x'],
+	['is too long', `SEGREDO${'a'.repeat(122)}`],
+	['contains a line break', 'SEGREDO\nx'],
+	['contains a carriage return', 'SEGREDO\rx'],
+	['contains a line separator', 'SEGREDO\u2028x'],
+	['contains a control character', 'SEGREDO\u0000x'],
+	['contains a C1 control character', 'SEGREDO\u0085x'],
 ];
 
 const COMMON: string[] = ['v', 'id', 'time', 'source', 'collector', 'session', 'event'];
@@ -45,12 +45,34 @@ const ALLOWED: Record<string, string[]> = {
 	session_end: ['reason', 'promptId'],
 };
 
-const recorded: Recorded[] = readdirSync(FIXTURES).flatMap((name: string): Recorded[] =>
-	readFileSync(join(FIXTURES, name), 'utf8')
-		.split('\n')
-		.filter((line: string): boolean => line !== '')
-		.map((line: string): Recorded => JSON.parse(line) as Recorded),
+const EVENT_BY_HOOK: Record<string, string> = {
+	SessionStart: 'session_start',
+	UserPromptSubmit: 'request',
+	PreToolUse: 'agent_call',
+	PostToolUse: 'agent_link',
+	SubagentStart: 'agent_start',
+	SubagentStop: 'agent_stop',
+	Stop: 'turn_stop',
+	SessionEnd: 'session_end',
+};
+
+const sessions: [string, Recorded[]][] = readdirSync(FIXTURES).map(
+	(name: string): [string, Recorded[]] => [
+		name,
+		readFileSync(join(FIXTURES, name), 'utf8')
+			.split('\n')
+			.filter((line: string): boolean => line !== '')
+			.map((line: string): Recorded => JSON.parse(line) as Recorded),
+	],
 );
+
+const recorded: Recorded[] = sessions.flatMap(
+	([, items]: [string, Recorded[]]): Recorded[] => items,
+);
+
+function producesEvent({ hook, payload }: Recorded): boolean {
+	return !hook.endsWith('ToolUse') || payload['tool_name'] === 'Agent';
+}
 
 let workspace: Workspace;
 
@@ -76,6 +98,13 @@ async function run(
 		now: (): number => NOW,
 		...options,
 	});
+}
+
+async function record(items: Recorded[]): Promise<void> {
+	const { folder, home }: Workspace = workspace;
+	for (const { hook, payload } of items) {
+		await run(hook, payload, { folder, home });
+	}
 }
 
 function eventsFile(session: string): string {
@@ -119,53 +148,64 @@ function secretsOf(value: unknown): string[] {
 	});
 }
 
-describe('US-12: eventos a partir dos payloads reais', () => {
-	it('grava uma linha válida no contrato para cada hook, sem campo fora da RN-07', async (): Promise<void> => {
-		let expected: number = 0;
-		for (const { hook, payload } of recorded) {
-			await run(hook, payload);
-			if (!hook.endsWith('ToolUse') || payload['tool_name'] === 'Agent') {
-				expected += 1;
-			}
-		}
+describe('runCollector events from real payloads', () => {
+	it('should cover every contract event with the recorded payloads', (): void => {
+		const names: Set<string | undefined> = new Set<string | undefined>(
+			recorded.filter(producesEvent).map(({ hook }: Recorded) => EVENT_BY_HOOK[hook]),
+		);
 
-		const files: string[] = await readdir(join(workspace.folder, 'events'));
-		let total: number = 0;
-		const names: Set<unknown> = new Set<unknown>();
-		for (const file of files) {
-			for (const line of await readLines(join(workspace.folder, 'events', file))) {
-				total += 1;
-				names.add(line['event']);
-				expect(eventSchema.parse(line)).toEqual(line);
-				const allowed: string[] = [...COMMON, ...(ALLOWED[String(line['event'])] ?? [])];
-				expect(allowed).toEqual(expect.arrayContaining(Object.keys(line)));
-			}
-		}
-
-		expect(total).toBe(expected);
 		expect([...names].sort()).toEqual(Object.keys(ALLOWED).sort());
 	});
 
-	it('não grava prompt, resposta, entrada de ferramenta nem caminho', async (): Promise<void> => {
-		for (const { hook, payload } of recorded) {
-			await run(hook, payload);
-		}
+	it.each(sessions)(
+		'should write one contract-valid line with only allowed fields for each hook of %s',
+		async (_name: string, items: Recorded[]): Promise<void> => {
+			await record(items);
 
-		const files: string[] = await readdir(join(workspace.folder, 'events'));
-		const text: string = (
-			await Promise.all(
-				files.map((file: string): Promise<string> =>
-					readFile(join(workspace.folder, 'events', file), 'utf8'),
-				),
-			)
-		).join('');
-		const log: string = await errorLog();
+			const files: string[] = await readdir(join(workspace.folder, 'events'));
+			const names: unknown[] = [];
+			for (const file of files) {
+				for (const line of await readLines(join(workspace.folder, 'events', file))) {
+					names.push(line['event']);
+					expect(eventSchema.parse(line)).toEqual(line);
+					const allowed: string[] = [
+						...COMMON,
+						...(ALLOWED[String(line['event'])] ?? []),
+					];
+					expect(allowed).toEqual(expect.arrayContaining(Object.keys(line)));
+				}
+			}
 
-		for (const secret of recorded.flatMap((item: Recorded): string[] => secretsOf(item))) {
-			expect(text).not.toContain(JSON.stringify(secret).slice(1, -1));
-			expect(log).not.toContain(secret);
-		}
-	});
+			expect(names.sort()).toEqual(
+				items
+					.filter(producesEvent)
+					.map(({ hook }: Recorded) => EVENT_BY_HOOK[hook])
+					.sort(),
+			);
+		},
+	);
+
+	it.each(sessions)(
+		'should not write prompts, responses, tool input or paths from %s',
+		async (_name: string, items: Recorded[]): Promise<void> => {
+			await record(items);
+
+			const files: string[] = await readdir(join(workspace.folder, 'events'));
+			const text: string = (
+				await Promise.all(
+					files.map((file: string): Promise<string> =>
+						readFile(join(workspace.folder, 'events', file), 'utf8'),
+					),
+				)
+			).join('');
+			const log: string = await errorLog();
+
+			for (const secret of recorded.flatMap((item: Recorded): string[] => secretsOf(item))) {
+				expect(text).not.toContain(JSON.stringify(secret).slice(1, -1));
+				expect(log).not.toContain(secret);
+			}
+		},
+	);
 
 	it.each([
 		['SessionStart', { source: 'startup' }, { event: 'session_start', reason: 'startup' }],
@@ -224,24 +264,27 @@ describe('US-12: eventos a partir dos payloads reais', () => {
 				model: 'claude-haiku-5-5',
 			},
 		],
-	])('normaliza %s', async (hook: string, payload: Payload, expected: Payload): Promise<void> => {
-		await run(hook, { session_id: SESSION, ...payload });
+	])(
+		'should normalize %s',
+		async (hook: string, payload: Payload, expected: Payload): Promise<void> => {
+			await run(hook, { session_id: SESSION, ...payload });
 
-		expect(await lastEvent()).toEqual({
-			v: 1,
-			id: expect.any(String) as string,
-			time: '2026-12-10T14:03:22.118Z',
-			source: 'claude-code',
-			collector: COLLECTOR_VERSION,
-			session: SESSION,
-			...expected,
-		});
-	});
+			expect(await lastEvent()).toEqual({
+				v: 1,
+				id: expect.any(String) as string,
+				time: '2026-12-10T14:03:22.118Z',
+				source: 'claude-code',
+				collector: COLLECTOR_VERSION,
+				session: SESSION,
+				...expected,
+			});
+		},
+	);
 
 	it.each([
 		['<task-notification>\n<task-id>a1</task-id>', true],
 		['Leia o arquivo <task-notification>', false],
-	])('marca o pedido %j com auto %s (RN-03)', async (prompt: string, auto: boolean) => {
+	])('should flag request %j with auto %s', async (prompt: string, auto: boolean) => {
 		await run('UserPromptSubmit', { session_id: SESSION, prompt });
 
 		const event: Record<string, unknown> = await lastEvent();
@@ -249,7 +292,7 @@ describe('US-12: eventos a partir dos payloads reais', () => {
 		expect(JSON.stringify(event)).not.toContain('task-');
 	});
 
-	it('gera ids diferentes para eventos no mesmo instante', async (): Promise<void> => {
+	it('should generate different ids when events happen at the same instant', async (): Promise<void> => {
 		await run('SessionEnd', { session_id: SESSION, reason: 'clear' });
 		await run('SessionEnd', { session_id: SESSION, reason: 'clear' });
 
@@ -257,7 +300,7 @@ describe('US-12: eventos a partir dos payloads reais', () => {
 		expect(new Set(lines.map((line: Record<string, unknown>) => line['id'])).size).toBe(2);
 	});
 
-	it('omite o tipo de agente vazio no agent_stop (RN-04)', async (): Promise<void> => {
+	it('should omit the agent type on agent_stop when it is empty', async (): Promise<void> => {
 		await run('SubagentStop', { session_id: SESSION, agent_id: 'a1', agent_type: '' });
 
 		const event: Record<string, unknown> = await lastEvent();
@@ -270,18 +313,21 @@ describe('US-12: eventos a partir dos payloads reais', () => {
 	it.each([
 		['a'.repeat(500), 'a'.repeat(200)],
 		[`${'a'.repeat(199)}\u{1F600}`, 'a'.repeat(199)],
-	])('corta a descrição em 200 caracteres (RN-07)', async (input: string, expected: string) => {
-		await run('PreToolUse', {
-			session_id: SESSION,
-			tool_name: 'Agent',
-			tool_use_id: 't1',
-			tool_input: { subagent_type: 'alpha', description: input },
-		});
+	])(
+		'should truncate the description to 200 characters',
+		async (input: string, expected: string) => {
+			await run('PreToolUse', {
+				session_id: SESSION,
+				tool_name: 'Agent',
+				tool_use_id: 't1',
+				tool_input: { subagent_type: 'alpha', description: input },
+			});
 
-		expect((await lastEvent())['description']).toBe(expected);
-	});
+			expect((await lastEvent())['description']).toBe(expected);
+		},
+	);
 
-	it('grava descrição vazia e nada do prompt quando falta description (RN-07)', async (): Promise<void> => {
+	it('should write an empty description and nothing from the prompt when description is missing', async (): Promise<void> => {
 		await run('PreToolUse', {
 			session_id: SESSION,
 			tool_name: 'Agent',
@@ -295,28 +341,28 @@ describe('US-12: eventos a partir dos payloads reais', () => {
 		expect(await errorLog()).toBe('');
 	});
 
-	it('ignora em silêncio ferramenta que não é Agent', async (): Promise<void> => {
+	it('should silently ignore a tool other than Agent', async (): Promise<void> => {
 		await run('PreToolUse', { session_id: SESSION, tool_name: 'Read', tool_use_id: 't1' });
 
 		expect(await written()).toEqual([]);
 	});
 });
 
-describe('US-12: falhas do coletor', () => {
+describe('runCollector failures', () => {
 	it.each([
-		['entrada que não é JSON', 'SessionEnd', 'SEGREDO {{{', 'SyntaxError'],
-		['entrada que não é objeto', 'SessionEnd', '[1]', 'invalid-payload'],
-		['hook desconhecido', 'SEGREDO', '{}', 'unknown-hook'],
-		['hook ausente', undefined, '{}', 'unknown-hook'],
-		['sessão ausente', 'SessionEnd', '{"reason":"SEGREDO"}', 'invalid-session'],
+		['input that is not JSON', 'SessionEnd', 'SEGREDO {{{', 'SyntaxError'],
+		['input that is not an object', 'SessionEnd', '[1]', 'invalid-payload'],
+		['an unknown hook', 'SEGREDO', '{}', 'unknown-hook'],
+		['a missing hook', undefined, '{}', 'unknown-hook'],
+		['a missing session', 'SessionEnd', '{"reason":"SEGREDO"}', 'invalid-session'],
 		[
-			'campo obrigatório ausente',
+			'a missing required field',
 			'SubagentStart',
 			'{"session_id":"s1","agent_type":"SEGREDO"}',
 			'missing-field:agent_id',
 		],
 		[
-			'linha de 4 KB ou mais',
+			'a line of 4 KB or more',
 			'PreToolUse',
 			JSON.stringify({
 				session_id: 's1',
@@ -333,7 +379,7 @@ describe('US-12: falhas do coletor', () => {
 			'line-too-long',
 		],
 	])(
-		'registra %s sem conteúdo do payload e não grava evento',
+		'should log %s without payload content and write no event',
 		async (_name: string, hook: string | undefined, input: string, code: string) => {
 			await run(hook, input);
 
@@ -355,14 +401,14 @@ describe('US-12: falhas do coletor', () => {
 		'NUL',
 		'com1',
 		'x'.repeat(200),
-	])('recusa a sessão %j como nome de arquivo', async (session: string) => {
+	])('should refuse session %j as a file name', async (session: string) => {
 		await run('SessionEnd', { session_id: session, reason: 'clear' });
 
 		expect(await written()).toEqual(['collector-errors.log']);
 		expect(await errorLog()).toContain('invalid-session');
 	});
 
-	it('não lança quando nem o log pode ser gravado', async (): Promise<void> => {
+	it('should not throw when not even the log can be written', async (): Promise<void> => {
 		const blocked: string = join(workspace.root, 'arquivo');
 		await writeFile(blocked, 'x', 'utf8');
 
@@ -371,7 +417,7 @@ describe('US-12: falhas do coletor', () => {
 		).resolves.toBeUndefined();
 	});
 
-	it('registra falha de leitura da entrada', async (): Promise<void> => {
+	it('should log a failure to read the input', async (): Promise<void> => {
 		await run('SessionEnd', '', {
 			readInput: (): Promise<string> => Promise.reject(new Error('SEGREDO')),
 		});
@@ -380,7 +426,7 @@ describe('US-12: falhas do coletor', () => {
 		expect(await errorLog()).not.toContain('SEGREDO');
 	});
 
-	it('limita o log a 1 MB (RNF11)', async (): Promise<void> => {
+	it('should discard the old log when it would exceed 1 MB', async (): Promise<void> => {
 		const path: string = join(workspace.folder, 'collector-errors.log');
 		await writeFile(path, 'x'.repeat(1024 * 1024 - 10), 'utf8');
 
@@ -391,7 +437,7 @@ describe('US-12: falhas do coletor', () => {
 	});
 });
 
-describe('US-12: textos curtos vindos do payload (RN-07)', () => {
+describe('runCollector short texts from the payload', () => {
 	const call: Payload = {
 		tool_name: 'Agent',
 		tool_use_id: 't1',
@@ -438,7 +484,7 @@ describe('US-12: textos curtos vindos do payload (RN-07)', () => {
 			(value: string): Payload => ({ ...call, tool_response: { agentId: value } }),
 		],
 	])(
-		'descarta %s com %s inválido',
+		'should discard the %s event when %s is invalid',
 		async (
 			hook: string,
 			_name: string,
@@ -456,43 +502,46 @@ describe('US-12: textos curtos vindos do payload (RN-07)', () => {
 		},
 	);
 
-	it.each(UNSAFE)('omite campo opcional %s', async (_name: string, value: string) => {
-		await run('SessionStart', {
-			session_id: SESSION,
-			source: 'startup',
-			model: value,
-			prompt_id: value,
-		});
-		await run('PreToolUse', {
-			session_id: SESSION,
-			...call,
-			tool_input: { subagent_type: 'alpha', model: value },
-		});
-		await run('PostToolUse', {
-			session_id: SESSION,
-			...call,
-			tool_response: { agentId: 'a1', resolvedModel: value },
-		});
-		await run('SubagentStop', { session_id: SESSION, agent_id: 'a1', agent_type: value });
+	it.each(UNSAFE)(
+		'should omit optional fields when the value %s',
+		async (_name: string, value: string) => {
+			await run('SessionStart', {
+				session_id: SESSION,
+				source: 'startup',
+				model: value,
+				prompt_id: value,
+			});
+			await run('PreToolUse', {
+				session_id: SESSION,
+				...call,
+				tool_input: { subagent_type: 'alpha', model: value },
+			});
+			await run('PostToolUse', {
+				session_id: SESSION,
+				...call,
+				tool_response: { agentId: 'a1', resolvedModel: value },
+			});
+			await run('SubagentStop', { session_id: SESSION, agent_id: 'a1', agent_type: value });
 
-		const lines: Record<string, unknown>[] = await readLines(eventsFile(SESSION));
-		expect(lines).toHaveLength(4);
-		for (const line of lines) {
-			expect(line).not.toHaveProperty('model');
-			expect(line).not.toHaveProperty('promptId');
-			expect(eventSchema.parse(line)).toEqual(line);
-		}
-		expect(lines[3]).not.toHaveProperty('agentType');
-		expect(JSON.stringify(lines)).not.toContain('SEGREDO');
-	});
+			const lines: Record<string, unknown>[] = await readLines(eventsFile(SESSION));
+			expect(lines).toHaveLength(4);
+			for (const line of lines) {
+				expect(line).not.toHaveProperty('model');
+				expect(line).not.toHaveProperty('promptId');
+				expect(eventSchema.parse(line)).toEqual(line);
+			}
+			expect(lines[3]).not.toHaveProperty('agentType');
+			expect(JSON.stringify(lines)).not.toContain('SEGREDO');
+		},
+	);
 
-	it('aceita texto de 128 caracteres', async (): Promise<void> => {
+	it('should accept a text with 128 characters', async (): Promise<void> => {
 		await run('SessionEnd', { session_id: SESSION, reason: 'a'.repeat(128) });
 
 		expect((await lastEvent())['reason']).toBe('a'.repeat(128));
 	});
 
-	it('não aplica o limite ao caminho do transcript', async (): Promise<void> => {
+	it('should not apply the length limit to the transcript path', async (): Promise<void> => {
 		const path: string = join(workspace.projects, 'work', `${'p'.repeat(120)}.jsonl`);
 		await writeTranscript(path, [assistantLine('m1', usage(1, 2, 3, 4), false)]);
 
@@ -507,8 +556,8 @@ describe('US-12: textos curtos vindos do payload (RN-07)', () => {
 	});
 });
 
-describe('US-13: tokens no evento', () => {
-	it('soma o transcript do agente no agent_stop', async (): Promise<void> => {
+describe('runCollector event tokens', () => {
+	it('should sum the agent transcript on agent_stop', async (): Promise<void> => {
 		const path: string = join(workspace.projects, 'work', 'agent-a1.jsonl');
 		await writeTranscript(path, [
 			assistantLine('m1', usage(10, 20, 30, 40), true),
@@ -531,7 +580,7 @@ describe('US-13: tokens no evento', () => {
 		expect(JSON.stringify(event)).not.toContain('SEGREDO');
 	});
 
-	it('soma só o orquestrador no turn_stop (RN-08)', async (): Promise<void> => {
+	it('should sum only the orchestrator on turn_stop', async (): Promise<void> => {
 		const path: string = join(workspace.projects, 'work', 'principal.jsonl');
 		await writeTranscript(path, [
 			assistantLine('m1', usage(5, 6, 7, 8), false),
@@ -546,11 +595,11 @@ describe('US-13: tokens no evento', () => {
 	});
 
 	it.each([
-		['ausente', (): unknown => join(workspace.projects, 'work', 'nada.jsonl'), 'ENOENT'],
-		['não informado', (): unknown => undefined, 'transcript-refused'],
-		['fora de projects', (): unknown => join(workspace.home, 'x.jsonl'), 'transcript-refused'],
+		['missing', (): unknown => join(workspace.projects, 'work', 'nada.jsonl'), 'ENOENT'],
+		['not provided', (): unknown => undefined, 'transcript-refused'],
+		['outside projects', (): unknown => join(workspace.home, 'x.jsonl'), 'transcript-refused'],
 	])(
-		'grava tokens pendentes com transcript %s',
+		'should write pending tokens when the transcript is %s',
 		async (_name: string, path: () => unknown, code: string): Promise<void> => {
 			await writeTranscript(join(workspace.home, 'x.jsonl'), [
 				assistantLine('m1', usage(1, 1, 1, 1), false),
@@ -566,7 +615,7 @@ describe('US-13: tokens no evento', () => {
 		},
 	);
 
-	it('grava tokens pendentes quando a leitura passa do limite', async (): Promise<void> => {
+	it('should write pending tokens when reading exceeds the time limit', async (): Promise<void> => {
 		const path: string = join(workspace.projects, 'work', 'lento.jsonl');
 		await writeTranscript(path, []);
 

@@ -1,6 +1,6 @@
 # agent-vision: arquitetura
 
-> Versão 2.7 · 2026-12-10 · Status: **aprovado**
+> Versão 2.8 · 2026-12-11 · Status: **aprovado**
 > Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
 
 ## 1. Visão geral
@@ -127,7 +127,7 @@ src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
 │   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
-├── ports/             # interfaces: ProjectFolder, EventSource, Storage, Clock
+├── ports/             # interfaces: ProjectFolder (inclui createDirectory), EventSource, Storage, Clock
 ├── adapters/
 │   ├── fs-access/     # File System Access API (produção)
 │   ├── fs-memory/     # pasta em memória (testes e demonstração)
@@ -223,16 +223,56 @@ sequenceDiagram
   A-->>U: prévia: diff do settings.json, arquivos novos
   U->>A: confirmar
   A->>FS: reler settings.json; se mudou, cancela e refaz a prévia
-  A->>FS: grava settings.json e agent-vision/ (backup, collector.mjs, .gitignore, events/)
+  A->>FS: grava agent-vision/ (backup, collector.mjs, events/, .gitignore) e, por último, settings.json
   A-->>U: instalado; próxima sessão do Claude Code já é registrada
 ```
-Desinstalar segue o mesmo caminho com prévia e confirmação.
+Atualizar (RF12) e desinstalar (RF13) seguem o mesmo caminho, com prévia e confirmação. Na remoção o `settings.json` é gravado primeiro, para nenhum hook apontar para um coletor apagado.
+
+### 5.1 Casos de uso
+`application/install/` expõe uma fábrica que recebe a pasta e o conteúdo do coletor:
+```ts
+createMonitoringInstaller(folder: ProjectFolder, collector: string): MonitoringInstaller
+
+interface MonitoringInstaller {
+	describe(): Promise<MonitoringState>;
+	planInstall(): Promise<PlanResult>;
+	planRemoval(options: { deleteHistory: boolean }): Promise<PlanResult>;
+	apply(plan: ChangePlan, options: { gitignoreLines: string[] }): Promise<ApplyResult>;
+}
+```
+`planInstall` serve para instalar e atualizar. `apply` relê o `settings.json` e devolve `settings_changed`, com nova prévia, se ele difere do lido na prévia (RNF14).
+
+### 5.2 Escrita
+- Só um serviço (`application/install/`) chama os métodos de escrita da porta (RNF04), com lista exata:
+  - gravar: `settings.json`, `agent-vision/collector.mjs`, `agent-vision/.gitignore`, `agent-vision/settings.json.agent-vision.bak`;
+  - criar pasta: `agent-vision/events`;
+  - remover: `agent-vision/collector.mjs`, `agent-vision/events`, `agent-vision/collector-errors.log` e `agent-vision` somente se vazia.
+- O `settings.json` é editado como texto: entradas próprias inseridas no início de cada objeto ou lista e removidas pelo seu trecho, sem reformatar o restante (RN-09). O leitor de JSON com posições e o diff de linhas são próprios, sem dependência.
+- Entrada própria: `command` ou `args` contém `.claude/agent-vision/collector.mjs` (RN-09). Uma entrada própria fora do formato registrado é substituída ao instalar, e a prévia mostra a linha removida.
+
+### 5.3 Coletor no app e versão
+- `main.tsx` importa `generated/collector.mjs?raw` e entrega o texto ao instalador. É só uma cadeia no bundle: sem requisição e sem mudança na CSP. `build:collector` precede `dev` e `build`.
+- A versão instalada vem da primeira linha do arquivo (`// agent-vision collector X.Y.Z`) e é comparada com `COLLECTOR_VERSION`. Toda mudança no coletor incrementa essa constante.
+
+### 5.4 Estado (RF10)
+| Estado | Condição, nesta ordem |
+|---|---|
+| Com problema | `settings.json` inválido |
+| Não instalado | nenhum hook próprio |
+| Desatualizado | versão instalada menor que a do app |
+| Com problema | falta algum hook, `collector.mjs` ausente ou sem versão legível |
+| Instalado | demais casos |
+
+Critérios de "Com problema" aprovados pelo usuário em 2026-12-11.
+
+### 5.5 Remoção
+Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 também na remoção) e o `.gitignore` ficam. Apagar o histórico remove `events/` e `collector-errors.log`. Também ficam um `settings.json` com `{}`, quando ele não existia antes; já um `"hooks": {}` que existia vazio é removido. Aprovado pelo usuário em 2026-12-11.
 
 ## 6. Tratamento de erros
 | Situação | Comportamento |
 |---|---|
 | Permissão da pasta perdida | Banner "Reautorizar" com um clique; leitura pausada |
-| `settings.json` com JSON inválido | Instalação bloqueada com o erro e a linha; nada é gravado |
+| `settings.json` com JSON inválido ou formato inesperado em `hooks` | Instalação e remoção bloqueadas com o erro e a linha; nada é gravado |
 | Linha de evento inválida | Descartada e contada no diagnóstico |
 | Evento de versão desconhecida | Ignorado; aviso para atualizar o app (RN-11) |
 | Coletor desatualizado | Estado "desatualizado" com botão de atualizar |

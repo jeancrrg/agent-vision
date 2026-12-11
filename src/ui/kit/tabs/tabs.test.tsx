@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Tabs } from './tabs';
 
-describe('US-04: abas acessíveis por teclado (RNF20)', () => {
+describe('Tabs', () => {
 	const tabs: { id: string; label: string; content: string }[] = [
 		{ id: 'tree', label: 'Árvore', content: 'conteúdo árvore' },
 		{ id: 'seq', label: 'Sequência', content: 'conteúdo sequência' },
@@ -10,7 +10,7 @@ describe('US-04: abas acessíveis por teclado (RNF20)', () => {
 	];
 	const tab = (name: string): HTMLElement => screen.getByRole('tab', { name });
 
-	it('só a aba selecionada entra na ordem de tabulação e rotula o painel', () => {
+	it('should keep only the selected tab in the tab order and label the panel with it', () => {
 		render(<Tabs label="Painéis" tabs={tabs} />);
 
 		expect(screen.getByRole('tablist', { name: 'Painéis' })).toBeInTheDocument();
@@ -23,7 +23,7 @@ describe('US-04: abas acessíveis por teclado (RNF20)', () => {
 		expect(tab('Árvore')).toHaveAttribute('aria-controls', screen.getByRole('tabpanel').id);
 	});
 
-	it('setas, Home e End movem o foco e a seleção, dando a volta', () => {
+	it('should move focus and selection with wrap-around when arrows, Home or End are pressed', () => {
 		render(<Tabs label="Painéis" tabs={tabs} />);
 		const press = (key: string): boolean => fireEvent.keyDown(document.activeElement!, { key });
 		tab('Árvore').focus();
@@ -41,7 +41,7 @@ describe('US-04: abas acessíveis por teclado (RNF20)', () => {
 		}
 	});
 
-	it('clique troca o painel', () => {
+	it('should switch the panel when a tab is clicked', () => {
 		render(<Tabs label="Painéis" tabs={tabs} />);
 
 		fireEvent.click(tab('Sequência'));

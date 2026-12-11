@@ -20,6 +20,11 @@ function assertPath(path: string): string {
 	return path;
 }
 
+function lineage(path: string): string[] {
+	const parts: string[] = assertPath(path).split('/');
+	return parts.map((_: string, i: number) => parts.slice(0, i + 1).join('/'));
+}
+
 const defer = <T>(operation: () => T): Promise<T> =>
 	new Promise((resolve: (value: T | PromiseLike<T>) => void) => resolve(operation()));
 
@@ -29,18 +34,19 @@ export function createMemoryProjectFolder(
 	clock: Clock = { now: () => new Date() },
 ): MemoryProjectFolder {
 	const files: Map<string, MemoryFile> = new Map<string, MemoryFile>();
+	const directories: Set<string> = new Set<string>();
 	const encoder: TextEncoder = new TextEncoder();
 	const decoder: TextDecoder = new TextDecoder();
 
 	const isDirectory = (path: string): boolean =>
+		directories.has(path) ||
 		[...files.keys()].some((key: string) => key.startsWith(`${path}/`));
 	const find = (path: string): MemoryFile | undefined => files.get(assertPath(path));
 
 	function save(path: string, bytes: Uint8Array): void {
-		const parts: string[] = assertPath(path).split('/');
-		const underFile: boolean = parts
-			.slice(1)
-			.some((_: string, i: number) => files.has(parts.slice(0, i + 1).join('/')));
+		const underFile: boolean = lineage(path)
+			.slice(0, -1)
+			.some((parent: string) => files.has(parent));
 		if (underFile || isDirectory(path)) throw new Error(`Não é possível gravar em "${path}"`);
 		files.set(path, { bytes, lastModified: clock.now().getTime() });
 	}
@@ -61,6 +67,11 @@ export function createMemoryProjectFolder(
 					if (!key.startsWith(prefix)) continue;
 					const [child, ...rest] = key.slice(prefix.length).split('/');
 					entries.set(child!, rest.length > 0 ? 'directory' : 'file');
+				}
+				for (const key of directories) {
+					if (!key.startsWith(prefix)) continue;
+					const [child] = key.slice(prefix.length).split('/');
+					entries.set(child!, 'directory');
 				}
 				return [...entries]
 					.map(([entry, kind]: [string, DirectoryEntry['kind']]): DirectoryEntry => ({
@@ -91,11 +102,25 @@ export function createMemoryProjectFolder(
 		writeText: (path: string, content: string) =>
 			defer(() => save(path, encoder.encode(content))),
 
+		createDirectory: (path: string) =>
+			defer(() => {
+				const paths: string[] = lineage(path);
+				if (paths.some((item: string) => files.has(item))) {
+					throw new Error(`Não é possível criar a pasta "${path}"`);
+				}
+				for (const item of paths) directories.add(item);
+			}),
+
 		remove: (path: string) =>
 			defer(() => {
 				assertPath(path);
+				const isTarget = (key: string): boolean =>
+					key === path || key.startsWith(`${path}/`);
 				for (const key of files.keys()) {
-					if (key === path || key.startsWith(`${path}/`)) files.delete(key);
+					if (isTarget(key)) files.delete(key);
+				}
+				for (const key of directories) {
+					if (isTarget(key)) directories.delete(key);
 				}
 			}),
 

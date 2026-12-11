@@ -6,8 +6,8 @@ import {
 } from '../adapters/fs-memory/memory-project-folder';
 import { describeProject } from './describe-project';
 
-describe('US-04: resumo do projeto lido pela porta ProjectFolder', () => {
-	it('informa o nome da pasta e conta os arquivos .md de agents', async () => {
+describe('describeProject', () => {
+	it('should return the folder name and count the .md files in agents', async () => {
 		const folder: MemoryProjectFolder = createMemoryProjectFolder('loja', {
 			'agents/alpha.md': '',
 			'agents/beta.md': '',
@@ -19,14 +19,14 @@ describe('US-04: resumo do projeto lido pela porta ProjectFolder', () => {
 		await expect(describeProject(folder)).resolves.toEqual({ name: 'loja', agentCount: 2 });
 	});
 
-	it('pasta sem agents tem zero agentes', async () => {
+	it('should return zero agents when there is no agents folder', async () => {
 		await expect(describeProject(createMemoryProjectFolder('vazio'))).resolves.toEqual({
 			name: 'vazio',
 			agentCount: 0,
 		});
 	});
 
-	it('o projeto sintético da demonstração tem três agentes', async () => {
+	it('should return three agents when reading the synthetic demo project', async () => {
 		await expect(describeProject(createDemoProjectFolder())).resolves.toEqual({
 			name: 'projeto-demo',
 			agentCount: 3,

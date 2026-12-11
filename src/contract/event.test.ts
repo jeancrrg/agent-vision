@@ -51,16 +51,16 @@ function without(sample: Sample | undefined, key: string): Sample {
 	);
 }
 
-describe('US-12: eventos do contrato v1', () => {
+describe('eventSchema', () => {
 	it.each(Object.entries(samples))(
-		'aceita %s sem descartar campo',
+		'should keep every field when parsing %s',
 		(_name: string, sample: Sample): void => {
 			expect(eventSchema.parse(sample)).toEqual(sample);
 		},
 	);
 
 	it.each(['v', 'id', 'time', 'source', 'collector', 'session', 'event'])(
-		'exige o campo comum %s',
+		'should reject an event when the common field %s is missing',
 		(key: string): void => {
 			expect(accepts(without(samples['agent_start'], key))).toBe(false);
 		},
@@ -82,19 +82,19 @@ describe('US-12: eventos do contrato v1', () => {
 		['agent_stop', 'agentId'],
 		['agent_stop', 'tokens'],
 		['turn_stop', 'tokens'],
-	])('recusa %s sem %s', (name: string, key: string): void => {
+	])('should reject %s when %s is missing', (name: string, key: string): void => {
 		expect(accepts(without(samples[name], key))).toBe(false);
 	});
 
-	it('aceita agent_stop sem tipo de agente, para o app descartar depois (RN-04)', () => {
+	it('should accept agent_stop when the agent type is missing', () => {
 		expect(accepts(without(samples['agent_stop'], 'agentType'))).toBe(true);
 	});
 
-	it('recusa tipo de agente vazio', () => {
+	it('should reject an event when the agent type is empty', () => {
 		expect(accepts({ ...samples['agent_start'], agentType: '' })).toBe(false);
 	});
 
-	it('limita a descrição a 200 caracteres (RN-07)', () => {
+	it('should reject the description when it exceeds 200 characters', () => {
 		expect(accepts({ ...samples['agent_call'], description: 'a'.repeat(200) })).toBe(true);
 		expect(accepts({ ...samples['agent_call'], description: 'a'.repeat(201) })).toBe(false);
 	});
@@ -105,18 +105,18 @@ describe('US-12: eventos do contrato v1', () => {
 		['time', '2026-12-10T11:03:22-03:00'],
 		['collector', 'um'],
 		['event', 'outro'],
-	])('recusa %s inválido', (key: string, value: unknown): void => {
+	])('should reject an event when %s is invalid', (key: string, value: unknown): void => {
 		expect(accepts({ ...samples['agent_start'], [key]: value })).toBe(false);
 	});
 
-	it('descarta na leitura o campo desconhecido, sem recusar o evento (ADR-004)', () => {
+	it('should discard unknown fields when parsing an event', () => {
 		expect(eventSchema.parse({ ...samples['request'], novo: 'x' })).toEqual(samples['request']);
 	});
 });
 
-describe('US-13: tokens no contrato', () => {
+describe('eventSchema tokens', () => {
 	it.each(['agent_stop', 'turn_stop'])(
-		'aceita %s com cálculo não concluído',
+		'should accept %s when the token count is pending',
 		(name: string): void => {
 			const pending: Sample = { ...samples[name], tokens: null, tokensPending: true };
 
@@ -124,17 +124,17 @@ describe('US-13: tokens no contrato', () => {
 		},
 	);
 
-	it('recusa cálculo pendente junto com total de tokens', () => {
+	it('should reject an event when a pending count comes with a token total', () => {
 		expect(accepts({ ...samples['agent_stop'], tokensPending: true })).toBe(false);
 	});
 
-	it.each([-1, 1.5])('recusa total de tokens %s', (input: number): void => {
+	it.each([-1, 1.5])('should reject the token total when it is %s', (input: number): void => {
 		expect(accepts({ ...samples['turn_stop'], tokens: { ...tokens, input } })).toBe(false);
 	});
 });
 
-describe('US-12: JSON Schema do contrato', () => {
-	it('está em dia com o schema do código', () => {
+describe('eventJsonSchema', () => {
+	it('should match the published JSON Schema file', () => {
 		const published: unknown = JSON.parse(
 			readFileSync(join(import.meta.dirname, 'event.schema.json'), 'utf8'),
 		);

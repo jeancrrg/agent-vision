@@ -12,6 +12,7 @@ export default defineConfig({
 					include: ['src/**/*.test.{ts,tsx}'],
 					exclude: ['src/collector/**', 'src/contract/**'],
 					setupFiles: ['./vitest.setup.ts'],
+					sequence: { groupOrder: 0 },
 				},
 			},
 			{
@@ -19,6 +20,7 @@ export default defineConfig({
 					name: 'packages',
 					environment: 'node',
 					include: ['src/collector/**/*.test.ts', 'src/contract/**/*.test.ts'],
+					sequence: { groupOrder: 1 },
 				},
 			},
 		],

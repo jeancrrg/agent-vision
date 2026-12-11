@@ -11,16 +11,28 @@ paths:
 ## Níveis (ADR-012)
 | Nível | Ferramenta | Quem escreve | Meta |
 |---|---|---|---|
-| Domínio | Vitest | `tech-lead-agent`, antes do código | RNF24 |
-| Coletor | Vitest | `integration-engineer-agent` | payloads anonimizados como fixture |
-| Contrato | Vitest + Zod | `tech-lead-agent` | toda fixture de evento valida; bloqueia o CI |
-| Componentes | Vitest + Testing Library | `web-engineer-agent` | vazio, erro, carregando, dados |
+| Domínio | Vitest | `qa-engineer-agent`, antes do código | RNF24 |
+| Coletor e instalação | Vitest | `qa-engineer-agent`, antes do código | payloads anonimizados como fixture |
+| Contrato | Vitest + Zod | `qa-engineer-agent` | toda fixture de evento valida; bloqueia o CI |
+| Componentes | Vitest + Testing Library | `qa-engineer-agent` | vazio, erro, carregando, dados |
 | Ponta a ponta | Playwright + `fs-memory` | `qa-engineer-agent` | uma jornada por épico |
 | Acessibilidade | axe-core | `qa-engineer-agent` | 0 violações sérias em toda rota |
 | Manual | plano §6 | `qa-engineer-agent` com o usuário | antes de publicar |
 
 ## Convenções
-- Nome do teste em português citando a história: `US-14: mostra o agente como ativo`.
+- Só o `qa-engineer-agent` cria, altera ou remove teste e fixture. Defeito no teste é reportado ao tech lead por quem o encontrar.
+- Descrição de teste sempre em inglês, sem história de usuário nem ID de requisito, regra ou ADR. Vale para todo teste, unitário ou E2E, e para todo agente que o escreve.
+- Unitário: `describe` leva o nome da unidade testada (componente, função, classe ou módulo); cada `it` segue `should <comportamento esperado> [when <condição>]`.
+- E2E: cada `test` segue `should <comportamento esperado> [when <condição>]`.
+
+```ts
+describe('UserProfile', () => {
+	it('should display user information');
+	it('should display an error when request fails');
+});
+
+test('should redirect to dashboard when login succeeds');
+```
 - Nome do arquivo E2E descreve o assunto testado, nunca a história: `collector-events.spec.ts`, não `us-12-collector-events.spec.ts`.
 - Um teste por critério Dado/Quando/Então; caso negativo junto do positivo.
 - Consultar por papel e nome acessível (`getByRole`), não por classe.

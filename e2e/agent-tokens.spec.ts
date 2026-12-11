@@ -36,12 +36,12 @@ const STALLED_READ: string = [
 
 const UNREADABLE: Unreadable[] = [
 	{
-		title: 'arquivo inexistente',
+		title: 'the transcript file does not exist',
 		prepare: (sandbox: Sandbox): Promise<string> =>
 			Promise.resolve(join(sandbox.projects, 'nao-existe.jsonl')),
 	},
 	{
-		title: 'uma pasta no lugar do arquivo',
+		title: 'the transcript path is a folder',
 		prepare: async (sandbox: Sandbox): Promise<string> => {
 			const path: string = join(sandbox.projects, 'pasta.jsonl');
 			await mkdir(path);
@@ -49,7 +49,7 @@ const UNREADABLE: Unreadable[] = [
 		},
 	},
 	{
-		title: 'caminho fora de ~/.claude/projects, ADR-017',
+		title: 'the transcript is outside ~/.claude/projects',
 		prepare: async (sandbox: Sandbox): Promise<string> => {
 			const path: string = join(sandbox.home, 'fora.jsonl');
 			await writeFile(path, USAGE_LINE, 'utf8');
@@ -57,7 +57,7 @@ const UNREADABLE: Unreadable[] = [
 		},
 	},
 	{
-		title: 'arquivo que não é .jsonl, ADR-017',
+		title: 'the transcript is not a .jsonl file',
 		prepare: async (sandbox: Sandbox): Promise<string> => {
 			const path: string = join(sandbox.projects, 'outro.json');
 			await writeFile(path, USAGE_LINE, 'utf8');
@@ -65,7 +65,7 @@ const UNREADABLE: Unreadable[] = [
 		},
 	},
 	{
-		title: 'caminho ausente no payload',
+		title: 'the payload has no transcript path',
 		prepare: (): Promise<undefined> => Promise.resolve(undefined),
 	},
 ];
@@ -95,7 +95,7 @@ async function recorded(): Promise<Line[]> {
 	return lines;
 }
 
-test('US-13: agent_stop soma cada message.id do transcript do agente uma única vez (RN-08)', async (): Promise<void> => {
+test('should count each agent transcript message.id only once when agent_stop is recorded', async (): Promise<void> => {
 	const main: string = await installTranscript(sandbox, 'session.jsonl', 'work/tokens.jsonl');
 	const agent: string = await installTranscript(
 		sandbox,
@@ -113,7 +113,7 @@ test('US-13: agent_stop soma cada message.id do transcript do agente uma única 
 	expect(await readWrittenText(sandbox)).not.toContain('MARCA');
 });
 
-test('US-13: turn_stop traz o orquestrador sem as linhas nem os arquivos dos subagentes (RN-08)', async (): Promise<void> => {
+test('should leave subagent lines and files out of the orchestrator tokens when turn_stop is recorded', async (): Promise<void> => {
 	const main: string = await installTranscript(sandbox, 'session.jsonl', 'work/tokens.jsonl');
 	await installTranscript(sandbox, 'agent.jsonl', 'work/tokens/subagents/agent-a1.jsonl');
 
@@ -128,7 +128,7 @@ test('US-13: turn_stop traz o orquestrador sem as linhas nem os arquivos dos sub
 });
 
 for (const hook of ['SubagentStop', 'Stop']) {
-	test(`US-13: ${hook} com leitura que não termina em 3 s grava tokens null e tokensPending true`, async (): Promise<void> => {
+	test(`should record null tokens and tokensPending true when the ${hook} transcript read exceeds 3 s`, async (): Promise<void> => {
 		const preload: string = join(sandbox.root, 'stalled-read.mjs');
 		await writeFile(preload, STALLED_READ, 'utf8');
 		const path: string = await installTranscript(sandbox, 'agent.jsonl', 'work/lento.jsonl');
@@ -149,7 +149,7 @@ for (const hook of ['SubagentStop', 'Stop']) {
 }
 
 for (const unreadable of UNREADABLE) {
-	test(`US-13: transcript ilegível (${unreadable.title}) grava tokens null e tokensPending true`, async (): Promise<void> => {
+	test(`should record null tokens and tokensPending true when ${unreadable.title}`, async (): Promise<void> => {
 		const path: string | undefined = await unreadable.prepare(sandbox);
 
 		send(sandbox, 'SubagentStop', agentStop(path));

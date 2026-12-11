@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi, type Mock } from 'vitest';
 import { Button } from '../button/button';
 import { Dialog } from './dialog';
 
-describe('US-04: diálogo', () => {
+describe('Dialog', () => {
 	const proto: HTMLDialogElement = HTMLDialogElement.prototype;
 	beforeAll(() => {
 		proto.showModal = function (this: HTMLDialogElement) {
@@ -28,7 +28,7 @@ describe('US-04: diálogo', () => {
 		);
 	}
 
-	it('abre como modal, com título, e fecha pelo botão', () => {
+	it('should open as a titled modal and close when the close button is clicked', () => {
 		const showModal: Mock<() => void> = vi.spyOn(proto, 'showModal');
 		render(<Harness />);
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -43,7 +43,7 @@ describe('US-04: diálogo', () => {
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it('Esc (evento cancel) fecha', () => {
+	it('should close when the cancel event is fired by Esc', () => {
 		render(<Harness />);
 		fireEvent.click(screen.getByRole('button', { name: 'Abrir' }));
 

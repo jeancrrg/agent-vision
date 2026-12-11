@@ -35,7 +35,8 @@ Fonte única das convenções. Vale para produção e teste. O `code-reviewer-ag
 | Teste | ao lado do código | `describe-project.test.ts` |
 | E2E | assunto do teste, sem número de história | `app-shell.spec.ts`, `collector-events.spec.ts` |
 | Identificadores | inglês | `projectSession` |
-| Texto da interface e nome de teste | português | `texts.nav.team` |
+| Texto da interface | português | `texts.nav.team` |
+| Descrição de teste | inglês, `should ... when ...` (`testing.md`) | `should display an error when request fails` |
 
 ## React e CSS
 - Componentes de função, um componente público por arquivo de tela; sem regra de negócio no componente.

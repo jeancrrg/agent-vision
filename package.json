@@ -8,7 +8,7 @@
 		"node": ">=22.13.0"
 	},
 	"scripts": {
-		"dev": "vite",
+		"dev": "npm run build:collector && vite",
 		"build": "npm run build:collector && vite build",
 		"build:collector": "node scripts/build-collector.mjs",
 		"preview": "vite preview --port 4173 --strictPort",

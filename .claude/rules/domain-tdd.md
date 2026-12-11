@@ -6,12 +6,12 @@ paths:
 
 # Domínio com TDD
 
-Dono: `tech-lead-agent`.
+Donos: testes, `qa-engineer-agent`; código de `domain/`, `web-engineer-agent`; código de `contract/`, `integration-engineer-agent`.
 
 ## Ciclo
-1. Escrever o teste que descreve a regra, citando US e RN.
+1. O `qa-engineer-agent` escreve o teste que descreve a regra, com a descrição no padrão de `testing.md`.
 2. Rodar e ver falhar pelo motivo esperado.
-3. Escrever o mínimo para passar.
+3. O dono do código escreve o mínimo para passar.
 4. Refatorar com os testes verdes.
 
 ## Funções centrais (arquitetura §4.2)

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-test('US-04: o app abre com pasta em memória no modo demonstração', async ({
+test('should open with an in-memory folder when in demo mode', async ({
 	page,
 }: {
 	page: Page;
@@ -12,7 +12,7 @@ test('US-04: o app abre com pasta em memória no modo demonstração', async ({
 	await expect(project).toContainText('3 agentes encontrados');
 });
 
-test('US-04: sem ?demo=1 não aparece projeto de demonstração', async ({
+test('should show no demo project when ?demo=1 is absent', async ({
 	page,
 }: {
 	page: Page;

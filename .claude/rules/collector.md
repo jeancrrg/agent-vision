@@ -5,7 +5,7 @@ paths:
 
 # Coletor
 
-Dono: `integration-engineer-agent`. Roda dentro do projeto do usuário a cada hook: falha silenciosa e barata.
+Dono do código: `integration-engineer-agent`. Dono dos testes: `qa-engineer-agent`. Roda dentro do projeto do usuário a cada hook: falha silenciosa e barata.
 
 ## Invariantes
 - Escreve **somente** em `.claude/agent-vision/` (RN-14). A única leitura fora é a do transcript indicado pelo hook, para tokens (ADR-017, autorizada pelo usuário): só o caminho recebido do hook, só `.jsonl` sob `~/.claude/projects/`, sem gravar conteúdo.

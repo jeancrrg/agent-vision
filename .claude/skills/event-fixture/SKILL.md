@@ -5,6 +5,8 @@ description: Use para criar JSONL sintético de eventos do contrato v1 para um c
 
 # Fixture de eventos
 
+Quem executa: `qa-engineer-agent`.
+
 1. Ler o contrato em `docs/refinements/architecture.md` §3.
 2. Escolher o cenário.
 3. Escrever uma linha por evento, JSON compacto, `id` único, `time` crescente, só campos de RN-07.

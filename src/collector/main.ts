@@ -42,7 +42,8 @@ async function readStdin(): Promise<string> {
 
 process.on('uncaughtException', (): void => abort('uncaught-exception'));
 process.on('unhandledRejection', (): void => abort('unhandled-rejection'));
-setTimeout((): void => abort('timeout'), WATCHDOG_MS).unref();
+const remainingMs: number = Math.max(0, WATCHDOG_MS - process.uptime() * 1000);
+setTimeout((): void => abort('timeout'), remainingMs).unref();
 
 void runCollector({ hook, readInput: readStdin, folder, home: homedir() }).finally((): void => {
 	if (!aborting) {

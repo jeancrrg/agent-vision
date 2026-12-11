@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import { Button, IconButton } from './button';
 
-describe('US-04: botão', () => {
-	it('é type="button" por padrão e dispara o clique', () => {
+describe('Button', () => {
+	it('should default to type="button" and call onClick when clicked', () => {
 		const onClick: Mock<(...args: unknown[]) => unknown> = vi.fn();
 		render(<Button onClick={onClick}>Salvar</Button>);
 
@@ -14,7 +14,7 @@ describe('US-04: botão', () => {
 		expect(onClick).toHaveBeenCalledOnce();
 	});
 
-	it('desabilitado não dispara', () => {
+	it('should not call onClick when disabled', () => {
 		const onClick: Mock<(...args: unknown[]) => unknown> = vi.fn();
 		render(
 			<Button disabled onClick={onClick}>
@@ -27,7 +27,7 @@ describe('US-04: botão', () => {
 		expect(onClick).not.toHaveBeenCalled();
 	});
 
-	it('botão-ícone exige nome acessível', () => {
+	it('should expose the label as accessible name when rendered as IconButton', () => {
 		render(<IconButton label="Fechar">x</IconButton>);
 
 		expect(screen.getByRole('button', { name: 'Fechar' })).toHaveAttribute('title', 'Fechar');

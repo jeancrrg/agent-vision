@@ -2,8 +2,8 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Table } from './table';
 
-describe('US-04: tabela', () => {
-	it('tem legenda, cabeçalhos de coluna e linhas', () => {
+describe('Table', () => {
+	it('should render a caption, column headers and rows', () => {
 		render(
 			<Table
 				caption="Sessões"

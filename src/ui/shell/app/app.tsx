@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { createHashRouter, RouterProvider } from 'react-router';
 import type { ProjectSummary } from '../../../application/describe-project';
+import type { MonitoringInstaller } from '../../../application/install/types';
 import { UnsupportedBrowser } from '../../screens/unsupported-browser/unsupported-browser';
-import { DemoProjectContext } from '../../state/demo-context';
+import { DemoInstallerContext, DemoProjectContext } from '../../state/demo-context';
 import { type Theme, type UiState, useUiStore } from '../../state/ui-store';
 import { routes } from '../routes';
 
@@ -14,9 +15,10 @@ function Router(): React.JSX.Element {
 interface AppProps {
 	supported: boolean;
 	demoProject?: ProjectSummary;
+	demoInstaller?: MonitoringInstaller;
 }
 
-export function App({ supported, demoProject }: AppProps): React.JSX.Element {
+export function App({ supported, demoProject, demoInstaller }: AppProps): React.JSX.Element {
 	const theme: Theme = useUiStore((state: UiState) => state.theme);
 
 	useEffect(() => {
@@ -27,7 +29,9 @@ export function App({ supported, demoProject }: AppProps): React.JSX.Element {
 
 	return (
 		<DemoProjectContext value={demoProject}>
-			<Router />
+			<DemoInstallerContext value={demoInstaller}>
+				<Router />
+			</DemoInstallerContext>
 		</DemoProjectContext>
 	);
 }

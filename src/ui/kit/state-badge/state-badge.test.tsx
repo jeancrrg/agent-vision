@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { StateBadge } from './state-badge';
 
-describe('US-04: badge de estado (RNF21)', () => {
+describe('StateBadge', () => {
 	it.each([
 		['active', 'Ativo'],
 		['done', 'Concluído'],
@@ -10,7 +10,7 @@ describe('US-04: badge de estado (RNF21)', () => {
 		['idle', 'Aguardando'],
 		['neverCalled', 'Nunca chamado'],
 	] as const)(
-		'estado %s mostra ícone e o texto %s',
+		'should show an icon and the text when state is %s with label %s',
 		(
 			state: 'active' | 'done' | 'noSignal' | 'idle' | 'neverCalled',
 			label: 'Ativo' | 'Concluído' | 'Sem sinal' | 'Aguardando' | 'Nunca chamado',
@@ -22,7 +22,7 @@ describe('US-04: badge de estado (RNF21)', () => {
 		},
 	);
 
-	it('aceita outro texto, sem perder o ícone', () => {
+	it('should keep the icon when a custom label is given', () => {
 		const { container } = render(<StateBadge state="done" label="Concluída" />);
 
 		expect(screen.getByText('Concluída')).toBeVisible();

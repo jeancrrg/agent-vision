@@ -41,7 +41,7 @@ async function recorded(): Promise<Line[]> {
 	return lines;
 }
 
-test('US-12: evento sem cálculo de tokens termina em menos de 150 ms no p95 (RNF06)', (): void => {
+test('should finish in under 150 ms at p95 when the event needs no token count', (): void => {
 	const session: string = 'tempo';
 	const calls: [string, Record<string, unknown>][] = [
 		['SessionStart', { session_id: session, source: 'startup' }],
@@ -89,7 +89,7 @@ test('US-12: evento sem cálculo de tokens termina em menos de 150 ms no p95 (RN
 	expect(percentile(0.95)).toBeLessThan(150);
 });
 
-test('US-13: transcript de 20 MB é somado por inteiro em menos de 1 s (RNF06)', async (): Promise<void> => {
+test('should sum the whole transcript in under 1 s when it has 20 MB', async (): Promise<void> => {
 	const path: string = join(sandbox.projects, 'grande.jsonl');
 	const filler: string = 'x'.repeat(2000);
 	const lines: string[] = Array.from({ length: 10_000 }, (_: unknown, index: number): string =>
