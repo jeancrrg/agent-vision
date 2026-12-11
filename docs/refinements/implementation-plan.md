@@ -91,7 +91,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 **Saída:** jornadas E1 e E2 passam no E2E; edição de agente refletida em ≤ 3 s no teste manual; instalação e remoção do monitoramento pela interface em uma pasta `.claude` real do sandbox, com sessão registrada em seguida.
 
-**Estado em 2026-12-11:** US-01 entregue e aprovada, com a tela Projetos conforme o design system, a recusa da `.claude` global e a leitura UTF-8 estrita (ADR-017). 594 testes e 135 E2E passam no Windows; lint, tipos, formato, build e auditoria também. Faltam US-02, US-03 e US-05 a US-08. **Não validado:** seletor e permissão reais no Chrome ou Edge, instalação pela interface em pasta real, Linux e Edge. Pendências: texto "Nada foi gravado" quando o `settings.json` muda durante a gravação; US-01 sem critério para a recusa da `.claude` global; título do diálogo de nome ainda "Adicionar projeto".
+**Estado em 2026-12-11:** US-01 entregue e aprovada, com a tela Projetos conforme o design system, a recusa da `.claude` global e a leitura UTF-8 estrita (ADR-017). 594 testes e 135 E2E passam no Windows; lint, tipos, formato, build e auditoria também. Faltam US-02, US-03 e US-05 a US-08. **Não validado:** seletor e permissão reais no Chrome ou Edge, instalação pela interface em pasta real, Linux e Edge. Pendências: texto "Nada foi gravado" quando o `settings.json` muda durante a gravação; título do diálogo de nome ainda "Adicionar projeto".
 
 ### Fase 5: ao vivo
 **Histórias:** US-14 a US-17.
