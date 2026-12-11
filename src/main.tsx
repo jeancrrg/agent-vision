@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createFsAccessFolderPicker } from './adapters/fs-access/fs-access-folder-picker';
+import { createDemoLiveFeed } from './adapters/fs-memory/demo-live-feed';
 import { createDemoProjectFolder } from './adapters/fs-memory/demo-project';
 import type { MemoryProjectFolder } from './adapters/fs-memory/memory-project-folder';
 import { createIndexedDbStorage } from './adapters/indexeddb/indexeddb-storage';
@@ -13,7 +14,7 @@ import {
 } from './application/project-catalog';
 import { App } from './ui/shell/app/app';
 import { DEMO_PROJECT_ID } from './ui/state/projects-context';
-import { hasDirectoryPicker, isDemoMode } from './ui/support';
+import { hasDirectoryPicker, isDemoMode, resumeHash } from './ui/support';
 import './ui/theme';
 import collector from '../generated/collector.mjs?raw';
 
@@ -29,6 +30,7 @@ const demo: OpenedProject | undefined = demoFolder &&
 		...demoSummary,
 		id: DEMO_PROJECT_ID,
 		installer: createMonitoringInstaller(demoFolder, collector),
+		live: createDemoLiveFeed({ now: (): Date => new Date() }),
 	};
 const supported: boolean = hasDirectoryPicker(window);
 const catalog: ProjectCatalog | undefined =
@@ -39,6 +41,10 @@ const catalog: ProjectCatalog | undefined =
 				collector,
 			})
 		: undefined;
+
+const lastId: string | null = catalog ? await catalog.lastOpened().catch((): null => null) : null;
+const resume: string | null = resumeHash(window.location.hash, lastId);
+if (resume !== null) window.history.replaceState(null, '', resume);
 
 createRoot(container).render(
 	<StrictMode>

@@ -30,3 +30,20 @@
 .neverCalled {
 	color: var(--color-never-called);
 }
+
+.plain {
+	gap: var(--space-1);
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	font-weight: var(--font-weight-medium);
+}
+
+.hidden {
+	position: absolute;
+	overflow: hidden;
+	width: var(--border-width);
+	height: var(--border-width);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

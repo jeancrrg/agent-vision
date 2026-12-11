@@ -43,6 +43,10 @@ function fakeCatalog(entries: ProjectEntry[] = []): Fake {
 		list: vi.fn<ProjectCatalog['list']>(() => Promise.resolve([...entries])),
 		pick: vi.fn<ProjectCatalog['pick']>(() => Promise.resolve({ status: 'cancelled' })),
 		open: vi.fn<ProjectCatalog['open']>((id: string) => Promise.resolve(opened(id))),
+		relink: vi.fn<ProjectCatalog['relink']>(),
+		remove: vi.fn<ProjectCatalog['remove']>(),
+		lastOpened: vi.fn<ProjectCatalog['lastOpened']>(() => Promise.resolve(null)),
+		markOpened: vi.fn<ProjectCatalog['markOpened']>(() => Promise.resolve()),
 	};
 }
 

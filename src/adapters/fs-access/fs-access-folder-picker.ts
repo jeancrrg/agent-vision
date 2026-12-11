@@ -1,7 +1,14 @@
-import type { FolderGrant, FolderPicker } from '../../ports/folder-picker';
+import { FolderMissingError, type FolderGrant, type FolderPicker } from '../../ports/folder-picker';
 import { createFsAccessProjectFolder } from './fs-access-project-folder';
 
 const READ_WRITE: FileSystemHandlePermissionDescriptor = { mode: 'readwrite' };
+
+function isMissing(error: unknown): boolean {
+	return (
+		error instanceof DOMException &&
+		(error.name === 'NotFoundError' || error.name === 'TypeMismatchError')
+	);
+}
 
 async function isGranted(permission: Promise<PermissionState>): Promise<boolean> {
 	try {
@@ -11,6 +18,17 @@ async function isGranted(permission: Promise<PermissionState>): Promise<boolean>
 			error instanceof DOMException &&
 			(error.name === 'NotAllowedError' || error.name === 'SecurityError');
 		if (denied) return false;
+		if (isMissing(error)) throw new FolderMissingError();
+		throw error;
+	}
+}
+
+async function isReachable(handle: FileSystemDirectoryHandle): Promise<boolean> {
+	try {
+		await handle.values().next();
+		return true;
+	} catch (error) {
+		if (isMissing(error)) return false;
 		throw error;
 	}
 }
@@ -23,6 +41,7 @@ function createGrant(handle: FileSystemDirectoryHandle): FolderGrant {
 			other.handle instanceof FileSystemDirectoryHandle && handle.isSameEntry(other.handle),
 		hasAccess: () => isGranted(handle.queryPermission(READ_WRITE)),
 		requestAccess: () => isGranted(handle.requestPermission(READ_WRITE)),
+		isAvailable: () => isReachable(handle),
 		open: () => createFsAccessProjectFolder(handle),
 	};
 }

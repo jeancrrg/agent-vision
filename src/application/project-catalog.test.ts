@@ -3,7 +3,7 @@ import {
 	createMemoryProjectFolder,
 	type MemoryProjectFolder,
 } from '../adapters/fs-memory/memory-project-folder';
-import type { FolderGrant, FolderPicker } from '../ports/folder-picker';
+import { FolderMissingError, type FolderGrant, type FolderPicker } from '../ports/folder-picker';
 import type { ProjectFolder } from '../ports/project-folder';
 import type { Storage } from '../ports/storage';
 import type { ChangePlan, PlanResult } from './install/types';
@@ -16,6 +16,7 @@ import {
 	type ProjectCatalog,
 	type ProjectReauthorization,
 	type ProjectSelection,
+	type RelinkResult,
 } from './project-catalog';
 
 const COLLECTOR: string = '// agent-vision collector 1.0.0\n';
@@ -26,6 +27,11 @@ interface FakeFolder {
 	folder: MemoryProjectFolder;
 	granted: boolean;
 	allows: boolean;
+	available: boolean;
+	queryError: Error | null;
+	requestError: Error | null;
+	availabilityError: Error | null;
+	availabilityChecks: number;
 	accessRequests: number;
 	opens: number;
 	comparisons: number;
@@ -50,6 +56,11 @@ function fakeFolder(
 		folder: createMemoryProjectFolder(name === '' ? 'vazio' : name, files),
 		granted: false,
 		allows: true,
+		available: true,
+		queryError: null,
+		requestError: null,
+		availabilityError: null,
+		availabilityChecks: 0,
 		accessRequests: 0,
 		opens: 0,
 		comparisons: 0,
@@ -112,9 +123,17 @@ function grantOf(handle: Handle): FolderGrant {
 			fake.comparisons += 1;
 			return Promise.resolve((other.handle as Handle).fake.key === fake.key);
 		},
-		hasAccess: () => Promise.resolve(fake.granted),
+		hasAccess: () =>
+			fake.queryError ? Promise.reject(fake.queryError) : Promise.resolve(fake.granted),
+		isAvailable: () => {
+			fake.availabilityChecks += 1;
+			return fake.availabilityError
+				? Promise.reject(fake.availabilityError)
+				: Promise.resolve(fake.available);
+		},
 		requestAccess: () => {
 			fake.accessRequests += 1;
+			if (fake.requestError) return Promise.reject(fake.requestError);
 			fake.granted = fake.allows;
 			return Promise.resolve(fake.allows);
 		},
@@ -130,6 +149,8 @@ interface Harness {
 	values: Map<string, unknown>;
 	get: Mock<(key: string) => Promise<unknown>>;
 	set: Mock<(key: string, value: unknown) => Promise<void>>;
+	remove: Mock<(key: string) => Promise<void>>;
+	pick: Mock<FolderPicker['pick']>;
 	choose(fake: FakeFolder | null): void;
 	handles: Handle[];
 }
@@ -142,16 +163,21 @@ function harness(initial?: unknown): Harness {
 		values.set(key, value);
 		return Promise.resolve();
 	});
-	const storage: Storage = { get, set, delete: () => Promise.resolve() };
+	const remove: Harness['remove'] = vi.fn((key: string) => {
+		values.delete(key);
+		return Promise.resolve();
+	});
+	const storage: Storage = { get, set, delete: remove };
 	const handles: Handle[] = [];
 	let next: FakeFolder | null = null;
+	const pick: Harness['pick'] = vi.fn<FolderPicker['pick']>(() => {
+		if (!next) return Promise.resolve(null);
+		const handle: Handle = { fake: next };
+		handles.push(handle);
+		return Promise.resolve(grantOf(handle));
+	});
 	const picker: FolderPicker = {
-		pick: () => {
-			if (!next) return Promise.resolve(null);
-			const handle: Handle = { fake: next };
-			handles.push(handle);
-			return Promise.resolve(grantOf(handle));
-		},
+		pick,
 		restore: (handle: unknown) =>
 			typeof handle === 'object' && handle !== null && 'fake' in handle
 				? grantOf(handle as Handle)
@@ -162,6 +188,8 @@ function harness(initial?: unknown): Harness {
 		values,
 		get,
 		set,
+		remove,
+		pick,
 		handles,
 		choose: (fake: FakeFolder | null) => {
 			next = fake;
@@ -414,7 +442,10 @@ describe('createProjectCatalog', () => {
 		fake.accessRequests = 0;
 		fake.opens = 0;
 
-		await expect(context.catalog.open(id)).resolves.toEqual({ status: 'access_required' });
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
+			status: 'access_required',
+			reauthorization: { id, name: 'loja' },
+		});
 
 		expect([fake.accessRequests, fake.opens]).toEqual([0, 0]);
 	});
@@ -529,4 +560,372 @@ describe('createProjectCatalog with the global .claude folder', () => {
 		expect(context.get).not.toHaveBeenCalled();
 		expect(context.set).not.toHaveBeenCalled();
 	});
+});
+
+interface StoredRecord {
+	id: string;
+	name: string;
+	handle: Handle;
+}
+
+interface Saved {
+	context: Harness;
+	fake: FakeFolder;
+	id: string;
+}
+
+async function saved(): Promise<Saved> {
+	const context: Harness = harness();
+	const fake: FakeFolder = fakeFolder();
+	const id: string = await addProject(context, fake, 'loja');
+	fake.accessRequests = 0;
+	fake.opens = 0;
+	fake.availabilityChecks = 0;
+	fake.operations = [];
+	context.set.mockClear();
+	context.get.mockClear();
+	return { context, fake, id };
+}
+
+const stored = ({ values }: Harness): StoredRecord[] => values.get('projects') as StoredRecord[];
+
+async function expiredOf(catalog: ProjectCatalog, id: string): Promise<ProjectReauthorization> {
+	const result: OpenResult = await catalog.open(id);
+	if (result.status !== 'access_required') {
+		throw new Error(`esperado access_required, veio ${result.status}`);
+	}
+	return result.reauthorization;
+}
+
+async function relinked(catalog: ProjectCatalog, id: string): Promise<ProjectReauthorization> {
+	const result: RelinkResult = await catalog.relink(id);
+	if (result.status !== 'selected') throw new Error(`esperado selected, veio ${result.status}`);
+	return result.reauthorization;
+}
+
+describe('createProjectCatalog when reopening a project', () => {
+	it('should open without picking a folder again when access is granted again', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.granted = false;
+		context.pick.mockClear();
+		const reauthorization: ProjectReauthorization = await expiredOf(context.catalog, id);
+
+		const pending: Promise<boolean> = reauthorization.confirm();
+
+		expect(fake.accessRequests).toBe(1);
+		await expect(pending).resolves.toBe(true);
+		await expect(context.catalog.open(id)).resolves.toMatchObject({ status: 'ready' });
+		expect(context.pick).not.toHaveBeenCalled();
+	});
+
+	it('should stay expired and save nothing when access is denied', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.granted = false;
+		fake.allows = false;
+
+		await expect((await expiredOf(context.catalog, id)).confirm()).resolves.toBe(false);
+
+		expect(context.set).not.toHaveBeenCalled();
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
+			status: 'access_required',
+		});
+	});
+
+	it('should report a missing folder without opening it when it is not available', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.available = false;
+
+		await expect(context.catalog.open(id)).resolves.toEqual({
+			status: 'folder_missing',
+			name: 'loja',
+		});
+
+		expect([fake.opens, fake.accessRequests]).toEqual([0, 0]);
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should report a missing folder when querying the permission finds nothing', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.queryError = new FolderMissingError();
+
+		await expect(context.catalog.open(id)).resolves.toEqual({
+			status: 'folder_missing',
+			name: 'loja',
+		});
+
+		expect([fake.opens, fake.availabilityChecks]).toEqual([0, 0]);
+	});
+
+	it('should remember the missing folder when requesting access finds nothing', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.granted = false;
+		fake.requestError = new FolderMissingError();
+		const reauthorization: ProjectReauthorization = await expiredOf(context.catalog, id);
+
+		await expect(reauthorization.confirm()).rejects.toBeInstanceOf(FolderMissingError);
+
+		await expect(context.catalog.open(id)).resolves.toEqual({
+			status: 'folder_missing',
+			name: 'loja',
+		});
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should forget the missing folder when a new one is released', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.granted = false;
+		fake.requestError = new FolderMissingError();
+		await expect((await expiredOf(context.catalog, id)).confirm()).rejects.toBeInstanceOf(
+			FolderMissingError,
+		);
+		const moved: FakeFolder = fakeFolder();
+		context.choose(moved);
+
+		await expect((await relinked(context.catalog, id)).confirm()).resolves.toBe(true);
+		moved.granted = false;
+
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
+			status: 'access_required',
+		});
+	});
+
+	it('should not mark the folder as missing when requesting access fails otherwise', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.granted = false;
+		fake.requestError = new Error('inesperado');
+
+		await expect((await expiredOf(context.catalog, id)).confirm()).rejects.toThrow(
+			'inesperado',
+		);
+
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
+			status: 'access_required',
+		});
+	});
+
+	it.each<['queryError' | 'availabilityError']>([['queryError'], ['availabilityError']])(
+		'should reject when the check fails with an unexpected %s',
+		async (field: 'queryError' | 'availabilityError') => {
+			const { context, fake, id }: Saved = await saved();
+			fake[field] = new Error('inesperado');
+
+			await expect(context.catalog.open(id)).rejects.toThrow('inesperado');
+		},
+	);
+
+	it('should offer to release access when the same folder is picked and the saved one is gone', async () => {
+		const { context, fake, id }: Saved = await saved();
+		fake.queryError = new FolderMissingError();
+		context.choose(fake);
+
+		await expect(context.catalog.pick()).resolves.toMatchObject({
+			status: 'access_required',
+			reauthorization: { id, name: 'loja' },
+		});
+	});
+});
+
+describe('createProjectCatalog relink', () => {
+	it('should open the picker before reading the storage', async () => {
+		const { context, id }: Saved = await saved();
+		context.choose(fakeFolder());
+		context.pick.mockClear();
+
+		const pending: Promise<RelinkResult> = context.catalog.relink(id);
+
+		expect(context.pick).toHaveBeenCalledOnce();
+		expect(context.get).not.toHaveBeenCalled();
+		await pending;
+	});
+
+	it('should change nothing when the picker is cancelled', async () => {
+		const { context, id }: Saved = await saved();
+		context.choose(null);
+
+		await expect(context.catalog.relink(id)).resolves.toEqual({ status: 'cancelled' });
+
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should refuse a folder not named .claude without calling anything on it', async () => {
+		const { context, id }: Saved = await saved();
+		const other: FakeFolder = fakeFolder({ 'agents/a.md': '' }, 'loja');
+		context.choose(other);
+
+		await expect(context.catalog.relink(id)).resolves.toEqual({
+			status: 'wrong_folder',
+			folderName: 'loja',
+		});
+
+		expect([other.accessRequests, other.opens, other.comparisons]).toEqual([0, 0, 0]);
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should refuse the global folder without reading, asking for write or saving', async () => {
+		const { context, id }: Saved = await saved();
+		const global: FakeFolder = fakeFolder({ 'history.jsonl': '{}\n' });
+		context.choose(global);
+
+		await expect(context.catalog.relink(id)).resolves.toEqual({ status: 'global_folder' });
+
+		expect(MARKER_CHECKS).toEqual(expect.arrayContaining(global.operations));
+		expect([global.accessRequests, global.comparisons]).toEqual([0, 0]);
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should refuse a folder that belongs to another project and name it', async () => {
+		const { context, id }: Saved = await saved();
+		const other: FakeFolder = fakeFolder();
+		await addProject(context, other, 'api');
+		const before: StoredRecord[] = stored(context);
+		context.set.mockClear();
+		context.choose(other);
+
+		await expect(context.catalog.relink(id)).resolves.toEqual({
+			status: 'other_project',
+			name: 'api',
+		});
+
+		expect(context.set).not.toHaveBeenCalled();
+		expect(stored(context)).toBe(before);
+	});
+
+	it('should replace only the folder of the project when access to the new one is granted', async () => {
+		const { context, id }: Saved = await saved();
+		const otherId: string = await addProject(context, fakeFolder(), 'api');
+		const moved: FakeFolder = fakeFolder({ 'agents/a.md': '', 'agents/b.md': '' });
+		context.set.mockClear();
+		context.choose(moved);
+
+		const reauthorization: ProjectReauthorization = await relinked(context.catalog, id);
+
+		expect(moved.accessRequests).toBe(0);
+		expect(context.set).not.toHaveBeenCalled();
+
+		const pending: Promise<boolean> = reauthorization.confirm();
+		expect(moved.accessRequests).toBe(1);
+		await expect(pending).resolves.toBe(true);
+
+		expect(stored(context).map(({ id, name }: StoredRecord) => [id, name])).toEqual([
+			[id, 'loja'],
+			[otherId, 'api'],
+		]);
+		expect(stored(context)[0]!.handle.fake).toBe(moved);
+		await expect(openReady(context.catalog, id)).resolves.toMatchObject({ agentCount: 2 });
+		expect(moved.writes).toEqual([]);
+	});
+
+	it('should accept the folder the project already has', async () => {
+		const { context, fake, id }: Saved = await saved();
+		context.choose(fake);
+
+		await expect(context.catalog.relink(id)).resolves.toMatchObject({
+			status: 'selected',
+			reauthorization: { id, name: 'loja' },
+		});
+	});
+
+	it('should save nothing when access to the new folder is denied', async () => {
+		const { context, id }: Saved = await saved();
+		const moved: FakeFolder = fakeFolder();
+		moved.allows = false;
+		context.choose(moved);
+
+		await expect((await relinked(context.catalog, id)).confirm()).resolves.toBe(false);
+
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should reject when the project is no longer saved', async () => {
+		const { context, id }: Saved = await saved();
+		await context.catalog.remove(id);
+		context.choose(fakeFolder());
+
+		await expect(context.catalog.relink(id)).rejects.toThrow('não está mais salvo');
+	});
+});
+
+describe('createProjectCatalog remove', () => {
+	it('should take only that project off the list without touching any folder', async () => {
+		const { context, fake, id }: Saved = await saved();
+		const other: FakeFolder = fakeFolder();
+		const otherId: string = await addProject(context, other, 'api');
+		fake.operations = [];
+		fake.accessRequests = 0;
+		fake.availabilityChecks = 0;
+
+		await context.catalog.remove(id);
+
+		await expect(context.catalog.list()).resolves.toEqual([{ id: otherId, name: 'api' }]);
+		expect(fake.operations).toEqual([]);
+		expect([fake.accessRequests, fake.availabilityChecks, fake.opens]).toEqual([0, 0, 0]);
+		await expect(fake.folder.readText('agents/alpha.md')).resolves.toBe('a');
+		await expect(context.catalog.open(id)).resolves.toEqual({ status: 'not_found' });
+	});
+
+	it('should forget the last project when that project is removed', async () => {
+		const { context, id }: Saved = await saved();
+		await context.catalog.markOpened(id);
+
+		await context.catalog.remove(id);
+
+		expect(context.values.has('lastProject')).toBe(false);
+		await expect(context.catalog.lastOpened()).resolves.toBeNull();
+	});
+
+	it('should keep the last project when another one is removed', async () => {
+		const { context, id }: Saved = await saved();
+		const otherId: string = await addProject(context, fakeFolder(), 'api');
+		await context.catalog.markOpened(otherId);
+
+		await context.catalog.remove(id);
+
+		expect(context.remove).not.toHaveBeenCalled();
+		await expect(context.catalog.lastOpened()).resolves.toBe(otherId);
+	});
+});
+
+describe('createProjectCatalog last opened project', () => {
+	it('should be unknown when no project was opened', async () => {
+		const { context }: Saved = await saved();
+
+		await expect(context.catalog.lastOpened()).resolves.toBeNull();
+	});
+
+	it('should be the project marked most recently', async () => {
+		const { context, id }: Saved = await saved();
+		const otherId: string = await addProject(context, fakeFolder(), 'api');
+
+		await context.catalog.markOpened(otherId);
+		await context.catalog.markOpened(id);
+
+		await expect(context.catalog.lastOpened()).resolves.toBe(id);
+	});
+
+	it('should not change when a project is opened without being marked', async () => {
+		const { context, id }: Saved = await saved();
+
+		await context.catalog.open(id);
+
+		expect(context.set).not.toHaveBeenCalled();
+		await expect(context.catalog.lastOpened()).resolves.toBeNull();
+	});
+
+	it('should ignore a project that is not saved', async () => {
+		const { context }: Saved = await saved();
+
+		await context.catalog.markOpened('nada');
+
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it.each([['nada'], [7], [{ id: 'a' }]])(
+		'should be unknown when the stored value is %j',
+		async (value: unknown) => {
+			const { context }: Saved = await saved();
+			context.values.set('lastProject', value);
+
+			await expect(context.catalog.lastOpened()).resolves.toBeNull();
+		},
+	);
 });

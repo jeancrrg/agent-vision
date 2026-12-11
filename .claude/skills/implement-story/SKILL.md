@@ -13,7 +13,7 @@ Quem executa: `tech-lead-agent`. Visão geral do fluxo em `TEAM.md`.
 - `git status` revisado; trabalho alheio não commitado é avisado ao usuário.
 
 ## Passos
-1. Ler a história e os RF, RN, RNF e ADR citados. Criar a branch `feature/phase-<fase>-<descricao>` (plano §8.9).
+1. Ler a história e os RF, RN, RNF e ADR citados. Usar a branch da fase `feature/phase-<fase>-<descricao>` (plano §8.9); criá-la só se a fase ainda não tem uma.
 2. Quebrar em tarefas com dono, arquivos e ordem.
 3. Contrato, camada, porta ou decisão afetada: consultar `architect-agent`.
 4. Núcleo: `integration-engineer-agent` implementa o contrato e `web-engineer-agent` o domínio, quando a história os muda.

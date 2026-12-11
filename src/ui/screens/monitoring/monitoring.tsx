@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router';
+import { useOutletContext } from 'react-router';
 import type {
 	ApplyResult,
 	ChangePlan,
@@ -10,12 +10,12 @@ import type {
 	MonitoringStatus,
 	PlanResult,
 } from '../../../application/install/types';
+import type { OpenedProject } from '../../../application/project-catalog';
 import { Button } from '../../kit/button/button';
 import { Card } from '../../kit/card/card';
 import { DiffView } from '../../kit/diff-view/diff-view';
 import { StateBadge, type BadgeState } from '../../kit/state-badge/state-badge';
 import { ProjectsContext } from '../../state/projects-context';
-import { type ProjectView, useProject } from '../../state/use-project';
 import { texts } from '../../texts';
 import { Screen } from '../screen/screen';
 import styles from './monitoring.module.css';
@@ -420,46 +420,15 @@ function MonitoringPanel({ installer }: { installer: MonitoringInstaller }): Rea
 	);
 }
 
-function ProjectMessage({ view }: { view: ProjectView }): React.JSX.Element | null {
-	switch (view.status) {
-		case 'loading':
-			return <p className={styles.muted}>{texts.projects.opening}</p>;
-		case 'error':
-			return (
-				<p role="alert" className={styles.alert}>
-					{texts.projects.genericError}
-				</p>
-			);
-		case 'access_required':
-			return <p role="alert">{texts.projects.accessRequired}</p>;
-		case 'not_found':
-			return <p className={styles.muted}>{texts.monitoring.noProject}</p>;
-		case 'ready':
-			return null;
-	}
-}
-
 export function Monitoring(): React.JSX.Element {
-	const { id = '' } = useParams();
+	const project: OpenedProject = useOutletContext<OpenedProject>();
 	const { demo } = useContext(ProjectsContext);
-	const view: ProjectView = useProject(id);
 
 	return (
 		<Screen title={texts.screens.monitoring}>
-			{view.status === 'ready' ? (
-				<>
-					<p>{texts.monitoring.project(view.project.name)}</p>
-					{demo ? <p className={styles.demo}>{texts.monitoring.demoNotice}</p> : null}
-					<MonitoringPanel key={id} installer={view.project.installer} />
-				</>
-			) : (
-				<>
-					<ProjectMessage view={view} />
-					{view.status === 'loading' ? null : (
-						<Link to="/">{texts.screens.backToProjects}</Link>
-					)}
-				</>
-			)}
+			<p>{texts.monitoring.project(project.name)}</p>
+			{demo ? <p className={styles.demo}>{texts.monitoring.demoNotice}</p> : null}
+			<MonitoringPanel key={project.id} installer={project.installer} />
 		</Screen>
 	);
 }

@@ -48,7 +48,26 @@ interface Texts {
 		wrongFolder: (folderName: string) => string;
 		globalFolder: string;
 		noAgents: (name: string) => string;
-		accessRequired: string;
+		missingFolder: string;
+		reauthorize: string;
+		expiredBadge: string;
+		expiredTitle: string;
+		expiredText: (name: string) => string;
+		missingBadge: string;
+		missingTitle: string;
+		missingText: (name: string) => string;
+		chooseAgain: string;
+		relinkTitle: string;
+		relinkQuestion: (name: string) => string;
+		otherProject: (name: string) => string;
+		remove: string;
+		removeQuestion: (name: string) => string;
+		confirmRemove: string;
+		errorBadge: string;
+		errorTitle: string;
+		retry: string;
+		notFoundTitle: string;
+		notFound: string;
 		accessTitle: string;
 		accessQuestion: (name: string) => string;
 		allowAccess: string;
@@ -57,6 +76,57 @@ interface Texts {
 	dialog: {
 		close: string;
 	};
+	live: {
+		loading: string;
+		unavailableTitle: string;
+		unavailable: string;
+		emptyTitle: string;
+		empty: string;
+		seeHistory: string;
+		errorTitle: string;
+		error: string;
+		retry: string;
+		bar: string;
+		project: string;
+		session: string;
+		sessionOption: (start: string) => string;
+		today: (time: string) => string;
+		activeCount: (count: number) => string;
+		callCount: (count: number) => string;
+		tokenCount: string;
+		noSignalCount: string;
+		team: string;
+		orchestrator: string;
+		mainSession: string;
+		waitingFor: (count: number) => string;
+		groups: Record<'running' | 'waiting' | 'no_signal' | 'done' | 'never_called', string>;
+		running: string;
+		noEnd: string;
+		finishedIn: (duration: string) => string;
+		neverCalled: string;
+		tree: string;
+		unknownCaller: string;
+		sequence: string;
+		noCalls: string;
+		request: (number: number) => string;
+		autoRequest: string;
+		unknownRequest: string;
+		noCallsInRequest: string;
+		parallel: string;
+		occurrence: (occurrence: number) => string;
+		nested: string;
+		calledBy: (caller: string) => string;
+		tokens: (total: string) => string;
+		tokensUnavailable: string;
+		detailsOf: string;
+		closeDetails: string;
+		tokenParts: Record<'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'total', string>;
+		started: (agent: string) => string;
+		finished: (agent: string) => string;
+		lostSignal: (agent: string) => string;
+		thousands: (value: string) => string;
+		millions: (value: string) => string;
+	};
 	diff: {
 		added: string;
 		removed: string;
@@ -64,7 +134,6 @@ interface Texts {
 	};
 	monitoring: {
 		project: (name: string) => string;
-		noProject: string;
 		demoNotice: string;
 		checking: string;
 		checkAgain: string;
@@ -176,7 +245,32 @@ export const texts: Texts = {
 			'Esta é a .claude global do seu usuário e não foi aceita. Nada dela foi aberto nem guardado. Escolha a pasta .claude que fica dentro do seu projeto.',
 		noAgents: (name: string) =>
 			`Nenhum agente encontrado em ${name}. Crie cada agente como um arquivo .md em .claude/agents/, dentro do seu projeto.`,
-		accessRequired: 'O acesso à pasta .claude deste projeto não está liberado neste navegador.',
+		missingFolder: 'pasta não encontrada',
+		reauthorize: 'Reautorizar',
+		expiredBadge: 'Acesso expirado',
+		expiredTitle: 'O navegador fechou o acesso à pasta',
+		expiredText: (name: string) =>
+			`A pasta .claude do projeto ${name} precisa ser autorizada de novo. É 1 clique.`,
+		missingBadge: 'Pasta não encontrada',
+		missingTitle: 'A pasta não está mais no lugar',
+		missingText: (name: string) =>
+			`A pasta .claude do projeto ${name} foi movida ou apagada. Escolha a pasta de novo ou remova o projeto da lista.`,
+		chooseAgain: 'Escolher a pasta de novo',
+		relinkTitle: 'Liberar acesso',
+		relinkQuestion: (name: string) =>
+			`A pasta escolhida passa a ser a do projeto ${name}. Libere o acesso para abri-lo.`,
+		otherProject: (name: string) =>
+			`Essa pasta já é do projeto ${name}. Escolha a pasta .claude do projeto que mudou de lugar.`,
+		remove: 'Remover projeto',
+		removeQuestion: (name: string) =>
+			`O projeto ${name} sai da lista deste navegador. Nenhum arquivo será apagado, e o monitoramento instalado continua no projeto.`,
+		confirmRemove: 'Remover da lista',
+		errorBadge: 'Erro de leitura',
+		errorTitle: 'Não foi possível abrir o projeto',
+		retry: 'Tentar de novo',
+		notFoundTitle: 'Nenhum escritório aberto',
+		notFound:
+			'Projeto não encontrado neste navegador. Volte para Projetos e escolha um projeto da lista.',
 		accessTitle: 'Liberar acesso',
 		accessQuestion: (name: string) =>
 			`O projeto ${name} já foi adicionado. Para abri-lo, libere o acesso à pasta .claude dele.`,
@@ -185,6 +279,71 @@ export const texts: Texts = {
 	},
 	dialog: {
 		close: 'Fechar',
+	},
+	live: {
+		loading: 'Carregando as sessões…',
+		unavailableTitle: 'Leitura ainda não disponível',
+		unavailable:
+			'Esta versão ainda não lê os eventos gravados pelo coletor. Nenhuma sessão aparece aqui, mesmo com o monitoramento instalado e o Claude Code trabalhando.',
+		emptyTitle: 'Luzes apagadas',
+		empty: 'Nenhuma sessão agora. Ela aparece sozinha quando o Claude Code começar.',
+		seeHistory: 'Ver histórico',
+		errorTitle: 'Não foi possível ler os eventos',
+		error: 'Os eventos do projeto sumiram ou estão bloqueados.',
+		retry: 'Tentar de novo',
+		bar: 'Resumo ao vivo',
+		project: 'Projeto',
+		session: 'Sessão',
+		sessionOption: (start: string) => `${start} · ao vivo`,
+		today: (time: string) => `hoje ${time}`,
+		activeCount: (count: number) => (count === 1 ? 'chamada ativa' : 'chamadas ativas'),
+		callCount: (count: number) => (count === 1 ? 'chamada' : 'chamadas'),
+		tokenCount: 'tokens',
+		noSignalCount: 'sem sinal',
+		team: 'Time',
+		orchestrator: 'Orquestrador',
+		mainSession: 'Sessão principal',
+		waitingFor: (count: number) =>
+			count === 1 ? 'Esperando 1 chamada' : `Esperando ${count} chamadas`,
+		groups: {
+			running: 'Ativos',
+			waiting: 'Aguardando',
+			no_signal: 'Sem sinal',
+			done: 'Concluídos',
+			never_called: 'Nunca chamados',
+		},
+		running: 'Em execução',
+		noEnd: 'Término não recebido',
+		finishedIn: (duration: string) => `Terminou em ${duration}`,
+		neverCalled: 'Não chamado nesta sessão',
+		tree: 'Árvore de chamadas',
+		unknownCaller: 'Chamador desconhecido',
+		sequence: 'Sequência de chamadas',
+		noCalls: 'Nenhum agente foi chamado nesta sessão.',
+		request: (number: number) => `Pedido ${number}`,
+		autoRequest: 'automático',
+		unknownRequest: 'Pedido não identificado',
+		noCallsInRequest: 'Nenhuma chamada.',
+		parallel: 'em paralelo',
+		occurrence: (occurrence: number) => `${occurrence}ª chamada`,
+		nested: 'aninhada',
+		calledBy: (caller: string) => `Chamado por ${caller}`,
+		tokens: (total: string) => `${total} tokens`,
+		tokensUnavailable: 'tokens indisponíveis',
+		detailsOf: 'Detalhes de ',
+		closeDetails: 'Fechar detalhes',
+		tokenParts: {
+			input: 'Tokens de entrada',
+			output: 'Tokens de saída',
+			cacheRead: 'Cache: leitura',
+			cacheWrite: 'Cache: escrita',
+			total: 'Total',
+		},
+		started: (agent: string) => `${agent} começou`,
+		finished: (agent: string) => `${agent} concluiu`,
+		lostSignal: (agent: string) => `${agent} está sem sinal`,
+		thousands: (value: string) => `${value} mil`,
+		millions: (value: string) => `${value} mi`,
 	},
 	diff: {
 		added: 'Linha adicionada:',
@@ -196,8 +355,6 @@ export const texts: Texts = {
 	},
 	monitoring: {
 		project: (name: string) => `Projeto ${name}. Nada é alterado sem a sua confirmação.`,
-		noProject:
-			'Projeto não encontrado neste navegador. Volte para Projetos e escolha um projeto da lista.',
 		demoNotice:
 			'Modo demonstração: nada é gravado em disco. As mudanças ficam só na memória desta aba.',
 		checking: 'Verificando o monitoramento…',

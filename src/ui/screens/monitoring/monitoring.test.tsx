@@ -464,18 +464,20 @@ describe('Monitoring of a saved project', () => {
 			list: () => Promise.resolve([]),
 			pick: () => Promise.resolve({ status: 'cancelled' }),
 			open: result,
+			relink: () => Promise.resolve({ status: 'cancelled' }),
+			remove: () => Promise.resolve(),
+			lastOpened: () => Promise.resolve(null),
+			markOpened: () => Promise.resolve(),
 		};
 		window.location.hash = '#/p/p1/monitoramento';
 		render(<App supported catalog={catalog} />);
 	}
 
-	it('should display a loading state without links while the project is opened', () => {
+	it('should display a loading state with a way back while the project is opened', () => {
 		openSaved(() => new Promise<OpenResult>(() => undefined));
 
-		expect(screen.getByText('Abrindo o projeto…')).toBeVisible();
-		expect(
-			screen.queryByRole('link', { name: 'Voltar para Projetos' }),
-		).not.toBeInTheDocument();
+		expect(screen.getByRole('status')).toHaveTextContent('Abrindo o projeto…');
+		expect(screen.getByRole('link', { name: 'Voltar para Projetos' })).toBeVisible();
 		noButton('Instalar');
 	});
 
@@ -497,7 +499,14 @@ describe('Monitoring of a saved project', () => {
 	});
 
 	it.each<[string, OpenResult]>([
-		['não está liberado neste navegador', { status: 'access_required' }],
+		[
+			'precisa ser autorizada de novo',
+			{
+				status: 'access_required',
+				reauthorization: { id: 'p1', name: 'loja', confirm: () => Promise.resolve(false) },
+			},
+		],
+		['foi movida ou apagada', { status: 'folder_missing', name: 'loja' }],
 		['Projeto não encontrado neste navegador', { status: 'not_found' }],
 	])(
 		'should display "%s" with a way back and no write action',

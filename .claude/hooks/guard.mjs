@@ -174,10 +174,33 @@ const segmentsOf = (command) => {
 	return segments;
 };
 
+const SAFE_PUSH =
+	/^\s*(cd [^;&|<>$`\n]+ && )?git push( -u| --set-upstream)? origin feature\/phase-([0-4]|5b?|[67])(-[a-z0-9]+){1,4}( 2>&1)?\s*$/;
+
+const PUBLISHES =
+	/\bgit(\.exe)?\b[\s\S]*\b(push|send-pack)\b|\bgh(\.exe)?\b[\s\S]*\b(merge|api)\b/i;
+
+const checkPublish = (agent, command) => {
+	const text = command.replace(/[\\`]\r?\n/g, '').replace(/["'`^]/g, '');
+	const forms = [text.replaceAll('\\', ''), text.replaceAll('\\', '/')];
+	if (!forms.some((form) => PUBLISHES.test(form))) {
+		return;
+	}
+	if (agent !== LEAD) {
+		deny(`Push e merge são só do ${LEAD}.`);
+	}
+	if (!SAFE_PUSH.test(command)) {
+		deny(
+			'Só é aceito "git push [-u] origin feature/phase-...". Push na master e merge de PR são proibidos.',
+		);
+	}
+	ask('Push exige aprovação do usuário para este push.');
+};
+
 const checkGit = (agent, args) => {
 	let index = 0;
 	while (args[index]?.startsWith('-')) {
-		index += args[index] === '-C' || args[index] === '-c' ? 2 : 1;
+		index += /^(-C|-c|--git-dir|--work-tree|--namespace)$/.test(args[index]) ? 2 : 1;
 	}
 	const subcommand = args[index];
 	const rest = args.slice(index + 1);
@@ -190,9 +213,6 @@ const checkGit = (agent, args) => {
 	}
 	if (agent !== LEAD) {
 		deny(`git ${subcommand} é só do ${LEAD}.`);
-	}
-	if (subcommand === 'push') {
-		ask('Push exige aprovação do usuário para este push.');
 	}
 };
 
@@ -230,6 +250,7 @@ const targetsOf = (name, args) => {
 };
 
 const checkCommand = (agent, root, cwd, command) => {
+	checkPublish(agent, command);
 	let base = cwd;
 	for (const { words, redirects } of segmentsOf(command)) {
 		const start = words.findIndex((word) => !/^\w+=/.test(word));
@@ -244,7 +265,7 @@ const checkCommand = (agent, root, cwd, command) => {
 			}
 		}
 		[...files, ...targetsOf(name, args)].forEach((file) => checkPath(agent, root, base, file));
-		if (name === 'git') {
+		if (/(^|\/)git(\.exe)?$/i.test(name)) {
 			checkGit(agent, args);
 		}
 		if (name === 'npm') {

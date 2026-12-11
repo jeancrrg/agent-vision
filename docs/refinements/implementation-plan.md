@@ -1,6 +1,6 @@
 # agent-vision: plano de implementação
 
-> Versão 2.14 · 2026-12-11 · Status: **aprovado**
+> Versão 2.16 · 2026-12-11 · Status: **aprovado**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
@@ -15,6 +15,8 @@
 > 2.11: pastas e arquivos de componente em minúsculo com traço (`state-badge`).
 > 2.12: instalação pela interface em pasta real sai dos critérios de saída da Fase 3 e entra nos da Fase 4, porque escolher a pasta é a US-01.
 > 2.14: só o `qa-engineer-agent` executa testes, e o revisor faz verificação estática; todo o time segue o design system (`docs/design/design-system.html`). Detalhe em `TEAM.md`; prevalece sobre o §8 no que divergir.
+> 2.16: a pedido do usuário, uma única branch por fase (§8.9).
+> 2.15: a pedido do usuário, a Fase 5 começa antes do fim da Fase 4, trazendo dela só a leitura mínima dos agentes (nome, modelo, cor e ícone). US-02 está num commit local com os testes não validados.
 
 ## 1. Documentos
 
@@ -100,6 +102,8 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Tela Ao vivo: lista de sessões, árvore em SVG, sequência por pedido com agentes ainda não chamados, duração em curso, tokens, "sem sinal".
 
 **Saída:** 100% de ramos em `projectSession`; RNF07 e RNF10 medidos no sandbox; jornada E5 no E2E com fixtures reproduzidas em tempo real.
+
+**Estado em 2026-12-11:** fatia F1 (domínio: `projectSession` e leitura de linhas) entregue, com 100% de ramos na projeção. Faltam sequência e árvore, leitor incremental, leitura mínima dos agentes, worker, telas e medições. Os `e2e` da US-02 não foram validados.
 
 ### Fase 5b: escritório virtual
 **Histórias:** US-23, US-24.
@@ -311,8 +315,8 @@ feature/phase-<fase>-<descricao>
 
 Exemplos: `feature/phase-0-spike`, `feature/phase-2-foundation`, `feature/phase-3-collector-events`, `feature/phase-5b-office-scene`, `feature/phase-7-accessibility-audit`.
 
-- Uma branch por história ou entrega; ela nasce da `master` atualizada. O número da história não entra no nome: vai no commit e no PR.
-- Correção rápida usa a fase em andamento.
+- Uma única branch por fase; ela nasce da `master` atualizada quando a fase começa e recebe, em commits separados, todas as histórias, entregas e correções rápidas da fase. `<descricao>` nomeia a fase. O número da história não entra no nome: vai no commit e no PR.
+- Só se cria outra branch quando a fase muda, ou com pedido do usuário.
 - Não existem outros prefixos (`fix/`, `chore/`, `hotfix/`); o tipo da mudança vai no Conventional Commit.
 - Trabalho pós-MVP precisa ganhar número de fase neste plano antes de ter branch.
 
@@ -321,7 +325,7 @@ Exemplos: `feature/phase-0-spike`, `feature/phase-2-foundation`, `feature/phase-
 **Quando:** somente depois de todo o MVP implementado e **aprovado pelo usuário**. Antes disso não há deploy, nem de prévia. Nenhum agente nem o CI publicam; quem executa os passos abaixo é o usuário (ADR-015).
 
 **Antes de começar**
-- Todas as fases concluídas, CI verde na `master` e roteiro §6 aprovado.
+- Todas as fases concluídas, CI verde no último PR mesclado na `master` e roteiro §6 aprovado.
 - Conta na Vercel (plano Hobby, uso não comercial) e Node 22.
 
 **Passos**

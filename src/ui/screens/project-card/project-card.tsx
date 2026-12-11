@@ -15,6 +15,7 @@ interface ProjectCardProps {
 function detailOf(view: ProjectView): string {
 	if (view.status === 'ready') return texts.projects.agentCount(view.project.agentCount);
 	if (view.status === 'access_required') return texts.projects.accessExpired;
+	if (view.status === 'folder_missing') return texts.projects.missingFolder;
 	if (view.status === 'loading') return texts.projects.checkingFolder;
 	return texts.projects.unreadableFolder;
 }

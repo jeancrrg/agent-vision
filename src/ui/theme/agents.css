@@ -1,0 +1,93 @@
+:root {
+	--sprite-agent-1: #6dddef;
+	--sprite-agent-2: #fcd99d;
+	--sprite-agent-3: #b38df6;
+	--sprite-agent-4: #d9f0aa;
+	--sprite-agent-5: #f79ac0;
+	--sprite-agent-6: #70a9f7;
+	--sprite-agent-7: #f8937f;
+	--sprite-agent-8: #98e5c9;
+	--sprite-agent-9: #e467e4;
+	--sprite-agent-10: #d5c592;
+	--sprite-agent-11: #8487f5;
+	--sprite-agent-12: #2ad964;
+	--sprite-agent-gold: #f2b83d;
+	--sprite-visor: #0c1120;
+	--sprite-mouth: #4b5468;
+	--sprite-neck: #b3bdd0;
+	--sprite-metal: #7c8599;
+	--sprite-waist: #19202f;
+}
+
+[data-agent-color='1'] {
+	--agent-color: var(--color-agent-1);
+	--sprite-base: var(--sprite-agent-1);
+}
+
+[data-agent-color='2'] {
+	--agent-color: var(--color-agent-2);
+	--sprite-base: var(--sprite-agent-2);
+}
+
+[data-agent-color='3'] {
+	--agent-color: var(--color-agent-3);
+	--sprite-base: var(--sprite-agent-3);
+}
+
+[data-agent-color='4'] {
+	--agent-color: var(--color-agent-4);
+	--sprite-base: var(--sprite-agent-4);
+}
+
+[data-agent-color='5'] {
+	--agent-color: var(--color-agent-5);
+	--sprite-base: var(--sprite-agent-5);
+}
+
+[data-agent-color='6'] {
+	--agent-color: var(--color-agent-6);
+	--sprite-base: var(--sprite-agent-6);
+}
+
+[data-agent-color='7'] {
+	--agent-color: var(--color-agent-7);
+	--sprite-base: var(--sprite-agent-7);
+}
+
+[data-agent-color='8'] {
+	--agent-color: var(--color-agent-8);
+	--sprite-base: var(--sprite-agent-8);
+}
+
+[data-agent-color='9'] {
+	--agent-color: var(--color-agent-9);
+	--sprite-base: var(--sprite-agent-9);
+}
+
+[data-agent-color='10'] {
+	--agent-color: var(--color-agent-10);
+	--sprite-base: var(--sprite-agent-10);
+}
+
+[data-agent-color='11'] {
+	--agent-color: var(--color-agent-11);
+	--sprite-base: var(--sprite-agent-11);
+}
+
+[data-agent-color='12'] {
+	--agent-color: var(--color-agent-12);
+	--sprite-base: var(--sprite-agent-12);
+}
+
+[data-agent-color='gold'] {
+	--agent-color: var(--color-gold);
+	--sprite-base: var(--sprite-agent-gold);
+}
+
+[data-agent-color] {
+	--sprite-body: color-mix(in srgb, var(--sprite-base), white 30%);
+	--sprite-light: color-mix(in srgb, var(--sprite-base), white 60%);
+	--sprite-shade: color-mix(in srgb, var(--sprite-base), black 40%);
+	--sprite-outline: color-mix(in srgb, var(--sprite-base), black 75%);
+	--sprite-eye: color-mix(in srgb, var(--sprite-base), white 84%);
+}

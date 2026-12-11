@@ -1,6 +1,11 @@
 # agent-vision: arquitetura
 
-> Versão 2.12 · 2026-12-11 · Status: **aprovado**
+> Versão 2.17 · 2026-12-11 · Status: **aprovado**
+> 2.17: porta `LiveFeed` (§4.1), formatos de `callSequence`, `callTree`, `callerOf` e `teamRoster` e "em paralelo" sem chamada "sem sinal" (§4.2), paralelos lado a lado na sequência (§4.5).
+> 2.16: chamada aberta antes de um `session_end` segue "sem sinal" e `agent_start` tardio reabre a chamada (§4.2, RN-05); parâmetro `limits` de `projectSession` (§4.2) e módulo `domain/event-lines.ts` (§4.1).
+> 2.15: decisões da Fase 5: modelo e reconstrução da sessão (§4.2), ciclo de leitura (§4.3, ADR-005), estado derivado (§4.4) e tela Ao vivo (§4.5).
+> 2.14: `FolderMissingError` em `hasAccess` e `requestAccess` quando a pasta foi movida (§4.7, §6, US-02).
+> 2.13: reabrir projeto, reautorizar, pasta não encontrada e remover da lista (§4.7, US-02).
 > 2.12: recusa da `.claude` global (§4.7, ADR-017) e arquivo que não é UTF-8 (§4.8, §5, §6).
 > 2.11: §4.7 descreve a reautorização de pasta salva sem acesso (`access_required`).
 > 2.10: porta `FolderPicker`, catálogo de projetos e fluxo de adição (§4.7).
@@ -130,7 +135,7 @@ src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
 │   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
-├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, Storage, Clock
+├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, LiveFeed, Storage, Clock
 ├── adapters/
 │   ├── fs-access/     # File System Access API (produção)
 │   ├── fs-memory/     # pasta em memória (testes e demonstração)
@@ -146,7 +151,28 @@ src/
 │   └── screens/       # telas por rota
 └── main.tsx           # composição: liga adaptadores às portas
 ```
+Em `domain/`, os tipos da sessão ficam em `session.ts` e a reconstrução em `project-session.ts` (nome exigido pelo limite de cobertura de RNF24).
+
+`domain/event-lines.ts` transforma os bytes lidos de um arquivo de eventos em eventos válidos: `readEventLines(bytes) → { events, rest, invalidLines, newerVersionLines }`. Só linhas terminadas em `\n` são processadas; `rest` são os bytes depois do último `\n`, que quem lê junta à leitura seguinte (§4.3). Linha em branco é ignorada. `newerVersionLines` conta as linhas com `v` maior que a versão do contrato conhecida pelo app (RN-11); `invalidLines`, as demais rejeitadas (UTF-8 inválido, JSON inválido ou fora do schema). Linha rejeitada não interrompe as outras (RNF12).
+
 Regra de dependência: `ui → application → domain`; `adapters` implementam `ports`; nada importa `ui` ou `adapters` de dentro de `domain`. Verificada por regra de lint (`eslint-plugin-boundaries`).
+
+A porta `LiveFeed` entrega à interface o time e as sessões já projetadas:
+```ts
+interface LiveSnapshot {
+	team: readonly string[];
+	sessions: readonly Session[];
+}
+
+type LiveUpdate = { status: 'ready'; snapshot: LiveSnapshot } | { status: 'error' };
+
+interface LiveFeed {
+	subscribe(listener: (update: LiveUpdate) => void): () => void;
+}
+```
+- `subscribe` devolve a função que cancela a assinatura. Cada atualização `ready` traz o snapshot completo; quem filtra as sessões em andamento é a interface. "Tentar de novo", após `error`, é assinar outra vez.
+- `application/live-feed.ts` reexporta os tipos para a interface, e `OpenedProject.live` (opcional) leva a porta até a tela; sem ele, a tela Ao vivo mostra indisponível.
+- Único adaptador até aqui: demonstração (`adapters/fs-memory/demo-live-feed.ts`), com eventos sintéticos projetados por `projectSession`, que emite ao assinar e a cada 2 s. A leitura de projeto real (§4.3) ainda não existe.
 
 ### 4.2 Modelo de domínio
 ```mermaid
@@ -158,16 +184,107 @@ classDiagram
   AgentCall "0..1" --> "*" AgentCall : chamou
 
   class Agent { name; description; model; tools[]; instructions; file; valid; error? }
-  class Session { id; startedAt; endedAt?; status: active|inactive|ended; tokensTotal }
-  class AgentCall { id; agentType; callerId?; description?; startedAt; endedAt?; status: running|done|no_signal; tokens? }
+  class Session { id; startedAt; lastEventAt; endedAt?; status: active|inactive|ended; requests[]; calls[]; orchestratorTokens?; tokensTotal }
+  class AgentCall { id; agentType; callerId?; requestId?; description?; startedAt; endedAt?; status: running|done|no_signal; tokens? }
   class Request { id; time; auto }
 ```
 
 Funções puras centrais (testes conforme ADR-012, com a cobertura de RNF24):
-- `projectSession(events[], now) → Session`: reconstrói a sessão aplicando RN-01 a RN-05.
+- `projectSession(events, now) → Session | null`: reconstrói a sessão aplicando RN-01 a RN-05; `null` sem eventos.
 - `callSequence(session) → SequenceItem[]`: chamadas em ordem de início, agrupadas por pedido (RF20).
-- `callTree(session) → TreeNode`: árvore de quem chamou quem, com o orquestrador na raiz (RF19).
+- `callTree(session) → CallTree`: árvore de quem chamou quem, a partir do orquestrador (RF19).
+- `callerOf(session, call) → Caller`: quem fez a chamada.
+- `teamRoster(session, team) → Roster`: situação de cada agente na sessão.
 - `summarize(sessions[], agents, period) → TeamSummary`: uso e tokens por agente, agentes nunca chamados (RF25).
+
+#### `projectSession`
+```ts
+function projectSession(
+	events: readonly AgentVisionEvent[],
+	now: Date,
+	limits?: SessionLimits,
+): Session | null;
+```
+`limits` é opcional: `{ noSignalMs, inactiveMs }`, por padrão 15 minutos (RN-05, limite configurável) e 30 minutos (RN-02).
+
+Recebe os eventos de uma sessão, já validados pelo contrato (linha inválida e versão desconhecida são tratadas antes, por `readEventLines`, §4.1). Não muta a entrada. Horários em `Session` são as cadeias ISO 8601 dos eventos, serializáveis entre o worker e a interface; durações não são guardadas.
+
+Preparação: descarta `id` repetido e ordena por `time`, desempatando por `id` (RNF12).
+
+Chamadas:
+- `AgentCall.id` é o `agentId`. Só há chamada com `agent_start` (RN-04); `agent_stop`, `agent_link` ou `agent_call` sem início não criam chamada.
+- `agentId` repetido: o início é o do primeiro `agent_start`; término e tokens, os do último `agent_stop`.
+- Reabertura: um `agent_start` posterior ao último `agent_stop` reabre a chamada, que mantém o primeiro início e fica sem `endedAt` e sem `tokens` até novo término. "Posterior" segue a ordem da preparação.
+- Dados do `agent_call` (`description`, `callerId`, `requestId`): pelo par do `agent_link` (`toolUseId` e `agentId`), aplicado antes da fila; sem ele, a `agent_call` pendente mais antiga do mesmo `agentType`, anterior ao início (§3). Vale o primeiro `agent_link` de cada `agentId`, e `agent_call` ligada a um `agentId` sai da fila.
+- `callerId`: `null` é o orquestrador; ausente quando nenhuma `agent_call` corresponde (chamador desconhecido).
+- `requestId`: `promptId` da `agent_call`; na falta, o do `agent_start`.
+- `tokens`: ausente enquanto não há término; `null` é "tokens indisponíveis".
+
+Pedidos: um por `request`, com `id` igual ao `promptId` (na falta, o `id` do evento) e a marca `auto` (RN-03).
+
+Estados, com `silêncio = now − lastEventAt` (horário do último evento da sessão):
+
+| Alvo | Estado | Condição, nesta ordem |
+|---|---|---|
+| Sessão | `ended` | há `session_end` sem `session_start` posterior |
+| Sessão | `inactive` | silêncio de `inactiveMs` ou mais (RN-02) |
+| Sessão | `active` | demais casos |
+| Chamada | `done` | fechada: tem `agent_stop` sem `agent_start` posterior, mesmo que o término chegue depois de "sem sinal" ou do `session_end` |
+| Chamada | `no_signal` | aberta e: há `session_end` posterior ao último `agent_start`, na hora, e continua assim se a sessão reabrir; ou sessão `ended` ou `inactive`; ou silêncio de `noSignalMs` ou mais (RN-05) |
+| Chamada | `running` | demais casos |
+
+Tokens da sessão: `orchestratorTokens` vem do último `turn_stop` com `tokens` preenchido (o valor é acumulado); `tokensTotal` soma, por categoria (RN-08), esse valor e os tokens conhecidos das chamadas.
+
+#### Visões da sessão
+```ts
+interface SequenceItem {
+	requestId?: string;
+	kind: 'user' | 'auto' | 'unknown';
+	number?: number;
+	time: string;
+	calls: SequenceCall[];
+}
+
+interface SequenceCall {
+	call: AgentCall;
+	position: number;
+	occurrence: number;
+	parallelGroup?: number;
+}
+
+interface CallTree {
+	orchestrated: TreeNode[];
+	unlinked: TreeNode[];
+}
+
+interface TreeNode {
+	call: AgentCall;
+	children: TreeNode[];
+}
+
+type Caller =
+	{ kind: 'orchestrator' } | { kind: 'agent'; agentType: string } | { kind: 'unknown' };
+
+interface Roster {
+	agents: RosterEntry[];
+	waitingFor: number;
+}
+
+interface RosterEntry {
+	agentType: string;
+	state: CallStatus | 'never_called';
+	lost: boolean;
+	call?: AgentCall;
+}
+```
+`callSequence`:
+- Há um item por pedido da sessão, mesmo sem chamadas; `number` conta só os pedidos `user`. Chamada cujo `requestId` não corresponde a um pedido vai para um item `unknown`, um por `requestId` (as sem `requestId` ficam juntas), com o horário da primeira. Itens em ordem de `time`.
+- `position` é a ordem de início da chamada na sessão; `occurrence`, a ordem entre as do mesmo `agentType`.
+- "Em paralelo": mesmo chamador, mesmo pedido e intervalos sobrepostos (chamada sem término segue aberta). Fica de fora a chamada "sem sinal" (decisão aprovada pelo usuário) e a de chamador ou pedido desconhecido. A sobreposição encadeia: o grupo reúne as chamadas que se sobrepõem em sequência. `parallelGroup` numera os grupos de duas ou mais; nas demais fica ausente.
+
+`callTree`: `orchestrated` são as chamadas com `callerId` `null`; `unlinked`, as de chamador desconhecido ou não encontrado entre as iniciadas antes. As chamadas feitas por qualquer uma delas ficam em `children`. Irmãos em ordem de início.
+
+`teamRoster`: `agents` reúne o time e, depois, os agentes chamados que não estão nele. `call` é a chamada `running` mais recente ou, sem nenhuma, a última iniciada, e dá o `state`; sem chamada, `never_called`. `lost` indica que alguma chamada do agente está "sem sinal". `waitingFor` conta as chamadas `running` feitas pelo orquestrador.
 
 ### 4.3 Leitura e atualização
 ```mermaid
@@ -183,8 +300,10 @@ sequenceDiagram
   W->>W: parse, dedup por id, projetar sessões
   W-->>UI: snapshot (time, sessões)
   loop a cada 2 s com aba visível
-    W->>FS: getFile() → tamanho e lastModified
+    W->>FS: listar events/
+    W->>FS: getFile() dos arquivos novos e ativos (inativos: a cada 10 s)
     W->>FS: lê bytes novos (se houver)
+    W->>W: reprojeta com o horário atual
     W-->>UI: patch das sessões afetadas
   end
   W->>DB: salva offsets e projeções (com debounce)
@@ -193,11 +312,14 @@ sequenceDiagram
 - Uma linha sem `\n` final fica guardada até a próxima leitura.
 - Agentes são relidos quando `lastModified` muda.
 - O cache invalida sozinho se o arquivo encolher (apagado ou truncado).
+- Arquivo ativo é o de sessão `active`; os demais são inativos (ADR-005).
+- "Sem sinal" e "inativa" dependem só do tempo: o ciclo reavalia o estado mesmo sem bytes novos, e o cache não congela estados.
 
 ### 4.4 Estado na interface
 - **Zustand** com um store por área: `projects`, `team`, `sessions`, `ui`. Cada store é criado quando houver estado compartilhado entre componentes.
 - O worker é a fonte de verdade dos dados derivados; o store só recebe snapshots e patches.
 - Seleções e filtros vão na URL (hash), para permitir voltar e compartilhar a tela no modo apresentação.
+- A duração em curso é calculada na interface, a partir de `startedAt` e do relógio; não entra no snapshot nem no store.
 
 ### 4.5 Telas
 | Rota | Tela | RFs |
@@ -211,12 +333,18 @@ sequenceDiagram
 | `#/p/:id/monitoramento` | Instalar, atualizar, remover, diagnóstico | RF10–RF13, RF28 |
 | `?apresentacao=1` | Modo apresentação em qualquer rota | RF27 |
 
+Ao vivo na Fase 5: árvore e sequência ocupam o centro da tela até a cena entrar, na Fase 5b (ADR-016). A lista lateral do time entra; o feed "Atividade" não.
+
+Na sequência, a ordem de início prevalece: chamadas do mesmo `parallelGroup` ficam lado a lado só quando são consecutivas. Separadas por outra chamada, ficam cada uma no seu lugar, ainda com a marca "em paralelo".
+
 ### 4.6 Interface visual
 Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`design-plan.md`](../design/design-plan.md).
 
 ### 4.7 Projetos
 A porta `FolderPicker` isola o seletor e a permissão; nenhum tipo do navegador sai de `adapters/`:
 ```ts
+class FolderMissingError extends Error {}
+
 interface FolderPicker {
 	pick(): Promise<FolderGrant | null>;
 	restore(handle: unknown): FolderGrant | null;
@@ -228,10 +356,11 @@ interface FolderGrant {
 	isSameFolder(other: FolderGrant): Promise<boolean>;
 	hasAccess(): Promise<boolean>;
 	requestAccess(): Promise<boolean>;
+	isAvailable(): Promise<boolean>;
 	open(): ProjectFolder;
 }
 ```
-`handle` é opaco: serve só para persistir (e, depois, transferir ao worker). `hasAccess` e `requestAccess` referem-se a leitura e escrita.
+`handle` é opaco: serve só para persistir (e, depois, transferir ao worker). `hasAccess` e `requestAccess` referem-se a leitura e escrita: devolvem `false` se o acesso é negado e podem rejeitar com `FolderMissingError` se a pasta foi movida ou apagada (no `fs-access`, `NotFoundError` ou `TypeMismatchError`). `application/project-catalog.ts` reexporta o erro para a interface.
 
 Adicionar (RF01, ADR-017), nesta ordem:
 1. `pick` abre o seletor só com leitura; cancelamento ou recusa devolve `null`.
@@ -239,13 +368,49 @@ Adicionar (RF01, ADR-017), nesta ordem:
    - Pasta global (ADR-017): `open` e, na raiz, só `exists` de `.credentials.json`, `history.jsonl` e `projects`. Havendo qualquer um, recusa (`global_folder`), antes de consultar os projetos salvos, de `requestAccess` e de gravar. Nenhuma outra operação é feita na pasta. Erro em `exists` não aceita a pasta.
 3. Pasta já salva (`isSameFolder`, sobre `isSameEntry`):
    - com acesso (`hasAccess`): devolve `existing` e abre o projeto salvo;
-   - sem acesso: devolve `access_required` com `id`, `name` e `confirm`. A tela pede um clique de confirmação ("Liberar acesso"); `confirm` chama `requestAccess` como primeira operação assíncrona. Concedida: o handle recém-escolhido substitui o handle salvo daquele projeto, e os demais registros não mudam. Negada ou cancelada: nada muda.
+   - sem acesso, ou com o handle salvo rejeitando com `FolderMissingError`: devolve `access_required` com `id`, `name` e `confirm`. A tela pede um clique de confirmação ("Liberar acesso"); `confirm` chama `requestAccess` como primeira operação assíncrona. Concedida: o handle recém-escolhido substitui o handle salvo daquele projeto, e os demais registros não mudam. Negada ou cancelada: nada muda.
 4. Pasta nova: o usuário informa o nome; no clique de confirmação, `requestAccess` pede a escrita, como primeira operação assíncrona. Negada ou cancelada: nada é salvo.
 5. Pasta nova: grava o registro `{ id, name, handle }`.
 
 `application/project-catalog.ts` é o único acesso da interface aos projetos. Os registros ficam na chave `projects` da porta `Storage`, implementada em `adapters/indexeddb/`. O modo demonstração não usa catálogo, seletor nem IndexedDB. A validação de caminho relativo (RNF31) fica em `domain/` e é usada por `fs-access` e `fs-memory`.
 
 Nas recusas (`wrong_folder` e `global_folder`), o navegador já concedeu a leitura da pasta antes da conferência; o app não lê o conteúdo nem guarda o handle. `ProjectFolder.exists(path)` responde se há uma entrada, arquivo ou pasta, naquele caminho, sem abrir o arquivo nem listar a pasta.
+
+Reabrir (RF02, US-02):
+```ts
+type OpenResult =
+	| { status: 'ready'; project: OpenedProject }
+	| { status: 'access_required'; reauthorization: ProjectReauthorization }
+	| { status: 'folder_missing'; name: string }
+	| { status: 'not_found' };
+
+type RelinkResult =
+	| { status: 'selected'; reauthorization: ProjectReauthorization }
+	| { status: 'wrong_folder'; folderName: string }
+	| { status: 'global_folder' }
+	| { status: 'other_project'; name: string }
+	| { status: 'cancelled' };
+
+interface ProjectCatalog {
+	list(): Promise<ProjectEntry[]>;
+	pick(): Promise<PickResult>;
+	open(id: string): Promise<OpenResult>;
+	relink(id: string): Promise<RelinkResult>;
+	remove(id: string): Promise<void>;
+	lastOpened(): Promise<string | null>;
+	markOpened(id: string): Promise<void>;
+}
+```
+- `open` confere, nesta ordem: registro (`not_found`), `hasAccess` (`access_required`) e `isAvailable` (`folder_missing`). `open` não muda o último projeto, porque os cartões da lista também o chamam.
+- `FolderMissingError` em `hasAccess` faz `open` devolver `folder_missing`. Se for `requestAccess` que rejeita, no clique em "Reautorizar", o catálogo guarda o id em memória (não persiste), `confirm` repassa o erro e a tela reabre o projeto: `open` devolve `folder_missing`, mesmo que `hasAccess` responda `false`, e a tela mostra pasta não encontrada. Um `confirm` concedido esquece o id.
+- `reauthorization.confirm` chama `requestAccess` como primeira operação assíncrona do clique; o handle já foi restaurado por `open`.
+- `isAvailable` avança uma única entrada na raiz da `.claude` e descarta o resultado, sem guardar nomes. `NotFoundError` ou `TypeMismatchError` significa pasta movida ou apagada; uma `.claude` vazia ou sem `agents/` continua disponível.
+- `relink` chama `pick` como primeira operação assíncrona do clique e aplica as mesmas recusas da adição. Pasta de outro projeto salvo devolve `other_project`. Em `selected`, `confirm` pede a escrita e substitui o handle daquele registro, mantendo `id` e nome. O navegador não permite provar que é o mesmo repositório; vale a escolha do usuário.
+- `remove` apaga o registro e, se for o caso, o último projeto, sem acessar a pasta. A tela confirma antes e avisa que nenhum arquivo é apagado.
+- `markOpened` grava a chave `lastProject` na porta `Storage`, só para id salvo. Quem chama é a porta de entrada das rotas `/p/:id` (§4.5). `lastOpened` devolve `null` se o id não está mais na lista.
+- O redirecionamento acontece uma vez por carga do app, em `main.tsx`, antes de montar o roteador, e só quando o endereço é a raiz (`''`, `#` ou `#/`): `history.replaceState` para o último projeto. Voltar à lista dentro do app não redireciona. Falha na leitura abre a lista.
+
+As rotas `/p/:id` passam por um componente comum (`ui/screens/project-gate/`), que abre o projeto, mostra carregando, "Acesso expirado" com "Reautorizar", pasta não encontrada com "Escolher a pasta de novo" e "Remover projeto", ou projeto inexistente, e só então monta a tela, entregando o `OpenedProject` pelo contexto do roteador. O cartão da lista mostra o mesmo estado em texto, sem botões próprios.
 
 ### 4.8 Leitura de texto
 Regravar um arquivo lido com substituição de bytes inválidos o corrompe. Por isso, em `ProjectFolder`:
@@ -331,7 +496,8 @@ Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 
 ## 6. Tratamento de erros
 | Situação | Comportamento |
 |---|---|
-| Permissão da pasta perdida | Banner "Reautorizar" com um clique; leitura pausada |
+| Permissão da pasta perdida | "Acesso expirado" e "Reautorizar" com um clique (§4.7); leitura pausada |
+| Pasta movida ou apagada | Aviso com "Escolher a pasta de novo" e "Remover projeto"; se só for percebido ao clicar em "Reautorizar", o clique leva a esse aviso (§4.7) |
 | `settings.json` com JSON inválido ou formato inesperado em `hooks` | Instalação e remoção bloqueadas com o erro e a linha; nada é gravado |
 | `settings.json` que não é UTF-8 | Instalação e remoção bloqueadas com mensagem própria; nada é gravado; "Verificar de novo" |
 | Pasta `.claude` global escolhida | Recusada com mensagem própria; nada é salvo (§4.7) |
