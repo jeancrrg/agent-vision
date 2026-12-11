@@ -13,7 +13,7 @@ import {
 } from './application/project-catalog';
 import { App } from './ui/shell/app/app';
 import { DEMO_PROJECT_ID } from './ui/state/projects-context';
-import { hasDirectoryPicker, isDemoMode } from './ui/support';
+import { hasDirectoryPicker, isDemoMode, resumeHash } from './ui/support';
 import './ui/theme';
 import collector from '../generated/collector.mjs?raw';
 
@@ -39,6 +39,10 @@ const catalog: ProjectCatalog | undefined =
 				collector,
 			})
 		: undefined;
+
+const lastId: string | null = catalog ? await catalog.lastOpened().catch((): null => null) : null;
+const resume: string | null = resumeHash(window.location.hash, lastId);
+if (resume !== null) window.history.replaceState(null, '', resume);
 
 createRoot(container).render(
 	<StrictMode>

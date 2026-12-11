@@ -48,7 +48,26 @@ interface Texts {
 		wrongFolder: (folderName: string) => string;
 		globalFolder: string;
 		noAgents: (name: string) => string;
-		accessRequired: string;
+		missingFolder: string;
+		reauthorize: string;
+		expiredBadge: string;
+		expiredTitle: string;
+		expiredText: (name: string) => string;
+		missingBadge: string;
+		missingTitle: string;
+		missingText: (name: string) => string;
+		chooseAgain: string;
+		relinkTitle: string;
+		relinkQuestion: (name: string) => string;
+		otherProject: (name: string) => string;
+		remove: string;
+		removeQuestion: (name: string) => string;
+		confirmRemove: string;
+		errorBadge: string;
+		errorTitle: string;
+		retry: string;
+		notFoundTitle: string;
+		notFound: string;
 		accessTitle: string;
 		accessQuestion: (name: string) => string;
 		allowAccess: string;
@@ -64,7 +83,6 @@ interface Texts {
 	};
 	monitoring: {
 		project: (name: string) => string;
-		noProject: string;
 		demoNotice: string;
 		checking: string;
 		checkAgain: string;
@@ -176,7 +194,32 @@ export const texts: Texts = {
 			'Esta é a .claude global do seu usuário e não foi aceita. Nada dela foi aberto nem guardado. Escolha a pasta .claude que fica dentro do seu projeto.',
 		noAgents: (name: string) =>
 			`Nenhum agente encontrado em ${name}. Crie cada agente como um arquivo .md em .claude/agents/, dentro do seu projeto.`,
-		accessRequired: 'O acesso à pasta .claude deste projeto não está liberado neste navegador.',
+		missingFolder: 'pasta não encontrada',
+		reauthorize: 'Reautorizar',
+		expiredBadge: 'Acesso expirado',
+		expiredTitle: 'O navegador fechou o acesso à pasta',
+		expiredText: (name: string) =>
+			`A pasta .claude do projeto ${name} precisa ser autorizada de novo. É 1 clique.`,
+		missingBadge: 'Pasta não encontrada',
+		missingTitle: 'A pasta não está mais no lugar',
+		missingText: (name: string) =>
+			`A pasta .claude do projeto ${name} foi movida ou apagada. Escolha a pasta de novo ou remova o projeto da lista.`,
+		chooseAgain: 'Escolher a pasta de novo',
+		relinkTitle: 'Liberar acesso',
+		relinkQuestion: (name: string) =>
+			`A pasta escolhida passa a ser a do projeto ${name}. Libere o acesso para abri-lo.`,
+		otherProject: (name: string) =>
+			`Essa pasta já é do projeto ${name}. Escolha a pasta .claude do projeto que mudou de lugar.`,
+		remove: 'Remover projeto',
+		removeQuestion: (name: string) =>
+			`O projeto ${name} sai da lista deste navegador. Nenhum arquivo será apagado, e o monitoramento instalado continua no projeto.`,
+		confirmRemove: 'Remover da lista',
+		errorBadge: 'Erro de leitura',
+		errorTitle: 'Não foi possível abrir o projeto',
+		retry: 'Tentar de novo',
+		notFoundTitle: 'Nenhum escritório aberto',
+		notFound:
+			'Projeto não encontrado neste navegador. Volte para Projetos e escolha um projeto da lista.',
 		accessTitle: 'Liberar acesso',
 		accessQuestion: (name: string) =>
 			`O projeto ${name} já foi adicionado. Para abri-lo, libere o acesso à pasta .claude dele.`,
@@ -196,8 +239,6 @@ export const texts: Texts = {
 	},
 	monitoring: {
 		project: (name: string) => `Projeto ${name}. Nada é alterado sem a sua confirmação.`,
-		noProject:
-			'Projeto não encontrado neste navegador. Volte para Projetos e escolha um projeto da lista.',
 		demoNotice:
 			'Modo demonstração: nada é gravado em disco. As mudanças ficam só na memória desta aba.',
 		checking: 'Verificando o monitoramento…',

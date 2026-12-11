@@ -17,7 +17,15 @@ const project: OpenedProject = {
 };
 
 function catalogOpening(open: ProjectCatalog['open']): ProjectCatalog {
-	return { list: vi.fn(), pick: vi.fn(), open };
+	return {
+		list: vi.fn(),
+		pick: vi.fn(),
+		open,
+		relink: vi.fn(),
+		remove: vi.fn(),
+		lastOpened: vi.fn(),
+		markOpened: vi.fn(),
+	};
 }
 
 function show(value: ProjectsValue, badge?: string): HTMLElement {
@@ -57,7 +65,14 @@ describe('ProjectCard', () => {
 	});
 
 	it.each<[string, OpenResult]>([
-		['permissão da pasta expirou', { status: 'access_required' }],
+		[
+			'permissão da pasta expirou',
+			{
+				status: 'access_required',
+				reauthorization: { id: 'a/b', name: 'loja', confirm: vi.fn() },
+			},
+		],
+		['pasta não encontrada', { status: 'folder_missing', name: 'loja' }],
 		['não foi possível ler a pasta', { status: 'not_found' }],
 	])(
 		'should display "%s" when the project cannot be opened',
@@ -65,6 +80,8 @@ describe('ProjectCard', () => {
 			show(resolving(result));
 
 			expect(await screen.findByText(text)).toBeVisible();
+			expect(screen.queryByRole('button')).not.toBeInTheDocument();
+			expect(screen.getByRole('link', { name: 'Configurar monitoramento' })).toBeVisible();
 		},
 	);
 

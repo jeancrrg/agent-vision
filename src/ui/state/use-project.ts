@@ -6,10 +6,11 @@ export type ProjectView = { status: 'loading' } | { status: 'error' } | OpenResu
 
 interface Loaded {
 	id: string;
+	attempt: number;
 	view: ProjectView;
 }
 
-export function useProject(id: string): ProjectView {
+export function useProject(id: string, attempt: number = 0): ProjectView {
 	const { catalog, demo } = useContext(ProjectsContext);
 	const [loaded, setLoaded] = useState<Loaded | null>(null);
 
@@ -17,15 +18,15 @@ export function useProject(id: string): ProjectView {
 		if (demo || !catalog) return;
 		let active: boolean = true;
 		const settle = (view: ProjectView): void => {
-			if (active) setLoaded({ id, view });
+			if (active) setLoaded({ id, attempt, view });
 		};
 		catalog.open(id).then(settle, () => settle({ status: 'error' }));
 		return () => {
 			active = false;
 		};
-	}, [catalog, demo, id]);
+	}, [catalog, demo, id, attempt]);
 
 	if (demo?.id === id) return { status: 'ready', project: demo };
 	if (!catalog) return { status: 'not_found' };
-	return loaded?.id === id ? loaded.view : { status: 'loading' };
+	return loaded?.id === id && loaded.attempt === attempt ? loaded.view : { status: 'loading' };
 }

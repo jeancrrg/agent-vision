@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import type { FolderGrant, FolderPicker } from '../../ports/folder-picker';
+import { FolderMissingError, type FolderGrant, type FolderPicker } from '../../ports/folder-picker';
 import { createFsAccessFolderPicker } from './fs-access-folder-picker';
 
 class FakeHandle {
@@ -14,6 +14,14 @@ class FakeHandle {
 		readonly name: string,
 		readonly entry: string = name,
 	) {}
+
+	next: Mock<() => Promise<IteratorResult<unknown>>> = vi.fn(() =>
+		Promise.resolve({ done: false, value: 'agents' }),
+	);
+
+	values(): { next(): Promise<IteratorResult<unknown>> } {
+		return { next: this.next };
+	}
 
 	isSameEntry(other: FakeHandle): Promise<boolean> {
 		return Promise.resolve(other.entry === this.entry);
@@ -112,6 +120,52 @@ describe('createFsAccessFolderPicker', () => {
 		);
 		await expect(grant.isSameFolder({ ...grant, handle: 'outro' })).resolves.toBe(false);
 	});
+
+	it.each([
+		['has entries', { done: false, value: 'agents' }],
+		['is empty', { done: true, value: undefined }],
+	])(
+		'should report the folder as available after a single step when it %s',
+		async (_case: string, result: IteratorResult<unknown>) => {
+			const handle: FakeHandle = new FakeHandle('.claude');
+			handle.next.mockResolvedValue(result);
+
+			await expect(grantFor(handle).isAvailable()).resolves.toBe(true);
+
+			expect(handle.next).toHaveBeenCalledOnce();
+		},
+	);
+
+	it.each(['NotFoundError', 'TypeMismatchError'])(
+		'should report the folder as unavailable when listing fails with %s',
+		async (name: string) => {
+			const handle: FakeHandle = new FakeHandle('.claude');
+			handle.next.mockRejectedValue(new DOMException('sumiu', name));
+
+			await expect(grantFor(handle).isAvailable()).resolves.toBe(false);
+		},
+	);
+
+	it('should propagate an unexpected listing failure', async () => {
+		const handle: FakeHandle = new FakeHandle('.claude');
+		handle.next.mockRejectedValue(new DOMException('travado', 'NotReadableError'));
+
+		await expect(grantFor(handle).isAvailable()).rejects.toThrow('travado');
+	});
+
+	it.each(['NotFoundError', 'TypeMismatchError'])(
+		'should report a missing folder when a permission call fails with %s',
+		async (name: string) => {
+			const handle: FakeHandle = new FakeHandle('.claude');
+			handle.queryPermission.mockRejectedValue(new DOMException('sumiu', name));
+			handle.requestPermission.mockRejectedValue(new DOMException('sumiu', name));
+
+			await expect(grantFor(handle).hasAccess()).rejects.toBeInstanceOf(FolderMissingError);
+			await expect(grantFor(handle).requestAccess()).rejects.toBeInstanceOf(
+				FolderMissingError,
+			);
+		},
+	);
 
 	it('should open a project folder named after the handle', () => {
 		expect(grantFor(new FakeHandle('.claude')).open().name).toBe('.claude');

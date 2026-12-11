@@ -1,6 +1,8 @@
 # agent-vision: arquitetura
 
-> Versão 2.12 · 2026-12-11 · Status: **aprovado**
+> Versão 2.14 · 2026-12-11 · Status: **aprovado**
+> 2.14: `FolderMissingError` em `hasAccess` e `requestAccess` quando a pasta foi movida (§4.7, §6, US-02).
+> 2.13: reabrir projeto, reautorizar, pasta não encontrada e remover da lista (§4.7, US-02).
 > 2.12: recusa da `.claude` global (§4.7, ADR-017) e arquivo que não é UTF-8 (§4.8, §5, §6).
 > 2.11: §4.7 descreve a reautorização de pasta salva sem acesso (`access_required`).
 > 2.10: porta `FolderPicker`, catálogo de projetos e fluxo de adição (§4.7).
@@ -217,6 +219,8 @@ Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), t
 ### 4.7 Projetos
 A porta `FolderPicker` isola o seletor e a permissão; nenhum tipo do navegador sai de `adapters/`:
 ```ts
+class FolderMissingError extends Error {}
+
 interface FolderPicker {
 	pick(): Promise<FolderGrant | null>;
 	restore(handle: unknown): FolderGrant | null;
@@ -228,10 +232,11 @@ interface FolderGrant {
 	isSameFolder(other: FolderGrant): Promise<boolean>;
 	hasAccess(): Promise<boolean>;
 	requestAccess(): Promise<boolean>;
+	isAvailable(): Promise<boolean>;
 	open(): ProjectFolder;
 }
 ```
-`handle` é opaco: serve só para persistir (e, depois, transferir ao worker). `hasAccess` e `requestAccess` referem-se a leitura e escrita.
+`handle` é opaco: serve só para persistir (e, depois, transferir ao worker). `hasAccess` e `requestAccess` referem-se a leitura e escrita: devolvem `false` se o acesso é negado e podem rejeitar com `FolderMissingError` se a pasta foi movida ou apagada (no `fs-access`, `NotFoundError` ou `TypeMismatchError`). `application/project-catalog.ts` reexporta o erro para a interface.
 
 Adicionar (RF01, ADR-017), nesta ordem:
 1. `pick` abre o seletor só com leitura; cancelamento ou recusa devolve `null`.
@@ -239,13 +244,49 @@ Adicionar (RF01, ADR-017), nesta ordem:
    - Pasta global (ADR-017): `open` e, na raiz, só `exists` de `.credentials.json`, `history.jsonl` e `projects`. Havendo qualquer um, recusa (`global_folder`), antes de consultar os projetos salvos, de `requestAccess` e de gravar. Nenhuma outra operação é feita na pasta. Erro em `exists` não aceita a pasta.
 3. Pasta já salva (`isSameFolder`, sobre `isSameEntry`):
    - com acesso (`hasAccess`): devolve `existing` e abre o projeto salvo;
-   - sem acesso: devolve `access_required` com `id`, `name` e `confirm`. A tela pede um clique de confirmação ("Liberar acesso"); `confirm` chama `requestAccess` como primeira operação assíncrona. Concedida: o handle recém-escolhido substitui o handle salvo daquele projeto, e os demais registros não mudam. Negada ou cancelada: nada muda.
+   - sem acesso, ou com o handle salvo rejeitando com `FolderMissingError`: devolve `access_required` com `id`, `name` e `confirm`. A tela pede um clique de confirmação ("Liberar acesso"); `confirm` chama `requestAccess` como primeira operação assíncrona. Concedida: o handle recém-escolhido substitui o handle salvo daquele projeto, e os demais registros não mudam. Negada ou cancelada: nada muda.
 4. Pasta nova: o usuário informa o nome; no clique de confirmação, `requestAccess` pede a escrita, como primeira operação assíncrona. Negada ou cancelada: nada é salvo.
 5. Pasta nova: grava o registro `{ id, name, handle }`.
 
 `application/project-catalog.ts` é o único acesso da interface aos projetos. Os registros ficam na chave `projects` da porta `Storage`, implementada em `adapters/indexeddb/`. O modo demonstração não usa catálogo, seletor nem IndexedDB. A validação de caminho relativo (RNF31) fica em `domain/` e é usada por `fs-access` e `fs-memory`.
 
 Nas recusas (`wrong_folder` e `global_folder`), o navegador já concedeu a leitura da pasta antes da conferência; o app não lê o conteúdo nem guarda o handle. `ProjectFolder.exists(path)` responde se há uma entrada, arquivo ou pasta, naquele caminho, sem abrir o arquivo nem listar a pasta.
+
+Reabrir (RF02, US-02):
+```ts
+type OpenResult =
+	| { status: 'ready'; project: OpenedProject }
+	| { status: 'access_required'; reauthorization: ProjectReauthorization }
+	| { status: 'folder_missing'; name: string }
+	| { status: 'not_found' };
+
+type RelinkResult =
+	| { status: 'selected'; reauthorization: ProjectReauthorization }
+	| { status: 'wrong_folder'; folderName: string }
+	| { status: 'global_folder' }
+	| { status: 'other_project'; name: string }
+	| { status: 'cancelled' };
+
+interface ProjectCatalog {
+	list(): Promise<ProjectEntry[]>;
+	pick(): Promise<PickResult>;
+	open(id: string): Promise<OpenResult>;
+	relink(id: string): Promise<RelinkResult>;
+	remove(id: string): Promise<void>;
+	lastOpened(): Promise<string | null>;
+	markOpened(id: string): Promise<void>;
+}
+```
+- `open` confere, nesta ordem: registro (`not_found`), `hasAccess` (`access_required`) e `isAvailable` (`folder_missing`). `open` não muda o último projeto, porque os cartões da lista também o chamam.
+- `FolderMissingError` em `hasAccess` faz `open` devolver `folder_missing`. Se for `requestAccess` que rejeita, no clique em "Reautorizar", o catálogo guarda o id em memória (não persiste), `confirm` repassa o erro e a tela reabre o projeto: `open` devolve `folder_missing`, mesmo que `hasAccess` responda `false`, e a tela mostra pasta não encontrada. Um `confirm` concedido esquece o id.
+- `reauthorization.confirm` chama `requestAccess` como primeira operação assíncrona do clique; o handle já foi restaurado por `open`.
+- `isAvailable` avança uma única entrada na raiz da `.claude` e descarta o resultado, sem guardar nomes. `NotFoundError` ou `TypeMismatchError` significa pasta movida ou apagada; uma `.claude` vazia ou sem `agents/` continua disponível.
+- `relink` chama `pick` como primeira operação assíncrona do clique e aplica as mesmas recusas da adição. Pasta de outro projeto salvo devolve `other_project`. Em `selected`, `confirm` pede a escrita e substitui o handle daquele registro, mantendo `id` e nome. O navegador não permite provar que é o mesmo repositório; vale a escolha do usuário.
+- `remove` apaga o registro e, se for o caso, o último projeto, sem acessar a pasta. A tela confirma antes e avisa que nenhum arquivo é apagado.
+- `markOpened` grava a chave `lastProject` na porta `Storage`, só para id salvo. Quem chama é a porta de entrada das rotas `/p/:id` (§4.5). `lastOpened` devolve `null` se o id não está mais na lista.
+- O redirecionamento acontece uma vez por carga do app, em `main.tsx`, antes de montar o roteador, e só quando o endereço é a raiz (`''`, `#` ou `#/`): `history.replaceState` para o último projeto. Voltar à lista dentro do app não redireciona. Falha na leitura abre a lista.
+
+As rotas `/p/:id` passam por um componente comum (`ui/screens/project-gate/`), que abre o projeto, mostra carregando, "Acesso expirado" com "Reautorizar", pasta não encontrada com "Escolher a pasta de novo" e "Remover projeto", ou projeto inexistente, e só então monta a tela, entregando o `OpenedProject` pelo contexto do roteador. O cartão da lista mostra o mesmo estado em texto, sem botões próprios.
 
 ### 4.8 Leitura de texto
 Regravar um arquivo lido com substituição de bytes inválidos o corrompe. Por isso, em `ProjectFolder`:
@@ -331,7 +372,8 @@ Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 
 ## 6. Tratamento de erros
 | Situação | Comportamento |
 |---|---|
-| Permissão da pasta perdida | Banner "Reautorizar" com um clique; leitura pausada |
+| Permissão da pasta perdida | "Acesso expirado" e "Reautorizar" com um clique (§4.7); leitura pausada |
+| Pasta movida ou apagada | Aviso com "Escolher a pasta de novo" e "Remover projeto"; se só for percebido ao clicar em "Reautorizar", o clique leva a esse aviso (§4.7) |
 | `settings.json` com JSON inválido ou formato inesperado em `hooks` | Instalação e remoção bloqueadas com o erro e a linha; nada é gravado |
 | `settings.json` que não é UTF-8 | Instalação e remoção bloqueadas com mensagem própria; nada é gravado; "Verificar de novo" |
 | Pasta `.claude` global escolhida | Recusada com mensagem própria; nada é salvo (§4.7) |

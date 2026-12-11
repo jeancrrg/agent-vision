@@ -1,25 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { hasDirectoryPicker, isDemoMode } from './support';
+import { resumeHash } from './support';
 
-describe('hasDirectoryPicker', () => {
-	it('should return true when showDirectoryPicker exists', () => {
-		expect(hasDirectoryPicker({ showDirectoryPicker: () => undefined })).toBe(true);
+describe('resumeHash', () => {
+	it.each(['', '#', '#/'])(
+		'should point to the last project when the address is the root "%s"',
+		(hash: string) => {
+			expect(resumeHash(hash, 'p1')).toBe('#/p/p1/monitoramento');
+		},
+	);
+
+	it('should encode the project id', () => {
+		expect(resumeHash('', 'a/b c')).toBe('#/p/a%2Fb%20c/monitoramento');
 	});
 
-	it('should return false when the function is missing', () => {
-		expect(hasDirectoryPicker({})).toBe(false);
-		expect(hasDirectoryPicker({ showDirectoryPicker: undefined })).toBe(false);
-	});
-});
+	it.each(['', '#', '#/'])(
+		'should keep the address "%s" when there is no last project',
+		(hash: string) => {
+			expect(resumeHash(hash, null)).toBeNull();
+		},
+	);
 
-describe('isDemoMode', () => {
-	it.each([
-		['?demo=1', true],
-		['?x=y&demo=1', true],
-		['', false],
-		['?demo=0', false],
-		['?demo', false],
-	])('should resolve demo mode for query "%s" as %s', (search: string, expected: boolean) => {
-		expect(isDemoMode(search)).toBe(expected);
-	});
+	it.each(['#/p/p2/time', '#/p/p1/monitoramento', '#/nao-existe', '#//'])(
+		'should keep the address "%s" when it is not the root',
+		(hash: string) => {
+			expect(resumeHash(hash, 'p1')).toBeNull();
+		},
+	);
 });
