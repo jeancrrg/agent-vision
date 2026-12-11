@@ -1,6 +1,8 @@
 # agent-vision: arquitetura
 
-> Versão 2.14 · 2026-12-11 · Status: **aprovado**
+> Versão 2.16 · 2026-12-11 · Status: **aprovado**
+> 2.16: chamada aberta antes de um `session_end` segue "sem sinal" e `agent_start` tardio reabre a chamada (§4.2, RN-05); parâmetro `limits` de `projectSession` (§4.2) e módulo `domain/event-lines.ts` (§4.1).
+> 2.15: decisões da Fase 5: modelo e reconstrução da sessão (§4.2), ciclo de leitura (§4.3, ADR-005), estado derivado (§4.4) e tela Ao vivo (§4.5).
 > 2.14: `FolderMissingError` em `hasAccess` e `requestAccess` quando a pasta foi movida (§4.7, §6, US-02).
 > 2.13: reabrir projeto, reautorizar, pasta não encontrada e remover da lista (§4.7, US-02).
 > 2.12: recusa da `.claude` global (§4.7, ADR-017) e arquivo que não é UTF-8 (§4.8, §5, §6).
@@ -148,6 +150,10 @@ src/
 │   └── screens/       # telas por rota
 └── main.tsx           # composição: liga adaptadores às portas
 ```
+Em `domain/`, os tipos da sessão ficam em `session.ts` e a reconstrução em `project-session.ts` (nome exigido pelo limite de cobertura de RNF24).
+
+`domain/event-lines.ts` transforma os bytes lidos de um arquivo de eventos em eventos válidos: `readEventLines(bytes) → { events, rest, invalidLines, newerVersionLines }`. Só linhas terminadas em `\n` são processadas; `rest` são os bytes depois do último `\n`, que quem lê junta à leitura seguinte (§4.3). Linha em branco é ignorada. `newerVersionLines` conta as linhas com `v` maior que a versão do contrato conhecida pelo app (RN-11); `invalidLines`, as demais rejeitadas (UTF-8 inválido, JSON inválido ou fora do schema). Linha rejeitada não interrompe as outras (RNF12).
+
 Regra de dependência: `ui → application → domain`; `adapters` implementam `ports`; nada importa `ui` ou `adapters` de dentro de `domain`. Verificada por regra de lint (`eslint-plugin-boundaries`).
 
 ### 4.2 Modelo de domínio
@@ -160,16 +166,54 @@ classDiagram
   AgentCall "0..1" --> "*" AgentCall : chamou
 
   class Agent { name; description; model; tools[]; instructions; file; valid; error? }
-  class Session { id; startedAt; endedAt?; status: active|inactive|ended; tokensTotal }
-  class AgentCall { id; agentType; callerId?; description?; startedAt; endedAt?; status: running|done|no_signal; tokens? }
+  class Session { id; startedAt; lastEventAt; endedAt?; status: active|inactive|ended; requests[]; calls[]; orchestratorTokens?; tokensTotal }
+  class AgentCall { id; agentType; callerId?; requestId?; description?; startedAt; endedAt?; status: running|done|no_signal; tokens? }
   class Request { id; time; auto }
 ```
 
 Funções puras centrais (testes conforme ADR-012, com a cobertura de RNF24):
-- `projectSession(events[], now) → Session`: reconstrói a sessão aplicando RN-01 a RN-05.
-- `callSequence(session) → SequenceItem[]`: chamadas em ordem de início, agrupadas por pedido (RF20).
+- `projectSession(events, now) → Session | null`: reconstrói a sessão aplicando RN-01 a RN-05; `null` sem eventos.
+- `callSequence(session) → SequenceItem[]`: chamadas em ordem de início, agrupadas por pedido (RF20). Duas chamadas estão "em paralelo" quando têm o mesmo chamador, o mesmo pedido e intervalos sobrepostos.
 - `callTree(session) → TreeNode`: árvore de quem chamou quem, com o orquestrador na raiz (RF19).
 - `summarize(sessions[], agents, period) → TeamSummary`: uso e tokens por agente, agentes nunca chamados (RF25).
+
+#### `projectSession`
+```ts
+function projectSession(
+	events: readonly AgentVisionEvent[],
+	now: Date,
+	limits?: SessionLimits,
+): Session | null;
+```
+`limits` é opcional: `{ noSignalMs, inactiveMs }`, por padrão 15 minutos (RN-05, limite configurável) e 30 minutos (RN-02).
+
+Recebe os eventos de uma sessão, já validados pelo contrato (linha inválida e versão desconhecida são tratadas antes, por `readEventLines`, §4.1). Não muta a entrada. Horários em `Session` são as cadeias ISO 8601 dos eventos, serializáveis entre o worker e a interface; durações não são guardadas.
+
+Preparação: descarta `id` repetido e ordena por `time`, desempatando por `id` (RNF12).
+
+Chamadas:
+- `AgentCall.id` é o `agentId`. Só há chamada com `agent_start` (RN-04); `agent_stop`, `agent_link` ou `agent_call` sem início não criam chamada.
+- `agentId` repetido: o início é o do primeiro `agent_start`; término e tokens, os do último `agent_stop`.
+- Reabertura: um `agent_start` posterior ao último `agent_stop` reabre a chamada, que mantém o primeiro início e fica sem `endedAt` e sem `tokens` até novo término. "Posterior" segue a ordem da preparação.
+- Dados do `agent_call` (`description`, `callerId`, `requestId`): pelo par do `agent_link` (`toolUseId` e `agentId`), aplicado antes da fila; sem ele, a `agent_call` pendente mais antiga do mesmo `agentType`, anterior ao início (§3). Vale o primeiro `agent_link` de cada `agentId`, e `agent_call` ligada a um `agentId` sai da fila.
+- `callerId`: `null` é o orquestrador; ausente quando nenhuma `agent_call` corresponde (chamador desconhecido).
+- `requestId`: `promptId` da `agent_call`; na falta, o do `agent_start`.
+- `tokens`: ausente enquanto não há término; `null` é "tokens indisponíveis".
+
+Pedidos: um por `request`, com `id` igual ao `promptId` (na falta, o `id` do evento) e a marca `auto` (RN-03).
+
+Estados, com `silêncio = now − lastEventAt` (horário do último evento da sessão):
+
+| Alvo | Estado | Condição, nesta ordem |
+|---|---|---|
+| Sessão | `ended` | há `session_end` sem `session_start` posterior |
+| Sessão | `inactive` | silêncio de `inactiveMs` ou mais (RN-02) |
+| Sessão | `active` | demais casos |
+| Chamada | `done` | fechada: tem `agent_stop` sem `agent_start` posterior, mesmo que o término chegue depois de "sem sinal" ou do `session_end` |
+| Chamada | `no_signal` | aberta e: há `session_end` posterior ao último `agent_start`, na hora, e continua assim se a sessão reabrir; ou sessão `ended` ou `inactive`; ou silêncio de `noSignalMs` ou mais (RN-05) |
+| Chamada | `running` | demais casos |
+
+Tokens da sessão: `orchestratorTokens` vem do último `turn_stop` com `tokens` preenchido (o valor é acumulado); `tokensTotal` soma, por categoria (RN-08), esse valor e os tokens conhecidos das chamadas.
 
 ### 4.3 Leitura e atualização
 ```mermaid
@@ -185,8 +229,10 @@ sequenceDiagram
   W->>W: parse, dedup por id, projetar sessões
   W-->>UI: snapshot (time, sessões)
   loop a cada 2 s com aba visível
-    W->>FS: getFile() → tamanho e lastModified
+    W->>FS: listar events/
+    W->>FS: getFile() dos arquivos novos e ativos (inativos: a cada 10 s)
     W->>FS: lê bytes novos (se houver)
+    W->>W: reprojeta com o horário atual
     W-->>UI: patch das sessões afetadas
   end
   W->>DB: salva offsets e projeções (com debounce)
@@ -195,11 +241,14 @@ sequenceDiagram
 - Uma linha sem `\n` final fica guardada até a próxima leitura.
 - Agentes são relidos quando `lastModified` muda.
 - O cache invalida sozinho se o arquivo encolher (apagado ou truncado).
+- Arquivo ativo é o de sessão `active`; os demais são inativos (ADR-005).
+- "Sem sinal" e "inativa" dependem só do tempo: o ciclo reavalia o estado mesmo sem bytes novos, e o cache não congela estados.
 
 ### 4.4 Estado na interface
 - **Zustand** com um store por área: `projects`, `team`, `sessions`, `ui`. Cada store é criado quando houver estado compartilhado entre componentes.
 - O worker é a fonte de verdade dos dados derivados; o store só recebe snapshots e patches.
 - Seleções e filtros vão na URL (hash), para permitir voltar e compartilhar a tela no modo apresentação.
+- A duração em curso é calculada na interface, a partir de `startedAt` e do relógio; não entra no snapshot nem no store.
 
 ### 4.5 Telas
 | Rota | Tela | RFs |
@@ -212,6 +261,8 @@ sequenceDiagram
 | `#/p/:id/resumo` | Resumo do time | RF25 |
 | `#/p/:id/monitoramento` | Instalar, atualizar, remover, diagnóstico | RF10–RF13, RF28 |
 | `?apresentacao=1` | Modo apresentação em qualquer rota | RF27 |
+
+Ao vivo na Fase 5: árvore e sequência ocupam o centro da tela até a cena entrar, na Fase 5b (ADR-016). A lista lateral do time entra; o feed "Atividade" não.
 
 ### 4.6 Interface visual
 Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`design-plan.md`](../design/design-plan.md).

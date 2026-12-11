@@ -1,6 +1,6 @@
 # agent-vision: plano de implementação
 
-> Versão 2.14 · 2026-12-11 · Status: **aprovado**
+> Versão 2.15 · 2026-12-11 · Status: **aprovado**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
@@ -15,6 +15,7 @@
 > 2.11: pastas e arquivos de componente em minúsculo com traço (`state-badge`).
 > 2.12: instalação pela interface em pasta real sai dos critérios de saída da Fase 3 e entra nos da Fase 4, porque escolher a pasta é a US-01.
 > 2.14: só o `qa-engineer-agent` executa testes, e o revisor faz verificação estática; todo o time segue o design system (`docs/design/design-system.html`). Detalhe em `TEAM.md`; prevalece sobre o §8 no que divergir.
+> 2.15: a pedido do usuário, a Fase 5 começa antes do fim da Fase 4, trazendo dela só a leitura mínima dos agentes (nome, modelo, cor e ícone). US-02 está num commit local com os testes não validados.
 
 ## 1. Documentos
 
@@ -100,6 +101,8 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Tela Ao vivo: lista de sessões, árvore em SVG, sequência por pedido com agentes ainda não chamados, duração em curso, tokens, "sem sinal".
 
 **Saída:** 100% de ramos em `projectSession`; RNF07 e RNF10 medidos no sandbox; jornada E5 no E2E com fixtures reproduzidas em tempo real.
+
+**Estado em 2026-12-11:** fatia F1 (domínio: `projectSession` e leitura de linhas) entregue, com 100% de ramos na projeção. Faltam sequência e árvore, leitor incremental, leitura mínima dos agentes, worker, telas e medições. Os `e2e` da US-02 não foram validados.
 
 ### Fase 5b: escritório virtual
 **Histórias:** US-23, US-24.

@@ -90,7 +90,7 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | Pasta / arquivo | Conteúdo |
 |---|---|
 | `src/main.tsx` | ponto de entrada do React |
-| `src/domain/` | regras puras: `folder-path.ts` (validação de caminho relativo) e `utf8-text.ts` (decodificação UTF-8 estrita) |
+| `src/domain/` | regras puras: `folder-path.ts` (validação de caminho relativo), `utf8-text.ts` (decodificação UTF-8 estrita), `session.ts` e `project-session.ts` (projeção da sessão) e `event-lines.ts` (linhas de evento) |
 | `src/ports/` | interfaces: `clock.ts`, `event-source.ts`, `folder-picker.ts`, `project-folder.ts`, `storage.ts` |
 | `src/adapters/fs-memory/` | implementação de `project-folder` em memória e projeto de demonstração (`demo-project.ts`) |
 | `src/adapters/fs-access/` | seletor de pasta e `project-folder` sobre a File System Access API |

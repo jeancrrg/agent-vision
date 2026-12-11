@@ -1,6 +1,8 @@
 # agent-vision: especificação de requisitos
 
-> Versão 2.8 · 2026-12-11 · Status: **aprovado**
+> Versão 2.10 · 2026-12-11 · Status: **aprovado**
+> 2.10: RN-05 mantém "sem sinal" quando a sessão encerrada reabre; RNF07 ganha exceção para sessão inativa que volta a escrever.
+> 2.9: RN-05 passa a cobrir a sessão encerrada com chamada aberta.
 > Arquitetura em [`architecture.md`](architecture.md), plano em [`implementation-plan.md`](implementation-plan.md), decisões em [`adr/`](../adr/), histórias em [`user-stories/`](../user-stories/).
 > Documento escrito do zero. Não usa código, telas nem times de agentes de outros projetos como referência.
 > 2.1: fluxo esperado e aderência saíram do MVP. Quem confere se o orquestrador chamou os agentes certos é o próprio usuário, olhando a visualização.
@@ -145,7 +147,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | ID | Requisito | Meta |
 |---|---|---|
 | RNF06 | Tempo do coletor por evento | p95 < 150 ms sem cálculo de tokens; < 1 s com cálculo (transcript de até 20 MB) |
-| RNF07 | Atraso entre o evento e a tela | ≤ 3 s (p95) com a aba visível |
+| RNF07 | Atraso entre o evento e a tela | ≤ 3 s (p95) com a aba visível. Exceção: sessão inativa que volta a escrever pode levar até 10 s |
 | RNF08 | Abrir um projeto com 500 sessões no histórico | Primeira tela em < 2 s com cache; < 6 s sem cache |
 | RNF09 | Leitura incremental | Relê só os bytes novos de cada arquivo; pausa a leitura com a aba oculta |
 | RNF10 | Interface responsiva | Nenhuma tarefa > 50 ms no thread principal durante a leitura (processamento em Web Worker) |
@@ -198,7 +200,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | **RN-02** Fim de sessão | A sessão termina com o evento `session_end`. Sem ele, passa a "inativa" depois de 30 minutos sem eventos e sem chamadas ativas. O evento `turn_stop` **não** encerra a sessão, porque agentes em segundo plano podem terminar depois dele |
 | **RN-03** Pedido do usuário | Conta como pedido todo `request` com `auto: false`. Pedidos gerados pelo próprio Claude Code (ex.: aviso de fim de agente em segundo plano) são gravados com `auto: true`, aparecem discretos na sequência e não entram na contagem de pedidos |
 | **RN-04** Chamada válida | Uma chamada só existe se houver `agent_start` com tipo de agente preenchido. `agent_stop` sem início correspondente é descartado (agentes internos do Claude Code) |
-| **RN-05** Sem sinal | Chamada com `agent_start` e sem `agent_stop` fica "sem sinal" quando a sessão fica inativa ou quando passam 15 minutos sem nenhum evento da sessão. Se o término chegar depois, o estado volta a "concluída". O limite é configurável |
+| **RN-05** Sem sinal | Chamada com `agent_start` e sem `agent_stop` fica "sem sinal" quando a sessão fica inativa ou quando passam 15 minutos sem nenhum evento da sessão. Se o término chegar depois, o estado volta a "concluída". O limite é configurável. Chamada aberta em sessão encerrada (`session_end`) fica "sem sinal" na hora, e a chamada aberta anterior a um `session_end` continua "sem sinal" mesmo que a sessão reabra |
 | **RN-06** Orquestrador | A sessão principal aparece com o nome de exibição definido pelo usuário para o projeto (RF09), salvo no navegador; sem definição, "Orquestrador" |
 | **RN-07** Campos permitidos | O coletor grava apenas: versão, id do evento, horário, origem, sessão, tipo do evento, id e tipo do agente, id do chamador, descrição curta da chamada (até 200 caracteres), modelo, tokens, marca `tokensPending` (cálculo não concluído), id do pedido, id da chamada de ferramenta, marca `auto`, motivo de início/fim de sessão e versão do coletor. Todo o resto é descartado antes de gravar |
 | **RN-08** Tokens | Tokens de uma chamada = soma do uso das mensagens do transcript do agente, contando cada mensagem (`message.id`) uma vez. Tokens do orquestrador = mesmo cálculo no transcript principal, sem os subagentes. Entrada, saída, leitura e escrita de cache aparecem separadas |
