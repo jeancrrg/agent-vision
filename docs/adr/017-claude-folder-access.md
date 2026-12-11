@@ -28,3 +28,31 @@ Para contar tokens (RF15, RN-08), o coletor lê o transcript indicado pelo hook,
 - (−) No Linux o seletor pode esconder pastas iniciadas por ponto; a interface precisa orientar (Ctrl+H).
 - (−) O nome do projeto passa a ser digitado.
 - (−) Os eventos ficam dentro de `.claude`, junto da configuração do Claude Code.
+
+## Revisão 2026-12-11: recusa da `.claude` global
+Decisão do usuário, após a revisão de segurança da US-01. Complementa a decisão acima, que só conferia o nome da pasta, e a `~/.claude` tem o mesmo nome.
+
+### Motivo
+- Os hooks gravados no `settings.json` global valem para todos os repositórios. Como o comando aponta para `${CLAUDE_PROJECT_DIR}/.claude/agent-vision/collector.mjs`, o Claude Code executaria o `collector.mjs` que houvesse em qualquer repositório aberto, inclusive de terceiros.
+- A permissão da pasta alcançaria as credenciais e os transcripts de todos os projetos.
+
+### Decisão
+- Na escolha da pasta, depois de conferir o nome e antes de salvar ou pedir escrita, o app verifica na raiz da pasta escolhida só a existência de `.credentials.json`, `history.jsonl` e `projects`. Nada é aberto, lido nem listado.
+- Havendo qualquer um deles, arquivo ou pasta, a escolha é recusada como pasta global. Nada é salvo e a escrita não é pedida.
+- Se a verificação falhar, a pasta não é aceita.
+
+### Limite do navegador
+Ao escolher uma pasta errada (outro nome ou a global), o navegador já concedeu a leitura dela antes de o app poder conferir. O app não lê o conteúdo nem guarda o handle; o limite, nesse intervalo, é imposto pelo código, não pelo navegador.
+
+### Alternativas consideradas
+| Alternativa | Por que não |
+|---|---|
+| Conferir o caminho da pasta | O navegador não informa o caminho nem a pasta pai |
+| Só orientar no texto da tela | Não impede o erro, que tem efeito em todos os repositórios |
+| Ler o conteúdo dos arquivos para identificar a pasta | Leria credenciais; a existência basta |
+
+### Consequências
+- (+) Uma `.claude` global já usada não é salva nem recebe hooks.
+- (−) É uma heurística: uma `.claude` global que ainda não tenha nenhuma das três entradas é aceita.
+- (−) Uma `.claude` de projeto que contenha uma entrada com um desses nomes é recusada.
+- (−) A conferência vale na escolha; projeto salvo antes desta revisão não é conferido de novo.

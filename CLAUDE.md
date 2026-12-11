@@ -68,7 +68,7 @@ agent-vision/
 ├── index.html                  página única do app
 ├── src/                        SPA React e código compartilhado
 │   ├── ui/ · application/ · ports/ · adapters/ · main.tsx
-│   ├── domain/                 regras puras, ainda não criada (Fase 3)
+│   ├── domain/                 regras puras
 │   ├── contract/               contrato de eventos v1
 │   └── collector/              coletor Node.js, sem dependências
 ├── e2e/                        Playwright e axe
@@ -90,22 +90,24 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | Pasta / arquivo | Conteúdo |
 |---|---|
 | `src/main.tsx` | ponto de entrada do React |
-| `src/domain/` | regras puras; ainda não criada (Fase 3). Já coberta pela configuração do ESLint e do Vitest |
-| `src/ports/` | interfaces: `clock.ts`, `event-source.ts`, `project-folder.ts`, `storage.ts` |
+| `src/domain/` | regras puras: `folder-path.ts` (validação de caminho relativo) e `utf8-text.ts` (decodificação UTF-8 estrita) |
+| `src/ports/` | interfaces: `clock.ts`, `event-source.ts`, `folder-picker.ts`, `project-folder.ts`, `storage.ts` |
 | `src/adapters/fs-memory/` | implementação de `project-folder` em memória e projeto de demonstração (`demo-project.ts`) |
-| `src/application/` | casos de uso: `describe-project.ts` lista agentes da pasta `.claude` |
+| `src/adapters/fs-access/` | seletor de pasta e `project-folder` sobre a File System Access API |
+| `src/adapters/indexeddb/` | implementação de `storage` no IndexedDB |
+| `src/application/` | casos de uso: `project-catalog.ts` (adicionar e abrir projetos), `describe-project.ts` (conta agentes), `install/` (monitoramento) |
 | `src/contract/` | contrato dos eventos v1: `event.ts` (tipos e schema Zod), `version.ts` (sem dependências, usado pelo coletor), `event.schema.json` |
 | `src/collector/` | coletor Node.js sem dependências: `main.ts` (entrada), `run.ts`, `normalize.ts` (campos permitidos), `tokens.ts`, `paths.ts` (contenção de escrita), `log.ts`, `ulid.ts` |
 | `src/ui/shell/` | casca do app: `app.tsx` (rotas e navegador sem suporte), `layout.tsx` (cabeçalho, navegação, tema), `brand.tsx`, `routes.tsx` |
-| `src/ui/screens/` | telas: `projects` (modo demonstração), `not-found`, `unsupported-browser`, `screen` (moldura comum) |
-| `src/ui/kit/` | componentes base: `button`, `card`, `dialog`, `state-badge`, `table`, `tabs`, `icons` |
-| `src/ui/state/` | `ui-store.ts` (Zustand: tema e estado de tela) e `demo-context.ts` |
+| `src/ui/screens/` | telas: `projects`, `project-card`, `monitoring`, `not-found`, `unsupported-browser`, `screen` (moldura comum) |
+| `src/ui/kit/` | componentes base: `button`, `card`, `dialog`, `diff-view`, `state-badge`, `table`, `tabs`, `icons` |
+| `src/ui/state/` | `ui-store.ts` (Zustand: tema e estado de tela), `projects-context.ts` e `use-project.ts` |
 | `src/ui/theme/` | `colors.css` (cores e sombras, claro e escuro), `typography.css`, `base.css` (espaços, raios, tamanhos, foco, movimento e reset), `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL), `index.ts`, `colors.test.ts` (contraste WCAG) |
-| `src/ui/assets/` | `logo.svg` e `closed-office.svg`, empacotados |
+| `src/ui/assets/` | `logo.svg`, `closed-office.svg` e `office-building.svg`, empacotados |
 | `src/ui/texts.ts` | textos da interface |
 | `src/ui/support.ts` | detecção de navegador com suporte e de modo demonstração |
 | `src/ui/csp.test.ts` | teste da CSP do build |
-| `e2e/` | Playwright: `demo`, `headers`, `app-shell`, `unsupported-browser`, `collector-events`, `collector-failures`, `collector-timing` (roda sozinho, depois dos demais), `agent-tokens`; `support.ts` e `collector-harness.ts` com utilitários |
+| `e2e/` | Playwright: `demo`, `headers`, `app-shell`, `unsupported-browser`, `projects`, `monitoring-*`, `collector-events`, `collector-failures`, `collector-timing` (roda sozinho, depois dos demais), `agent-tokens`; `support.ts` e arquivos `*-harness.ts` com utilitários |
 | `fixtures/hooks/win32/` | cinco transcrições sintéticas de hooks (`s1` a `s5`), sem dados reais |
 | `fixtures/transcripts/` | transcripts sintéticos para o cálculo de tokens |
 | `scripts/build-collector.mjs` | empacota o coletor em `generated/collector.mjs` com esbuild |
@@ -126,10 +128,10 @@ Testes `*.test.ts(x)` ficam ao lado do código que testam. Estilo de componente 
 Se `npm` não estiver no PATH, rodar o binário de cada ferramenta em `node_modules` e declarar que a verificação ficou `NÃO VALIDADO`.
 
 ## Estado
-Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3 em andamento: US-12 e US-13 (contrato e coletor) entregues, sem validação com o Claude Code real; faltam US-09 a US-11 (instalação). Conferir o plano §3 antes de confiar neste resumo.
+Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3: US-09 a US-13 entregues; coletor testado no Claude Code real só em modo não interativo. Fase 4 em andamento: US-01 entregue; faltam US-02, US-03 e US-05 a US-08. Conferir o plano §3 antes de confiar neste resumo.
 
 ## Como trabalhar aqui
-A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Cada agente tem responsabilidade exclusiva, aplicada pela trava `.claude/hooks/guard.mjs`: o tech lead não escreve código, e só o `qa-engineer-agent` escreve testes. Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.
+A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Cada agente tem responsabilidade exclusiva, aplicada pela trava `.claude/hooks/guard.mjs`: o tech lead não escreve código, e só o `qa-engineer-agent` escreve e executa testes. Todo o time segue o design system (`.claude/rules/design-system.md`). Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.
 
 Modelos: `sonnet` por padrão e `haiku` em tarefas simples. Nunca Opus.
 
@@ -142,5 +144,6 @@ Modelos: `sonnet` por padrão e `haiku` em tarefas simples. Nunca Opus.
 | Achados sobre os hooks | `docs/refinements/phase-0-spike-report.md` |
 | Decisões | `docs/adr/` |
 | Histórias e critérios | `docs/user-stories/` |
-| Design, tokens, robôs | `docs/design/` |
+| Design system (telas) | `docs/design/design-system.html` |
+| Plano de design, tokens, robôs | `docs/design/` |
 | Padrões de código | `.claude/rules/code-style.md` |

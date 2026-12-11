@@ -1,6 +1,6 @@
 # agent-vision: plano de implementação
 
-> Versão 2.13 · 2026-12-11 · Status: **aprovado**
+> Versão 2.14 · 2026-12-11 · Status: **aprovado**
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
@@ -14,6 +14,7 @@
 > 2.10: componentes em pasta própria, com `.tsx`, `.module.css` e `.test.tsx` (`.claude/rules/component-structure.md`).
 > 2.11: pastas e arquivos de componente em minúsculo com traço (`state-badge`).
 > 2.12: instalação pela interface em pasta real sai dos critérios de saída da Fase 3 e entra nos da Fase 4, porque escolher a pasta é a US-01.
+> 2.14: só o `qa-engineer-agent` executa testes, e o revisor faz verificação estática; todo o time segue o design system (`docs/design/design-system.html`). Detalhe em `TEAM.md`; prevalece sobre o §8 no que divergir.
 
 ## 1. Documentos
 
@@ -80,7 +81,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 **Saída:** instalação e remoção testadas com fixtures de `settings.json` (vazio, inexistente, com hooks de terceiros, inválido); coletor dentro do RNF06; nenhum campo fora de RN-07 nas fixtures; teste manual com o Claude Code real, com o coletor instalado à mão, registra uma sessão completa. Na Fase 3 a instalação pela interface é provada só com pasta em memória.
 
-**Estado em 2026-12-11:** US-12 e US-13 entregues e aprovadas (contrato v1, coletor e empacotamento); lint, tipos, formato, 256 testes, 82 E2E, build e auditoria passam no Windows. Faltam US-09 a US-11 e o coletor embutido no app. Teste manual do coletor no Windows (Claude Code 2.1.341, Node 22.13, modo não interativo, projeto de teste isolado com os agentes do sandbox): os 8 tipos de evento, agentes em paralelo, subagente aninhado, segundo plano, pedido `auto`, nenhum erro no log e tokens iguais ao total informado pelo Claude Code (diferença 0). **Não validado:** modo interativo, interrupção, RNF06 medido na sessão real, Linux e Node 18.
+**Estado em 2026-12-11:** US-12 e US-13 entregues e aprovadas (contrato v1, coletor e empacotamento); lint, tipos, formato, 256 testes, 82 E2E, build e auditoria passam no Windows. US-09 a US-11 e o coletor embutido no app entraram depois, pelo PR #2. Teste manual do coletor no Windows (Claude Code 2.1.341, Node 22.13, modo não interativo, projeto de teste isolado com os agentes do sandbox): os 8 tipos de evento, agentes em paralelo, subagente aninhado, segundo plano, pedido `auto`, nenhum erro no log e tokens iguais ao total informado pelo Claude Code (diferença 0). **Não validado:** modo interativo, interrupção, RNF06 medido na sessão real, Linux e Node 18.
 
 ### Fase 4: projetos e time
 **Histórias:** US-01 a US-03, US-05 a US-08.
@@ -89,6 +90,8 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Telas Projetos e Time; detalhe do agente; cor e ícone determinísticos; nome do orquestrador.
 
 **Saída:** jornadas E1 e E2 passam no E2E; edição de agente refletida em ≤ 3 s no teste manual; instalação e remoção do monitoramento pela interface em uma pasta `.claude` real do sandbox, com sessão registrada em seguida.
+
+**Estado em 2026-12-11:** US-01 entregue e aprovada, com a tela Projetos conforme o design system, a recusa da `.claude` global e a leitura UTF-8 estrita (ADR-017). 594 testes e 135 E2E passam no Windows; lint, tipos, formato, build e auditoria também. Faltam US-02, US-03 e US-05 a US-08. **Não validado:** seletor e permissão reais no Chrome ou Edge, instalação pela interface em pasta real, Linux e Edge. Pendências: texto "Nada foi gravado" quando o `settings.json` muda durante a gravação; US-01 sem critério para a recusa da `.claude` global; título do diálogo de nome ainda "Adicionar projeto".
 
 ### Fase 5: ao vivo
 **Histórias:** US-14 a US-17.

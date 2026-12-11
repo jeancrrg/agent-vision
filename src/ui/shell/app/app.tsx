@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import { createHashRouter, RouterProvider } from 'react-router';
-import type { ProjectSummary } from '../../../application/describe-project';
-import type { MonitoringInstaller } from '../../../application/install/types';
+import type { OpenedProject, ProjectCatalog } from '../../../application/project-catalog';
 import { UnsupportedBrowser } from '../../screens/unsupported-browser/unsupported-browser';
-import { DemoInstallerContext, DemoProjectContext } from '../../state/demo-context';
+import { ProjectsContext } from '../../state/projects-context';
 import { type Theme, type UiState, useUiStore } from '../../state/ui-store';
 import { routes } from '../routes';
 
@@ -14,11 +13,11 @@ function Router(): React.JSX.Element {
 
 interface AppProps {
 	supported: boolean;
-	demoProject?: ProjectSummary;
-	demoInstaller?: MonitoringInstaller;
+	catalog?: ProjectCatalog;
+	demo?: OpenedProject;
 }
 
-export function App({ supported, demoProject, demoInstaller }: AppProps): React.JSX.Element {
+export function App({ supported, catalog, demo }: AppProps): React.JSX.Element {
 	const theme: Theme = useUiStore((state: UiState) => state.theme);
 
 	useEffect(() => {
@@ -28,10 +27,8 @@ export function App({ supported, demoProject, demoInstaller }: AppProps): React.
 	if (!supported) return <UnsupportedBrowser />;
 
 	return (
-		<DemoProjectContext value={demoProject}>
-			<DemoInstallerContext value={demoInstaller}>
-				<Router />
-			</DemoInstallerContext>
-		</DemoProjectContext>
+		<ProjectsContext value={{ catalog, demo }}>
+			<Router />
+		</ProjectsContext>
 	);
 }

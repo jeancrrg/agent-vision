@@ -7,6 +7,11 @@ describe('collector-version', (): void => {
 		expect(readCollectorVersion('// agent-vision collector 10.0.0\r\nx();\r\n')).toBe('10.0.0');
 	});
 
+	it('should read the version when the first line starts with a byte order mark', (): void => {
+		expect(readCollectorVersion('\uFEFF// agent-vision collector 1.2.3\n')).toBe('1.2.3');
+		expect(readCollectorVersion(' \uFEFF// agent-vision collector 1.2.3\n')).toBeNull();
+	});
+
 	it('should return null when there is no version line', (): void => {
 		expect(readCollectorVersion(null)).toBeNull();
 		expect(readCollectorVersion('')).toBeNull();

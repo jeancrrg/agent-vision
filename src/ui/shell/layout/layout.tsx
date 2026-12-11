@@ -72,6 +72,7 @@ export function Layout(): React.JSX.Element {
 				</Link>
 				{id ? <ProjectNav projectId={id} /> : null}
 				<IconButton
+					variant={pathname === '/' ? 'ghost' : 'secondary'}
 					label={theme === 'dark' ? texts.app.useLightTheme : texts.app.useDarkTheme}
 					onClick={toggleTheme}
 					className={styles.themeToggle}

@@ -3,6 +3,7 @@ import type { RemovablePath, WritableFile } from './project-writer';
 export type MonitoringStatus = 'not_installed' | 'installed' | 'outdated' | 'problem';
 
 export type MonitoringProblem =
+	| { kind: 'invalid_encoding' }
 	| { kind: 'invalid_settings'; line: number; message: string }
 	| { kind: 'missing_hooks'; hooks: string[] }
 	| { kind: 'missing_collector' }
@@ -36,6 +37,7 @@ export interface ChangePlan {
 export type PlanResult =
 	| { status: 'ready'; plan: ChangePlan }
 	| { status: 'invalid_settings'; line: number; message: string }
+	| { status: 'invalid_encoding' }
 	| { status: 'nothing_to_do' };
 
 export type ApplyResult =

@@ -21,7 +21,15 @@
 	--size-row: 52px;
 	--size-icon-sm: 12px;
 	--size-icon-md: 18px;
+	--size-icon-base: 16px;
 	--size-logo: 20px;
+	--size-project-card: 84px;
+	--size-floor-number: 44px;
+	--size-office-column: 640px;
+	--size-office-min: 420px;
+	--size-building-stage: 760px;
+	--size-building-width: 420px;
+	--size-building-height: 644px;
 	--size-dialog: 480px;
 	--size-prose: 560px;
 	--size-panel: 880px;

@@ -2,17 +2,17 @@ import { readFileSync } from 'node:fs';
 import type { APIResponse, Locator, Page, Response, Route } from '@playwright/test';
 import { expect, expectNoSeriousViolations, test, type Observed } from './support';
 
-const routes: readonly (readonly [string, string])[] = [
-	['#/', 'Projetos'],
-	['#/p/abc/time', 'Time'],
-	['#/p/abc/ao-vivo', 'Ao vivo'],
-	['#/p/abc/historico', 'Histórico'],
-	['#/p/abc/sessao/s1', 'Sessão'],
-	['#/p/abc/resumo', 'Resumo do time'],
-	['#/p/abc/monitoramento', 'Monitoramento'],
-	['#/?apresentacao=1', 'Projetos'],
-	['#/p/abc/ao-vivo?apresentacao=1', 'Ao vivo'],
-	['#/nao-existe', 'Página não encontrada'],
+const routes: readonly (readonly [string, string, string])[] = [
+	['#/', 'Escolha um escritório', 'Projetos'],
+	['#/p/abc/time', 'Time', 'Time'],
+	['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
+	['#/p/abc/historico', 'Histórico', 'Histórico'],
+	['#/p/abc/sessao/s1', 'Sessão', 'Sessão'],
+	['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
+	['#/p/abc/monitoramento', 'Monitoramento', 'Monitoramento'],
+	['#/?apresentacao=1', 'Escolha um escritório', 'Projetos'],
+	['#/p/abc/ao-vivo?apresentacao=1', 'Ao vivo', 'Ao vivo'],
+	['#/nao-existe', 'Página não encontrada', 'Página não encontrada'],
 ];
 
 const sections: readonly (readonly [string, string, string])[] = [
@@ -22,6 +22,8 @@ const sections: readonly (readonly [string, string, string])[] = [
 	['Resumo', 'resumo', 'Resumo do time'],
 	['Monitoramento', 'monitoramento', 'Monitoramento'],
 ];
+
+const PROJECTS: string = 'Escolha um escritório';
 
 const heading = (page: Page, name: string): Locator =>
 	page.getByRole('heading', { level: 1, name });
@@ -35,7 +37,7 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
 }
 
 for (const theme of ['claro', 'escuro'] as const) {
-	for (const [hash, title] of routes) {
+	for (const [hash, title, documentTitle] of routes) {
 		test(`should open ${hash} without serious accessibility violations when the theme is ${theme === 'claro' ? 'light' : 'dark'}`, async ({
 			page,
 		}: {
@@ -60,7 +62,7 @@ for (const theme of ['claro', 'escuro'] as const) {
 				'data-theme',
 				theme === 'claro' ? 'light' : 'dark',
 			);
-			await expect(page).toHaveTitle(`${title} · agent-vision`);
+			await expect(page).toHaveTitle(`${documentTitle} · agent-vision`);
 
 			await expectNoSeriousViolations(page);
 		});
@@ -129,7 +131,7 @@ test('should toggle the theme when the theme button is activated with Enter and 
 	page: Page;
 }): Promise<void> => {
 	await page.goto('/');
-	await expect(heading(page, 'Projetos')).toBeVisible();
+	await expect(heading(page, PROJECTS)).toBeVisible();
 	const html: Locator = page.locator('html');
 
 	await expect(html).toHaveAttribute('data-theme', 'light');
@@ -155,7 +157,7 @@ test('should go to Projects and focus the content when the brand is activated by
 	await page.getByRole('link', { name: 'agent-vision' }).focus();
 	await page.keyboard.press('Enter');
 
-	await expect(heading(page, 'Projetos')).toBeVisible();
+	await expect(heading(page, PROJECTS)).toBeVisible();
 	expect(new URL(page.url()).hash).toBe('#/');
 	await expect(page.getByRole('navigation', { name: 'Seções' })).toHaveCount(0);
 	await expect(page.getByRole('main')).toBeFocused();
@@ -172,7 +174,7 @@ test('should return to Projects when the back link is activated by keyboard on a
 	await page.getByRole('link', { name: 'Voltar para Projetos' }).focus();
 	await page.keyboard.press('Enter');
 
-	await expect(heading(page, 'Projetos')).toBeVisible();
+	await expect(heading(page, PROJECTS)).toBeVisible();
 	await expect(page.getByRole('main')).toBeFocused();
 });
 
@@ -289,7 +291,7 @@ test('should block network access when only the <meta> CSP is present', async ({
 	});
 	const response: Response | null = await page.goto('/');
 	expect(response?.headers()['content-security-policy']).toBeUndefined();
-	await expect(heading(page, 'Projetos')).toBeVisible();
+	await expect(heading(page, PROJECTS)).toBeVisible();
 
 	const violation: string = await page.evaluate(
 		(): Promise<string> =>

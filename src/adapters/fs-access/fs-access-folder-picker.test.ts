@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import type { FolderGrant, FolderPicker } from '../../ports/folder-picker';
+import { createFsAccessFolderPicker } from './fs-access-folder-picker';
+
+class FakeHandle {
+	queryPermission: Mock<(descriptor: unknown) => Promise<string>> = vi.fn(() =>
+		Promise.resolve('prompt'),
+	);
+	requestPermission: Mock<(descriptor: unknown) => Promise<string>> = vi.fn(() =>
+		Promise.resolve('granted'),
+	);
+
+	constructor(
+		readonly name: string,
+		readonly entry: string = name,
+	) {}
+
+	isSameEntry(other: FakeHandle): Promise<boolean> {
+		return Promise.resolve(other.entry === this.entry);
+	}
+}
+
+type Show = (options: unknown) => Promise<FakeHandle>;
+
+const pickerWith = (show: Show): FolderPicker =>
+	createFsAccessFolderPicker({ showDirectoryPicker: show } as unknown as Window);
+
+const grantFor = (handle: FakeHandle): FolderGrant =>
+	pickerWith(() => Promise.resolve(handle)).restore(handle)!;
+
+beforeEach(() => {
+	vi.stubGlobal('FileSystemDirectoryHandle', FakeHandle);
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe('createFsAccessFolderPicker', () => {
+	it('should open the picker for reading only and expose the name and handle', async () => {
+		const handle: FakeHandle = new FakeHandle('.claude');
+		const show: Mock<Show> = vi.fn<Show>(() => Promise.resolve(handle));
+
+		const grant: FolderGrant | null = await pickerWith(show).pick();
+
+		expect(show).toHaveBeenCalledExactlyOnceWith({ mode: 'read' });
+		expect(grant?.name).toBe('.claude');
+		expect(grant?.handle).toBe(handle);
+		expect(handle.requestPermission).not.toHaveBeenCalled();
+		expect(handle.queryPermission).not.toHaveBeenCalled();
+	});
+
+	it('should return null when the picker is cancelled', async () => {
+		const picker: FolderPicker = pickerWith(() =>
+			Promise.reject(new DOMException('cancelado', 'AbortError')),
+		);
+
+		await expect(picker.pick()).resolves.toBeNull();
+	});
+
+	it('should propagate other picker failures', async () => {
+		const picker: FolderPicker = pickerWith(() =>
+			Promise.reject(new DOMException('bloqueado', 'SecurityError')),
+		);
+
+		await expect(picker.pick()).rejects.toThrow('bloqueado');
+	});
+
+	it.each([[null], [undefined], ['texto'], [{}], [{ name: '.claude' }]])(
+		'should not restore a stored value that is not a folder handle: %j',
+		(value: unknown) => {
+			expect(pickerWith(vi.fn<Show>()).restore(value)).toBeNull();
+		},
+	);
+
+	it('should query and request read and write access', async () => {
+		const handle: FakeHandle = new FakeHandle('.claude');
+		const grant: FolderGrant = grantFor(handle);
+
+		await expect(grant.hasAccess()).resolves.toBe(false);
+		await expect(grant.requestAccess()).resolves.toBe(true);
+
+		expect(handle.queryPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'readwrite' });
+		expect(handle.requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'readwrite' });
+	});
+
+	it.each(['NotAllowedError', 'SecurityError'])(
+		'should treat %s as access denied',
+		async (name: string) => {
+			const handle: FakeHandle = new FakeHandle('.claude');
+			handle.requestPermission.mockRejectedValue(new DOMException('não', name));
+
+			await expect(grantFor(handle).requestAccess()).resolves.toBe(false);
+		},
+	);
+
+	it('should propagate an unexpected permission failure', async () => {
+		const handle: FakeHandle = new FakeHandle('.claude');
+		handle.requestPermission.mockRejectedValue(new Error('inesperado'));
+
+		await expect(grantFor(handle).requestAccess()).rejects.toThrow('inesperado');
+	});
+
+	it('should compare folders by entry and not by name', async () => {
+		const grant: FolderGrant = grantFor(new FakeHandle('.claude', 'um'));
+
+		await expect(grant.isSameFolder(grantFor(new FakeHandle('.claude', 'um')))).resolves.toBe(
+			true,
+		);
+		await expect(grant.isSameFolder(grantFor(new FakeHandle('.claude', 'dois')))).resolves.toBe(
+			false,
+		);
+		await expect(grant.isSameFolder({ ...grant, handle: 'outro' })).resolves.toBe(false);
+	});
+
+	it('should open a project folder named after the handle', () => {
+		expect(grantFor(new FakeHandle('.claude')).open().name).toBe('.claude');
+	});
+});

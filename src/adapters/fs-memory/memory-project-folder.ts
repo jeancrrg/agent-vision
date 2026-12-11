@@ -1,3 +1,5 @@
+import { assertFolderPath } from '../../domain/folder-path';
+import { decodeUtf8 } from '../../domain/utf8-text';
 import type { Clock } from '../../ports/clock';
 import type { DirectoryEntry, ProjectFolder } from '../../ports/project-folder';
 
@@ -10,18 +12,8 @@ interface MemoryFile {
 	lastModified: number;
 }
 
-function assertPath(path: string): string {
-	const invalid: boolean = path
-		.split('/')
-		.some(
-			(part: string) => part === '' || part === '.' || part === '..' || part.includes('\\'),
-		);
-	if (invalid) throw new Error(`Caminho inválido: "${path}"`);
-	return path;
-}
-
 function lineage(path: string): string[] {
-	const parts: string[] = assertPath(path).split('/');
+	const parts: string[] = assertFolderPath(path).split('/');
 	return parts.map((_: string, i: number) => parts.slice(0, i + 1).join('/'));
 }
 
@@ -30,18 +22,17 @@ const defer = <T>(operation: () => T): Promise<T> =>
 
 export function createMemoryProjectFolder(
 	name: string,
-	initial: Record<string, string> = {},
+	initial: Record<string, string | Uint8Array> = {},
 	clock: Clock = { now: () => new Date() },
 ): MemoryProjectFolder {
 	const files: Map<string, MemoryFile> = new Map<string, MemoryFile>();
 	const directories: Set<string> = new Set<string>();
 	const encoder: TextEncoder = new TextEncoder();
-	const decoder: TextDecoder = new TextDecoder();
 
 	const isDirectory = (path: string): boolean =>
 		directories.has(path) ||
 		[...files.keys()].some((key: string) => key.startsWith(`${path}/`));
-	const find = (path: string): MemoryFile | undefined => files.get(assertPath(path));
+	const find = (path: string): MemoryFile | undefined => files.get(assertFolderPath(path));
 
 	function save(path: string, bytes: Uint8Array): void {
 		const underFile: boolean = lineage(path)
@@ -51,14 +42,16 @@ export function createMemoryProjectFolder(
 		files.set(path, { bytes, lastModified: clock.now().getTime() });
 	}
 
-	for (const [path, content] of Object.entries(initial)) save(path, encoder.encode(content));
+	for (const [path, content] of Object.entries(initial)) {
+		save(path, typeof content === 'string' ? encoder.encode(content) : content.slice());
+	}
 
 	return {
 		name,
 
 		list: (path: string) =>
 			defer(() => {
-				const prefix: string = path === '' ? '' : `${assertPath(path)}/`;
+				const prefix: string = path === '' ? '' : `${assertFolderPath(path)}/`;
 				const entries: Map<string, DirectoryEntry['kind']> = new Map<
 					string,
 					DirectoryEntry['kind']
@@ -81,6 +74,9 @@ export function createMemoryProjectFolder(
 					.sort((a: DirectoryEntry, b: DirectoryEntry) => a.name.localeCompare(b.name));
 			}),
 
+		exists: (path: string) =>
+			defer(() => files.has(assertFolderPath(path)) || isDirectory(path)),
+
 		stat: (path: string) =>
 			defer(() => {
 				const file: MemoryFile | undefined = find(path);
@@ -90,7 +86,7 @@ export function createMemoryProjectFolder(
 		readText: (path: string) =>
 			defer(() => {
 				const file: MemoryFile | undefined = find(path);
-				return file ? decoder.decode(file.bytes) : null;
+				return file ? decodeUtf8(file.bytes, path) : null;
 			}),
 
 		readBytes: (path: string, offset: number) =>
@@ -113,7 +109,7 @@ export function createMemoryProjectFolder(
 
 		remove: (path: string) =>
 			defer(() => {
-				assertPath(path);
+				assertFolderPath(path);
 				const isTarget = (key: string): boolean =>
 					key === path || key.startsWith(`${path}/`);
 				for (const key of files.keys()) {

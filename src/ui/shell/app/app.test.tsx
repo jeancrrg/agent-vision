@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import type { OpenedProject } from '../../../application/project-catalog';
 import { useUiStore } from '../../state/ui-store';
 import { App } from './app';
 
@@ -76,20 +77,23 @@ describe('App unsupported browser', () => {
 
 describe('App hash routes', () => {
 	it.each([
-		['#/', 'Projetos'],
-		['#/p/abc/time', 'Time'],
-		['#/p/abc/ao-vivo', 'Ao vivo'],
-		['#/p/abc/historico', 'Histórico'],
-		['#/p/abc/sessao/s1', 'Sessão'],
-		['#/p/abc/resumo', 'Resumo do time'],
-		['#/p/abc/monitoramento', 'Monitoramento'],
-		['#/nao-existe', 'Página não encontrada'],
-	])('should open on route %s the screen %s', (hash: string, title: string) => {
-		open(hash);
+		['#/', 'Escolha um escritório', 'Projetos'],
+		['#/p/abc/time', 'Time', 'Time'],
+		['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
+		['#/p/abc/historico', 'Histórico', 'Histórico'],
+		['#/p/abc/sessao/s1', 'Sessão', 'Sessão'],
+		['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
+		['#/p/abc/monitoramento', 'Monitoramento', 'Monitoramento'],
+		['#/nao-existe', 'Página não encontrada', 'Página não encontrada'],
+	])(
+		'should open on route %s the screen %s',
+		(hash: string, title: string, documentTitle: string) => {
+			open(hash);
 
-		expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
-		expect(document.title).toBe(`${title} · agent-vision`);
-	});
+			expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
+			expect(document.title).toBe(`${documentTitle} · agent-vision`);
+		},
+	);
 
 	it('should not show project tabs when on the projects screen', () => {
 		open('#/');
@@ -150,23 +154,30 @@ describe('App theme toggle', () => {
 });
 
 describe('App demo mode on the projects screen', () => {
-	const project: { name: string; agentCount: number } = { name: 'projeto-demo', agentCount: 3 };
+	const demo: OpenedProject = {
+		id: 'demo',
+		name: 'projeto-demo',
+		agentCount: 3,
+		installer: {} as OpenedProject['installer'],
+	};
 
 	it('should display the project read, labelled as demo', () => {
 		window.location.hash = '#/';
-		render(<App supported demoProject={project} />);
+		render(<App supported demo={demo} />);
 
 		const card: HTMLElement = screen.getByRole('article', { name: 'projeto-demo' });
 		expect(card).toHaveTextContent('Demonstração');
-		expect(card).toHaveTextContent('3 agentes encontrados');
+		expect(card).toHaveTextContent('3 agentes');
 		expect(screen.queryByText('Esta tela ainda não tem conteúdo.')).not.toBeInTheDocument();
+		expect(screen.queryByRole('button', { name: 'Abrir escritório' })).not.toBeInTheDocument();
 	});
 
 	it('should use the singular when there is one agent', () => {
 		window.location.hash = '#/';
-		render(<App supported demoProject={{ ...project, agentCount: 1 }} />);
+		render(<App supported demo={{ ...demo, agentCount: 1 }} />);
 
-		expect(screen.getByRole('article')).toHaveTextContent('1 agente encontrado');
+		expect(screen.getByRole('article')).toHaveTextContent('1 agente');
+		expect(screen.getByRole('article')).not.toHaveTextContent('1 agentes');
 	});
 
 	it('should display no project when demo mode is off', () => {
@@ -178,7 +189,7 @@ describe('App demo mode on the projects screen', () => {
 
 	it('should still show the unsupported browser screen when a demo project is given', () => {
 		window.location.hash = '#/';
-		render(<App supported={false} demoProject={project} />);
+		render(<App supported={false} demo={demo} />);
 
 		expect(screen.getByRole('heading', { level: 1, name: /Chrome/ })).toBeVisible();
 		expect(screen.queryByRole('article')).not.toBeInTheDocument();
