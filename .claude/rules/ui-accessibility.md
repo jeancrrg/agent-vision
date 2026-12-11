@@ -5,7 +5,7 @@ paths:
 
 # Interface e acessibilidade
 
-Referências: `docs/design/` (telas, `design-plan.md`, `tokens.md`, `robots.md`), ADR-011, ADR-016.
+Referências: `docs/design/design-system.html` (telas, conforme `design-system.md`), `design-plan.md`, `tokens.md`, `robots.md`, ADR-011, ADR-016.
 
 ## Design system
 - Cores, espaços (escala de 4 px), raios, tipografia, sombras e durações só por token.

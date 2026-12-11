@@ -40,7 +40,7 @@ architect  integration    web            qa         devops
 | `web-engineer-agent`         | app, telas, worker, domínio                            | restante de `src/`, `index.html`, `docs/prototypes/`                                       | Read, Grep, Glob, Write, Edit, Bash                    |
 | `qa-engineer-agent`          | todo teste, axe, roteiro manual                        | `*.test.ts(x)`, `e2e/`, `fixtures/`, `sandbox/`, `vitest.setup.ts`, `manual-test-*.md`     | Read, Grep, Glob, Write, Edit, Bash                    |
 | `devops-engineer-agent`      | CI, lint, build, dependências                          | `.github/`, `scripts/`, configs da raiz, `vercel.json`                                     | Read, Grep, Glob, Write, Edit, Bash                    |
-| `code-reviewer-agent`        | revisar, rodar verificação                             | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
+| `code-reviewer-agent`        | revisar, verificação estática                          | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
 | `security-reviewer-agent`    | revisar privacidade                                    | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
 
 Modelos: `sonnet` por padrão, `haiku` em tarefa simples, nunca Opus.
@@ -57,7 +57,11 @@ Cada responsabilidade e cada caminho têm um único dono. Ninguém escreve no qu
 
 Limite: no Bash a trava confere redirecionamento, `rm`, `mv`, `cp`, `tee`, `sed -i` e formatadores. Um script que grava arquivo por dentro passa; o tech lead confere o diff.
 
-Rodar teste, lint e build para conferir o próprio trabalho é permitido a quem tem Bash. A verificação que vale como evidência é a do `code-reviewer-agent`.
+**Só o `qa-engineer-agent` executa testes** (`npm run test` e `npm run e2e`). Os engenheiros conferem o próprio trabalho com `lint`, `typecheck`, `format:check` e `build`. A evidência de testes é a saída do QA; a da verificação estática é a do `code-reviewer-agent`, que não executa testes.
+
+## Design system
+
+Todo o time segue `docs/design/design-system.html`, conforme `.claude/rules/design-system.md`. Desvio de tela é declarado com o motivo.
 
 ## Duas frentes de trabalho
 
@@ -105,7 +109,7 @@ Aprovação é resposta explícita do usuário; não se acumula nem se herda. Aj
 
 1. Tech lead confirma a classificação e o dono.
 2. O dono aplica só o ajuste. Teste afetado é ajustado pelo `qa-engineer-agent`. Sem história nova e sem ADR.
-3. Verificação pelo `code-reviewer-agent`; `security-reviewer-agent` se tocar nos gatilhos dele.
+3. Testes pelo `qa-engineer-agent`; verificação estática pelo `code-reviewer-agent`; `security-reviewer-agent` se tocar nos gatilhos dele.
 4. Tech lead apresenta o diff e o resultado; commit só após aprovação do usuário.
 
 Se aparecer regra, contrato ou desenho no meio, parar e passar para o fluxo da história.
@@ -128,16 +132,16 @@ Todas em `feature/`, no formato `feature/phase-<fase>-<descricao>` (ex.: `featur
 
 Fonte única. Falha de ambiente não é sucesso: o item fica `NÃO VALIDADO` e a entrega não fecha sem o usuário saber.
 
-| #   | Critério                                      | Como verificar         |
-| --- | --------------------------------------------- | ---------------------- |
-| P1  | Lint sem erro nem aviso                       | `npm run lint`         |
-| P2  | Tipos sem erro                                | `npm run typecheck`    |
-| P3  | Formatação                                    | `npm run format:check` |
-| P4  | Testes e cobertura (RNF24)                    | `npm run test`         |
-| P5  | Build                                         | `npm run build`        |
-| P6  | E2E e acessibilidade                          | `npm run e2e`          |
-| P7  | Auditoria sem vulnerabilidade alta ou crítica | `npm run audit`        |
-| P8  | Sem comentário e com tab 4 no código novo     | revisão do diff        |
+| #   | Critério                                      | Como verificar         | Quem                  |
+| --- | --------------------------------------------- | ---------------------- | --------------------- |
+| P1  | Lint sem erro nem aviso                       | `npm run lint`         | `code-reviewer-agent` |
+| P2  | Tipos sem erro                                | `npm run typecheck`    | `code-reviewer-agent` |
+| P3  | Formatação                                    | `npm run format:check` | `code-reviewer-agent` |
+| P4  | Testes e cobertura (RNF24)                    | `npm run test`         | `qa-engineer-agent`   |
+| P5  | Build                                         | `npm run build`        | `code-reviewer-agent` |
+| P6  | E2E e acessibilidade                          | `npm run e2e`          | `qa-engineer-agent`   |
+| P7  | Auditoria sem vulnerabilidade alta ou crítica | `npm run audit`        | `code-reviewer-agent` |
+| P8  | Sem comentário e com tab 4 no código novo     | revisão do diff        | `code-reviewer-agent` |
 
 Além da tabela: critérios de aceite cobertos, acessível por teclado, textos no módulo pt-BR, revisões sem bloqueante, documentação atualizada e aprovações do usuário.
 

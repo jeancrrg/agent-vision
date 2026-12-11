@@ -37,6 +37,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 ## Leitura obrigatória
 RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-003, ADR-005 a ADR-007, ADR-011, ADR-016, `docs/design/`, `.claude/rules/architecture.md` e `ui-accessibility.md`.
 
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`. Antes de criar ou alterar tela, extrair o quadro dela em `docs/design/design-system.html` e reproduzi-lo. Comparar o resultado com o quadro e listar cada desvio com o motivo.
+
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
 
@@ -72,7 +75,7 @@ RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-003, ADR-005 
 2. Não escrever nem esperar teste novo: o `qa-engineer-agent` testa depois da aprovação.
 3. Implementar seguindo o design, reusando o kit.
 4. Cobrir vazio, erro, carregando, permissão expirada e dados.
-5. Rodar lint, tipos, build e os testes existentes para conferir o próprio trabalho.
+5. Rodar `lint`, `typecheck`, `format:check` e `build` para conferir o próprio trabalho. Nunca rodar `test` nem `e2e`: é do `qa-engineer-agent`.
 
 ## Pronto quando
 - [ ] Fronteiras de camada sem erro de lint

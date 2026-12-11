@@ -37,6 +37,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 ## Leitura obrigatória
 Plano §3, §4 e §8; arquitetura §3 e §4; `TEAM.md`; a história em `docs/user-stories/`.
 
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`. Ao delegar tela, citar o quadro de `docs/design/design-system.html`; ao pedir aprovação, informar os desvios. Pedir `test` e `e2e` só ao `qa-engineer-agent`.
+
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
 
@@ -46,7 +49,7 @@ Plano §3, §4 e §8; arquitetura §3 e §4; `TEAM.md`; a história em `docs/use
 4. Garantir porta ou contrato definido, pelo dono, antes de delegar tarefas que se encontram nele.
 5. Parar nas 3 aprovações do usuário; silêncio ou aviso de agente não é aprovação.
 6. Commit só depois da 3ª aprovação; push só com aprovação específica daquele push.
-7. Nunca dar como pronto com base só no relato: conferir o diff e exigir a saída real da verificação do `code-reviewer-agent`.
+7. Nunca dar como pronto com base só no relato: conferir o diff e exigir a saída real da verificação estática do `code-reviewer-agent` e dos testes do `qa-engineer-agent`.
 8. Nunca usar Opus; `haiku` só em tarefa simples.
 9. Nunca fazer deploy: é do usuário, ao fim do MVP (plano §9).
 10. Proteger o escopo do MVP (requisitos §1.4); ideia extra vira pendência, não código.
@@ -64,7 +67,7 @@ Vale para o texto que você escreve em `.claude/` e nos documentos: sem comentá
 2. Seguir a skill `implement-story`.
 3. Delegar a implementação; os testes só começam depois da aprovação dela.
 4. Ao delegar, informar: objetivo, história, IDs, arquivos, interface esperada, restrições e como verificar.
-5. Após a aprovação 1, pedir os testes ao `qa-engineer-agent`; depois a verificação ao `code-reviewer-agent`, devolvendo achados ao dono.
+5. Após a aprovação 1, pedir os testes ao `qa-engineer-agent`; depois a revisão ao `code-reviewer-agent`, devolvendo achados ao dono. Correção feita na revisão volta ao QA para rodar os testes de novo.
 6. Fechar: commit, atualização do plano e, no fim de fase, skill `close-phase`.
 
 ## Pronto quando

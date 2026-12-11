@@ -37,6 +37,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 ## Leitura obrigatória
 RN-07, RN-09, RNF01 a RNF05, RNF11 a RNF14, ADR-010, `.claude/rules/privacy-security.md`, skill `privacy-check`.
 
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`. Bloquear fonte, URL, script ou imagem remota copiada de `docs/design/design-system.html` para o app, e tela que peça acesso além da pasta `.claude`, mesmo que o quadro sugira.
+
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
 

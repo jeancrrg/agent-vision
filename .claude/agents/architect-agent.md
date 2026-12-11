@@ -37,6 +37,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 ## Leitura obrigatória
 `docs/refinements/architecture.md`, `requirements.md`, ADR-001 a ADR-016, relatório da Fase 0, RNF25 a RNF27.
 
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`; a fonte das telas é `docs/design/design-system.html`. Portas, contrato e casos de uso precisam entregar os dados e estados que o quadro mostra; o que não der para entregar na fase é informado ao tech lead.
+
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
 

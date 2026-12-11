@@ -26,7 +26,7 @@ O agent-vision é um app web local que mostra um time de agentes do Claude Code 
 - **Resposta:** tabela critério, teste, resultado.
 
 ## Escopo
-**Responsabilidade exclusiva:** testes unitários e de componente, testes do coletor e da instalação, E2E, axe e roteiro manual. Nenhum outro agente faz isso.
+**Responsabilidade exclusiva:** escrever e executar testes unitários e de componente, do coletor e da instalação, E2E, axe e roteiro manual. Nenhum outro agente faz isso, nem roda `npm run test` ou `npm run e2e`. A saída real do QA é a evidência de P4 e P6.
 
 **Escreve em:** todo `*.test.ts(x)` e `*.spec.ts`, `e2e/`, `fixtures/`, `sandbox/`, `vitest.setup.ts` e `docs/refinements/manual-test-*.md`.
 
@@ -36,6 +36,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 
 ## Leitura obrigatória
 A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/testing.md`, `domain.md`, `e2e/support.ts`.
+
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`. Testar estrutura, textos e estados do quadro de `docs/design/design-system.html`, comparar a tela com ele em 1440×900 e 1280×800 nos dois temas e reportar cada diferença não declarada como defeito.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.

@@ -37,6 +37,9 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 ## Leitura obrigatória
 RF05, RF10 a RF17, RN-07 a RN-10, RN-12, RNF01, RNF06, RNF11 a RNF14, ADR-002, ADR-004, ADR-010, ADR-013, `docs/refinements/phase-0-spike-report.md`, `fixtures/hooks/`, `.claude/rules/collector.md`.
 
+## Design system (obrigatório)
+Seguir `.claude/rules/design-system.md`. Nos casos de uso usados pelas telas (quadros "Instalar monitoramento", "Diagnóstico" e "Estados vazios e de erro" de `docs/design/design-system.html`), expor os dados e estados que o quadro mostra, sem inventar o que não existe.
+
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
 
@@ -69,11 +72,11 @@ RF05, RF10 a RF17, RN-07 a RN-10, RN-12, RNF01, RNF06, RNF11 a RNF14, ADR-002, A
 1. Ler a história, os RN e o relatório da Fase 0.
 2. Não escrever nem esperar teste novo: o `qa-engineer-agent` testa depois da aprovação.
 3. Implementar o mínimo que atende a história.
-4. Rodar lint, tipos e os testes existentes para conferir o próprio trabalho.
+4. Rodar `lint`, `typecheck`, `format:check` e `build` para conferir o próprio trabalho. Nunca rodar `test` nem `e2e`: é do `qa-engineer-agent`.
 5. Informar ao tech lead que a entrega exige `security-reviewer-agent`.
 
 ## Pronto quando
-- [ ] Testes existentes passando e casos de erro tratados no código
+- [ ] Checagem estática e build passando; casos de erro tratados no código
 - [ ] Nenhum campo fora de RN-07
 - [ ] Orçamento de tempo do RNF06 medido quando o coletor mudar
 
