@@ -33,7 +33,7 @@ Fonte única das convenções. Vale para produção e teste. O `code-reviewer-ag
 | Pasta e arquivo de componente | minúsculo com traço | `kit/state-badge/state-badge.tsx` (ver `component-structure.md`) |
 | CSS Module | na pasta do componente, mesmo nome | `kit/state-badge/state-badge.module.css` |
 | Teste | ao lado do código | `describe-project.test.ts` |
-| E2E | `us-NN-assunto.spec.ts` | `us-04-shell.spec.ts` |
+| E2E | assunto do teste, sem número de história | `app-shell.spec.ts`, `collector-events.spec.ts` |
 | Identificadores | inglês | `projectSession` |
 | Texto da interface e nome de teste | português | `texts.nav.team` |
 

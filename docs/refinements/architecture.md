@@ -1,6 +1,6 @@
 # agent-vision: arquitetura
 
-> Versão 2.6 · 2026-12-10 · Status: **aprovado**
+> Versão 2.7 · 2026-12-10 · Status: **aprovado**
 > Decisões detalhadas em [`adr/`](../adr/). Requisitos em [`requirements.md`](requirements.md). Plano em [`implementation-plan.md`](implementation-plan.md).
 
 ## 1. Visão geral
@@ -89,9 +89,8 @@ stdin (JSON do hook)
 Uma linha por evento, UTF-8, JSON compacto.
 
 ```json
-{"v":1,"id":"01JF3K8Z6Q","time":"2026-12-10T14:03:22.118Z","source":"claude-code","collector":"1.0.0",
- "session":"4ba0c1","event":"agent_stop","agentId":"a1fe","agentType":"backend","callerId":null,
- "description":"Criar endpoint de pedidos","model":"sonnet",
+{"v":1,"id":"01JF3K8Z6Q4W2N7M5T9R1B3C8D","time":"2026-12-10T14:03:22.118Z","source":"claude-code","collector":"1.0.0",
+ "session":"4ba0c1","event":"agent_stop","agentId":"a1fe","agentType":"backend","model":"sonnet",
  "tokens":{"input":1200,"output":3400,"cacheRead":68000,"cacheWrite":900}}
 ```
 
@@ -105,17 +104,18 @@ Uma linha por evento, UTF-8, JSON compacto.
 | `session` | string | sim | Id da sessão |
 | `event` | enum | sim | `session_start`, `request`, `agent_call`, `agent_link`, `agent_start`, `agent_stop`, `turn_stop`, `session_end` |
 | `agentId` | string | agent_link, agent_start, agent_stop | Id da chamada |
-| `agentType` | string | agent_* | Nome do agente |
+| `agentType` | string | agent_call, agent_link, agent_start | Nome do agente. Opcional só no `agent_stop`: sem ele o evento é gravado, e o app o descarta por não ter início correspondente (RN-04) |
 | `toolUseId` | string | agent_call, agent_link | Id da chamada de ferramenta |
 | `promptId` | string | não | Id do pedido que originou o evento |
 | `callerId` | string\|null | agent_call | `null` = orquestrador |
 | `description` | string | agent_call | Até 200 caracteres |
 | `model` | string | não | Modelo informado |
 | `tokens` | objeto\|null | agent_stop, turn_stop | `input`, `output`, `cacheRead`, `cacheWrite` |
+| `tokensPending` | boolean | não | Só em `agent_stop` e `turn_stop`: `true`, com `tokens: null`, quando o cálculo não foi concluído (tempo de 3 s esgotado ou transcript ausente, recusado ou ilegível) |
 | `auto` | boolean | request | Pedido gerado pelo sistema |
 | `reason` | string | session_* | Origem ou motivo do fim |
 
-O schema fica em `src/contract` (TypeScript + Zod para o app; JSON Schema gerado para documentação). O coletor valida com um verificador próprio mínimo, para continuar sem dependências.
+O schema fica em `src/contract` (TypeScript + Zod para o app; JSON Schema gerado para documentação). O coletor monta cada evento campo a campo, a partir de uma lista de permitidos, sem dependências; os testes validam a saída contra o schema. A regra "`tokensPending` verdadeiro exige `tokens` null" é verificada pelo schema do código e não aparece no JSON Schema gerado.
 
 **Correlação `agent_call` → `agent_start`:** ao vivo, a primeira chamada pendente do mesmo `agentType` (fila FIFO) fornece descrição e chamador. Quando chega o `agent_link`, o par `toolUseId` + `agentId` substitui a suposição. Em primeiro plano ele só chega no fim da chamada.
 

@@ -17,7 +17,7 @@ Prioridade: M · Tamanho: G · RF14, RF16, RF17 · RN-03, RN-04, RN-07 · RNF01,
 **Como** dev orquestrador, **quero** saber os tokens de cada agente e do orquestrador, **para** entender o custo do time.
 Prioridade: M · Tamanho: M · RF15 · RN-08
 
-- **Dado** um agente que terminou, **então** o evento `agent_stop` traz entrada, saída, leitura e escrita de cache, somando cada `requestId` do transcript uma única vez.
+- **Dado** um agente que terminou, **então** o evento `agent_stop` traz entrada, saída, leitura e escrita de cache, somando cada mensagem (`message.id`) do transcript uma única vez.
 - **Dado** um `turn_stop`, **então** ele traz os tokens do orquestrador sem incluir os subagentes.
 - **Dado** um transcript que não pôde ser lido em 3 s, **então** o evento traz `tokens: null` e `tokensPending: true`.
 - **Dado** uma fixture de transcript, **então** o total calculado é igual ao total conferido manualmente.

@@ -13,7 +13,21 @@ export default defineConfig({
 		locale: 'pt-BR',
 		trace: 'retain-on-failure',
 	},
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+	projects: [
+		{
+			name: 'chromium',
+			testIgnore: '**/collector-timing.spec.ts',
+			use: { ...devices['Desktop Chrome'] },
+		},
+		{
+			name: 'collector-timing',
+			testMatch: '**/collector-timing.spec.ts',
+			dependencies: ['chromium'],
+			fullyParallel: false,
+			workers: 1,
+			use: { ...devices['Desktop Chrome'] },
+		},
+	],
 	webServer: {
 		command: 'vite build && vite preview --port 4173 --strictPort',
 		url: 'http://localhost:4173',

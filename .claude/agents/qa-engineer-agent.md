@@ -61,7 +61,7 @@ A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/t
 
 ## Passo a passo
 1. Listar os critérios da história.
-2. Um teste por critério, citando a US no nome, com `fs-memory`.
+2. Um teste por critério, citando a US no nome do teste, com `fs-memory`. O nome do arquivo E2E descreve o assunto testado, sem número de história (`collector-events.spec.ts`).
 3. Acrescentar casos negativos e de acessibilidade.
 4. Rodar E2E e testes e reportar a saída como saiu.
 

@@ -67,7 +67,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 **Saída:** CI verde; cabeçalhos do `vercel.json` conferidos no build local (CSP presente, nenhuma requisição externa); teste E2E abre o app com pasta em memória; tokens exportados.
 
-**Estado em 2026-12-10:** implementada e revisada; lint, tipos, formato, 113 testes, 48 E2E, build e auditoria passam no Windows. Pendente: CI verde no GitHub (depende de push aprovado).
+**Estado em 2026-12-10:** implementada e revisada; lint, tipos, formato, 115 testes, 48 E2E e build passam no Windows (verificados após a tipagem explícita e a divisão do tema em `colors.css` e `typography.css`). Auditoria sem vulnerabilidades na última execução. **Concluída:** merge na `master` pelo PR #1, com CI verde no GitHub (confirmado pelo usuário).
 
 ### Fase 3: contrato, coletor e instalação
 **Histórias:** US-09 a US-13.
@@ -78,6 +78,8 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Tela Monitoramento (instalar, atualizar, remover).
 
 **Saída:** instalação e remoção testadas com fixtures de `settings.json` (vazio, inexistente, com hooks de terceiros, inválido); coletor dentro do RNF06; nenhum campo fora de RN-07 nas fixtures; teste manual no sandbox registra uma sessão completa.
+
+**Estado em 2026-12-11:** US-12 e US-13 entregues e aprovadas (contrato v1, coletor e empacotamento); lint, tipos, formato, 256 testes, 82 E2E, build e auditoria passam no Windows. Faltam US-09 a US-11 e o coletor embutido no app. **Não validado:** Claude Code real, formato real do transcript (US-13), Linux e Node 18.
 
 ### Fase 4: projetos e time
 **Histórias:** US-01 a US-03, US-05 a US-08.
@@ -287,6 +289,8 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 - Ajustar descrições dos agentes quando o tech lead escolher o agente errado.
 
 **Estado em 2026-12-10:** a sessão inicia como `tech-lead-agent` e delegou aos outros 7 (teste em modo não interativo, com os subagentes forçados para haiku). Pendentes, porque dependem do código da Fase 2: história de teste (US-04), conferência de escopo e das regras com `paths`, e o defeito plantado na revisão.
+
+**Atualização em 2026-12-11:** na US-12, o revisor de código bloqueou o defeito plantado em cópia isolada (prompt gravado em `description`). A história de teste com a US-04 não foi refeita.
 
 ### 8.9 Padrão de branches
 Toda branch fica em `feature/` e segue um único formato, ligado às fases (§3):

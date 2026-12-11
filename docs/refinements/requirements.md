@@ -1,11 +1,12 @@
 # agent-vision: especificação de requisitos
 
-> Versão 2.6 · 2026-12-10 · Status: **aprovado**
+> Versão 2.7 · 2026-12-10 · Status: **aprovado**
 > Arquitetura em [`architecture.md`](architecture.md), plano em [`implementation-plan.md`](implementation-plan.md), decisões em [`adr/`](../adr/), histórias em [`user-stories/`](../user-stories/).
 > Documento escrito do zero. Não usa código, telas nem times de agentes de outros projetos como referência.
 > 2.1: fluxo esperado e aderência saíram do MVP. Quem confere se o orquestrador chamou os agentes certos é o próprio usuário, olhando a visualização.
 > 2.4: escritório virtual em pixel art entra no MVP (ADR-016); contrato ganha o evento `agent_link` (Fase 0).
 > 2.5: acesso restrito à pasta `.claude` (ADR-017).
+> 2.7: a RN-07 passa a permitir a marca `tokensPending`.
 > 2.6: autorizada a leitura do transcript pelo coletor para contar tokens.
 
 ## Regra principal
@@ -199,7 +200,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | **RN-04** Chamada válida | Uma chamada só existe se houver `agent_start` com tipo de agente preenchido. `agent_stop` sem início correspondente é descartado (agentes internos do Claude Code) |
 | **RN-05** Sem sinal | Chamada com `agent_start` e sem `agent_stop` fica "sem sinal" quando a sessão fica inativa ou quando passam 15 minutos sem nenhum evento da sessão. Se o término chegar depois, o estado volta a "concluída". O limite é configurável |
 | **RN-06** Orquestrador | A sessão principal aparece com o nome de exibição definido pelo usuário para o projeto (RF09), salvo no navegador; sem definição, "Orquestrador" |
-| **RN-07** Campos permitidos | O coletor grava apenas: versão, id do evento, horário, origem, sessão, tipo do evento, id e tipo do agente, id do chamador, descrição curta da chamada (até 200 caracteres), modelo, tokens, id do pedido, id da chamada de ferramenta, marca `auto`, motivo de início/fim de sessão e versão do coletor. Todo o resto é descartado antes de gravar |
+| **RN-07** Campos permitidos | O coletor grava apenas: versão, id do evento, horário, origem, sessão, tipo do evento, id e tipo do agente, id do chamador, descrição curta da chamada (até 200 caracteres), modelo, tokens, marca `tokensPending` (cálculo não concluído), id do pedido, id da chamada de ferramenta, marca `auto`, motivo de início/fim de sessão e versão do coletor. Todo o resto é descartado antes de gravar |
 | **RN-08** Tokens | Tokens de uma chamada = soma do uso das mensagens do transcript do agente, contando cada mensagem (`message.id`) uma vez. Tokens do orquestrador = mesmo cálculo no transcript principal, sem os subagentes. Entrada, saída, leitura e escrita de cache aparecem separadas |
 | **RN-09** Instalação | O app só **acrescenta** entradas de hook, identificadas pelo caminho `.claude/agent-vision/collector`. Nunca altera nem remove entradas de terceiros. Desinstalar remove só as entradas identificadas |
 | **RN-10** Versionamento | Os agentes são do repositório. `events/`, o log de erros e o backup, em `.claude/agent-vision/`, são locais (vão para o `.gitignore` dessa pasta). `collector.mjs` pode ir para o git |
