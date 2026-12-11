@@ -22,6 +22,21 @@ describe('StateBadge', () => {
 		},
 	);
 
+	it('should keep the text available and expose it as a tooltip when only the icon is shown', () => {
+		const { container } = render(<StateBadge state="noSignal" variant="icon" />);
+
+		expect(container.firstChild).toHaveAttribute('title', 'Sem sinal');
+		expect(screen.getByText('Sem sinal')).toBeInTheDocument();
+	});
+
+	it('should show icon and text without a tooltip when the variant is plain', () => {
+		const { container } = render(<StateBadge state="noSignal" variant="plain" />);
+
+		expect(container.firstChild).not.toHaveAttribute('title');
+		expect(screen.getByText('Sem sinal')).toBeVisible();
+		expect(container.querySelector('svg')).toBeInTheDocument();
+	});
+
 	it('should keep the icon when a custom label is given', () => {
 		const { container } = render(<StateBadge state="done" label="Concluída" />);
 

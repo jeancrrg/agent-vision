@@ -1,5 +1,6 @@
 import { Navigate, type RouteObject } from 'react-router';
 import { texts } from '../texts';
+import { Live } from '../screens/live/live';
 import { Monitoring } from '../screens/monitoring/monitoring';
 import { NotFound } from '../screens/not-found/not-found';
 import { ProjectGate } from '../screens/project-gate/project-gate';
@@ -30,7 +31,7 @@ export const routes: RouteObject[] = [
 				element: <ProjectGate />,
 				children: [
 					screen('time', texts.screens.team),
-					screen('ao-vivo', texts.screens.live),
+					{ path: 'ao-vivo', handle: texts.screens.live, element: <Live /> },
 					screen('historico', texts.screens.history),
 					screen('sessao/:sid', texts.screens.session),
 					screen('resumo', texts.screens.summary),

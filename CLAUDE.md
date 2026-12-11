@@ -47,7 +47,7 @@ O app também instala o coletor: mostra a prévia, faz backup e acrescenta hooks
 - Código sem comentário e com tab largura 4.
 - Sem deploy antes do MVP aprovado, e feito pelo usuário (plano §9).
 - Sem push sem aprovação daquele push.
-- Branches só no formato `feature/phase-<fase>-<descricao>` (plano §8.9).
+- Branches só no formato `feature/phase-<fase>-<descricao>`, uma única por fase (plano §8.9).
 
 ## Stack
 | Área | Escolha |
@@ -90,16 +90,17 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | Pasta / arquivo | Conteúdo |
 |---|---|
 | `src/main.tsx` | ponto de entrada do React |
-| `src/domain/` | regras puras: `folder-path.ts` (validação de caminho relativo), `utf8-text.ts` (decodificação UTF-8 estrita), `session.ts` e `project-session.ts` (projeção da sessão) e `event-lines.ts` (linhas de evento) |
-| `src/ports/` | interfaces: `clock.ts`, `event-source.ts`, `folder-picker.ts`, `project-folder.ts`, `storage.ts` |
-| `src/adapters/fs-memory/` | implementação de `project-folder` em memória e projeto de demonstração (`demo-project.ts`) |
+| `src/domain/` | regras puras: `folder-path.ts` (validação de caminho relativo), `utf8-text.ts` (decodificação UTF-8 estrita), `session.ts` e `project-session.ts` (projeção da sessão), `event-lines.ts` (linhas de evento), `call-sequence.ts`, `call-tree.ts`, `team-roster.ts`, `call-changes.ts` e `agent-look.ts` (cor e traços do robô) |
+| `src/ports/` | interfaces: `clock.ts`, `event-source.ts`, `folder-picker.ts`, `live-feed.ts`, `project-folder.ts`, `storage.ts` |
+| `src/adapters/fs-memory/` | implementação de `project-folder` em memória e projeto de demonstração (`demo-project.ts`) com sessões ao vivo fictícias (`demo-live-feed.ts`) |
 | `src/adapters/fs-access/` | seletor de pasta e `project-folder` sobre a File System Access API |
 | `src/adapters/indexeddb/` | implementação de `storage` no IndexedDB |
-| `src/application/` | casos de uso: `project-catalog.ts` (adicionar e abrir projetos), `describe-project.ts` (conta agentes), `install/` (monitoramento) |
+| `src/application/` | casos de uso: `project-catalog.ts` (adicionar e abrir projetos), `describe-project.ts` (conta agentes), `live-feed.ts`, `install/` (monitoramento) |
 | `src/contract/` | contrato dos eventos v1: `event.ts` (tipos e schema Zod), `version.ts` (sem dependências, usado pelo coletor), `event.schema.json` |
 | `src/collector/` | coletor Node.js sem dependências: `main.ts` (entrada), `run.ts`, `normalize.ts` (campos permitidos), `tokens.ts`, `paths.ts` (contenção de escrita), `log.ts`, `ulid.ts` |
 | `src/ui/shell/` | casca do app: `app.tsx` (rotas e navegador sem suporte), `layout.tsx` (cabeçalho, navegação, tema), `brand.tsx`, `routes.tsx` |
-| `src/ui/screens/` | telas: `projects`, `project-card`, `monitoring`, `not-found`, `unsupported-browser`, `screen` (moldura comum) |
+| `src/ui/viz/` | árvore, sequência, lista do time e detalhe da chamada |
+| `src/ui/screens/` | telas: `live`, `project-gate`, `projects`, `project-card`, `monitoring`, `not-found`, `unsupported-browser`, `screen` (moldura comum) |
 | `src/ui/kit/` | componentes base: `button`, `card`, `dialog`, `diff-view`, `state-badge`, `table`, `tabs`, `icons` |
 | `src/ui/state/` | `ui-store.ts` (Zustand: tema e estado de tela), `projects-context.ts` e `use-project.ts` |
 | `src/ui/theme/` | `colors.css` (cores e sombras, claro e escuro), `typography.css`, `base.css` (espaços, raios, tamanhos, foco, movimento e reset), `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL), `index.ts`, `colors.test.ts` (contraste WCAG) |

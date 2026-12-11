@@ -43,3 +43,28 @@ export const DEFAULT_SESSION_LIMITS: SessionLimits = {
 	noSignalMs: 15 * 60 * 1000,
 	inactiveMs: 30 * 60 * 1000,
 };
+
+export function callsByStart(calls: readonly AgentCall[]): AgentCall[] {
+	return [...calls].sort(
+		(first: AgentCall, second: AgentCall): number =>
+			Date.parse(first.startedAt) - Date.parse(second.startedAt),
+	);
+}
+
+export function sessionsInProgress(sessions: readonly Session[]): Session[] {
+	return sessions
+		.filter((session: Session): boolean => session.status === 'active')
+		.sort(
+			(first: Session, second: Session): number =>
+				Date.parse(second.lastEventAt) - Date.parse(first.lastEventAt),
+		);
+}
+
+export function callDurationMs({ startedAt, endedAt }: AgentCall, now: Date): number {
+	const end: number = endedAt === undefined ? now.getTime() : Date.parse(endedAt);
+	return Math.max(0, end - Date.parse(startedAt));
+}
+
+export function tokenTotal({ input, output, cacheRead, cacheWrite }: Tokens): number {
+	return input + output + cacheRead + cacheWrite;
+}

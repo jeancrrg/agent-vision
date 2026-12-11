@@ -4,7 +4,7 @@
 - Toda branch em `feature/`, formato único: `feature/phase-<fase>-<descricao>` (plano §8.9). `master` é a principal; sem commit direto nela.
 - `<fase>`: `0` a `7` ou `5b`. Sem número de história no nome. `<descricao>`: inglês, kebab-case, 1 a 4 palavras, sem preposições.
 - Ex.: `feature/phase-3-collector-events`, `feature/phase-7-accessibility-audit`.
-- Uma branch por história ou entrega, criada a partir da `master` atualizada; a US vai no commit e no PR. Correção rápida usa a fase em andamento.
+- **Uma única branch por fase**, criada a partir da `master` atualizada quando a fase começa e usada por todas as histórias, entregas e correções rápidas dela, cada uma em seu commit; a US vai no commit e no PR. Só se cria outra branch quando a fase muda, ou com pedido do usuário. `<descricao>` nomeia a fase (ex.: `live-view`), não uma história.
 - Conferir o nome antes de criar: `^feature/phase-([0-4]|5b?|[67])(-[a-z0-9]+){1,4}$`.
 - Conventional Commits, em inglês: `feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`, `ci:`.
 - Commits **só pelo tech lead** e só depois da aprovação do usuário (3ª aprovação na história; aprovação única na correção rápida).

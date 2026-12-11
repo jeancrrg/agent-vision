@@ -1,6 +1,7 @@
 # agent-vision: arquitetura
 
-> Versão 2.16 · 2026-12-11 · Status: **aprovado**
+> Versão 2.17 · 2026-12-11 · Status: **aprovado**
+> 2.17: porta `LiveFeed` (§4.1), formatos de `callSequence`, `callTree`, `callerOf` e `teamRoster` e "em paralelo" sem chamada "sem sinal" (§4.2), paralelos lado a lado na sequência (§4.5).
 > 2.16: chamada aberta antes de um `session_end` segue "sem sinal" e `agent_start` tardio reabre a chamada (§4.2, RN-05); parâmetro `limits` de `projectSession` (§4.2) e módulo `domain/event-lines.ts` (§4.1).
 > 2.15: decisões da Fase 5: modelo e reconstrução da sessão (§4.2), ciclo de leitura (§4.3, ADR-005), estado derivado (§4.4) e tela Ao vivo (§4.5).
 > 2.14: `FolderMissingError` em `hasAccess` e `requestAccess` quando a pasta foi movida (§4.7, §6, US-02).
@@ -134,7 +135,7 @@ src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
 │   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
-├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, Storage, Clock
+├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, LiveFeed, Storage, Clock
 ├── adapters/
 │   ├── fs-access/     # File System Access API (produção)
 │   ├── fs-memory/     # pasta em memória (testes e demonstração)
@@ -156,6 +157,23 @@ Em `domain/`, os tipos da sessão ficam em `session.ts` e a reconstrução em `p
 
 Regra de dependência: `ui → application → domain`; `adapters` implementam `ports`; nada importa `ui` ou `adapters` de dentro de `domain`. Verificada por regra de lint (`eslint-plugin-boundaries`).
 
+A porta `LiveFeed` entrega à interface o time e as sessões já projetadas:
+```ts
+interface LiveSnapshot {
+	team: readonly string[];
+	sessions: readonly Session[];
+}
+
+type LiveUpdate = { status: 'ready'; snapshot: LiveSnapshot } | { status: 'error' };
+
+interface LiveFeed {
+	subscribe(listener: (update: LiveUpdate) => void): () => void;
+}
+```
+- `subscribe` devolve a função que cancela a assinatura. Cada atualização `ready` traz o snapshot completo; quem filtra as sessões em andamento é a interface. "Tentar de novo", após `error`, é assinar outra vez.
+- `application/live-feed.ts` reexporta os tipos para a interface, e `OpenedProject.live` (opcional) leva a porta até a tela; sem ele, a tela Ao vivo mostra indisponível.
+- Único adaptador até aqui: demonstração (`adapters/fs-memory/demo-live-feed.ts`), com eventos sintéticos projetados por `projectSession`, que emite ao assinar e a cada 2 s. A leitura de projeto real (§4.3) ainda não existe.
+
 ### 4.2 Modelo de domínio
 ```mermaid
 classDiagram
@@ -173,8 +191,10 @@ classDiagram
 
 Funções puras centrais (testes conforme ADR-012, com a cobertura de RNF24):
 - `projectSession(events, now) → Session | null`: reconstrói a sessão aplicando RN-01 a RN-05; `null` sem eventos.
-- `callSequence(session) → SequenceItem[]`: chamadas em ordem de início, agrupadas por pedido (RF20). Duas chamadas estão "em paralelo" quando têm o mesmo chamador, o mesmo pedido e intervalos sobrepostos.
-- `callTree(session) → TreeNode`: árvore de quem chamou quem, com o orquestrador na raiz (RF19).
+- `callSequence(session) → SequenceItem[]`: chamadas em ordem de início, agrupadas por pedido (RF20).
+- `callTree(session) → CallTree`: árvore de quem chamou quem, a partir do orquestrador (RF19).
+- `callerOf(session, call) → Caller`: quem fez a chamada.
+- `teamRoster(session, team) → Roster`: situação de cada agente na sessão.
 - `summarize(sessions[], agents, period) → TeamSummary`: uso e tokens por agente, agentes nunca chamados (RF25).
 
 #### `projectSession`
@@ -214,6 +234,57 @@ Estados, com `silêncio = now − lastEventAt` (horário do último evento da se
 | Chamada | `running` | demais casos |
 
 Tokens da sessão: `orchestratorTokens` vem do último `turn_stop` com `tokens` preenchido (o valor é acumulado); `tokensTotal` soma, por categoria (RN-08), esse valor e os tokens conhecidos das chamadas.
+
+#### Visões da sessão
+```ts
+interface SequenceItem {
+	requestId?: string;
+	kind: 'user' | 'auto' | 'unknown';
+	number?: number;
+	time: string;
+	calls: SequenceCall[];
+}
+
+interface SequenceCall {
+	call: AgentCall;
+	position: number;
+	occurrence: number;
+	parallelGroup?: number;
+}
+
+interface CallTree {
+	orchestrated: TreeNode[];
+	unlinked: TreeNode[];
+}
+
+interface TreeNode {
+	call: AgentCall;
+	children: TreeNode[];
+}
+
+type Caller =
+	{ kind: 'orchestrator' } | { kind: 'agent'; agentType: string } | { kind: 'unknown' };
+
+interface Roster {
+	agents: RosterEntry[];
+	waitingFor: number;
+}
+
+interface RosterEntry {
+	agentType: string;
+	state: CallStatus | 'never_called';
+	lost: boolean;
+	call?: AgentCall;
+}
+```
+`callSequence`:
+- Há um item por pedido da sessão, mesmo sem chamadas; `number` conta só os pedidos `user`. Chamada cujo `requestId` não corresponde a um pedido vai para um item `unknown`, um por `requestId` (as sem `requestId` ficam juntas), com o horário da primeira. Itens em ordem de `time`.
+- `position` é a ordem de início da chamada na sessão; `occurrence`, a ordem entre as do mesmo `agentType`.
+- "Em paralelo": mesmo chamador, mesmo pedido e intervalos sobrepostos (chamada sem término segue aberta). Fica de fora a chamada "sem sinal" (decisão aprovada pelo usuário) e a de chamador ou pedido desconhecido. A sobreposição encadeia: o grupo reúne as chamadas que se sobrepõem em sequência. `parallelGroup` numera os grupos de duas ou mais; nas demais fica ausente.
+
+`callTree`: `orchestrated` são as chamadas com `callerId` `null`; `unlinked`, as de chamador desconhecido ou não encontrado entre as iniciadas antes. As chamadas feitas por qualquer uma delas ficam em `children`. Irmãos em ordem de início.
+
+`teamRoster`: `agents` reúne o time e, depois, os agentes chamados que não estão nele. `call` é a chamada `running` mais recente ou, sem nenhuma, a última iniciada, e dá o `state`; sem chamada, `never_called`. `lost` indica que alguma chamada do agente está "sem sinal". `waitingFor` conta as chamadas `running` feitas pelo orquestrador.
 
 ### 4.3 Leitura e atualização
 ```mermaid
@@ -263,6 +334,8 @@ sequenceDiagram
 | `?apresentacao=1` | Modo apresentação em qualquer rota | RF27 |
 
 Ao vivo na Fase 5: árvore e sequência ocupam o centro da tela até a cena entrar, na Fase 5b (ADR-016). A lista lateral do time entra; o feed "Atividade" não.
+
+Na sequência, a ordem de início prevalece: chamadas do mesmo `parallelGroup` ficam lado a lado só quando são consecutivas. Separadas por outra chamada, ficam cada uma no seu lugar, ainda com a marca "em paralelo".
 
 ### 4.6 Interface visual
 Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`design-plan.md`](../design/design-plan.md).

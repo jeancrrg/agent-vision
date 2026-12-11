@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createFsAccessFolderPicker } from './adapters/fs-access/fs-access-folder-picker';
+import { createDemoLiveFeed } from './adapters/fs-memory/demo-live-feed';
 import { createDemoProjectFolder } from './adapters/fs-memory/demo-project';
 import type { MemoryProjectFolder } from './adapters/fs-memory/memory-project-folder';
 import { createIndexedDbStorage } from './adapters/indexeddb/indexeddb-storage';
@@ -29,6 +30,7 @@ const demo: OpenedProject | undefined = demoFolder &&
 		...demoSummary,
 		id: DEMO_PROJECT_ID,
 		installer: createMonitoringInstaller(demoFolder, collector),
+		live: createDemoLiveFeed({ now: (): Date => new Date() }),
 	};
 const supported: boolean = hasDirectoryPicker(window);
 const catalog: ProjectCatalog | undefined =

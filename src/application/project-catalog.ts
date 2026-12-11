@@ -4,6 +4,7 @@ import type { Storage } from '../ports/storage';
 import { describeProject } from './describe-project';
 import { createMonitoringInstaller } from './install/monitoring-installer';
 import type { MonitoringInstaller } from './install/types';
+import type { LiveFeed } from './live-feed';
 
 export { FolderMissingError };
 
@@ -22,6 +23,7 @@ export interface OpenedProject {
 	name: string;
 	agentCount: number;
 	installer: MonitoringInstaller;
+	live?: LiveFeed | undefined;
 }
 
 export type AddResult =

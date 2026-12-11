@@ -86,3 +86,9 @@ export const SunIcon = (): React.JSX.Element => (
 		<path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2" />
 	</Icon>
 );
+
+export const RepeatIcon = (): React.JSX.Element => (
+	<Icon>
+		<path d="M20 11a8 8 0 10-2 6M20 4v7h-7" />
+	</Icon>
+);

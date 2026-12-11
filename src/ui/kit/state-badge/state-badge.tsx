@@ -17,15 +17,21 @@ const icons: Record<BadgeState, BadgeIcon> = {
 export function StateBadge({
 	state,
 	label,
+	variant = 'pill',
 }: {
 	state: BadgeState;
 	label?: string;
+	variant?: 'pill' | 'plain' | 'icon';
 }): React.JSX.Element {
 	const Icon: BadgeIcon = icons[state];
+	const text: string = label ?? texts.states[state];
 	return (
-		<span className={`${styles.badge} ${styles[state]}`}>
+		<span
+			className={`${styles.badge} ${styles[state]} ${variant === 'pill' ? '' : styles.plain}`}
+			title={variant === 'icon' ? text : undefined}
+		>
 			<Icon />
-			<span>{label ?? texts.states[state]}</span>
+			<span className={variant === 'icon' ? styles.hidden : undefined}>{text}</span>
 		</span>
 	);
 }

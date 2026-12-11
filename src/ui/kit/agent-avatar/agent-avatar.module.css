@@ -1,0 +1,62 @@
+.avatar {
+	display: block;
+	flex: none;
+}
+
+.sm {
+	width: var(--size-avatar-sm);
+	height: var(--size-avatar-sm);
+}
+
+.md {
+	width: var(--size-avatar-md);
+	height: var(--size-avatar-md);
+}
+
+.off {
+	filter: grayscale(1);
+}
+
+.outline {
+	fill: var(--sprite-outline);
+}
+
+.body {
+	fill: var(--sprite-body);
+}
+
+.light {
+	fill: var(--sprite-light);
+}
+
+.base {
+	fill: var(--sprite-base);
+}
+
+.shade {
+	fill: var(--sprite-shade);
+}
+
+.eye {
+	fill: var(--sprite-eye);
+}
+
+.visor {
+	fill: var(--sprite-visor);
+}
+
+.mouth {
+	fill: var(--sprite-mouth);
+}
+
+.neck {
+	fill: var(--sprite-neck);
+}
+
+.metal {
+	fill: var(--sprite-metal);
+}
+
+.waist {
+	fill: var(--sprite-waist);
+}

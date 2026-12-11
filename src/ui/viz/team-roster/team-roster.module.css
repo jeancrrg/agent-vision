@@ -1,0 +1,70 @@
+.roster {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-height: 0;
+	overflow-y: auto;
+	padding: var(--space-2);
+	border-right: var(--border-width) solid var(--color-border);
+	background: var(--color-surface-1);
+}
+
+.group {
+	margin: 0;
+	padding: 0 var(--space-2);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-xs);
+	font-weight: var(--font-weight-semibold);
+	letter-spacing: var(--letter-spacing-caps);
+	line-height: var(--line-height-base);
+	text-transform: uppercase;
+}
+
+.list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--size-roster-row);
+	padding: 0 var(--space-2);
+}
+
+.text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.name {
+	overflow: hidden;
+	font-size: var(--font-size-md);
+	font-weight: var(--font-weight-semibold);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.subtitle {
+	overflow: hidden;
+	color: var(--color-text-2);
+	font-size: var(--font-size-sm);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.hidden {
+	position: absolute;
+	overflow: hidden;
+	width: var(--border-width);
+	height: var(--border-width);
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

@@ -117,7 +117,7 @@ Se aparecer regra, contrato ou desenho no meio, parar e passar para o fluxo da h
 
 ## Branches
 
-Todas em `feature/`, no formato `feature/phase-<fase>-<descricao>` (ex.: `feature/phase-3-collector-events`). Regra completa em `.claude/rules/git.md` e no plano §8.9.
+Todas em `feature/`, no formato `feature/phase-<fase>-<descricao>` (ex.: `feature/phase-3-collector-events`), **uma única por fase**: todas as histórias e correções da fase entram nela, em commits separados. Regra completa em `.claude/rules/git.md` e no plano §8.9.
 
 ## Roteamento de dúvidas
 
