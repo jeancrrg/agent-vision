@@ -398,7 +398,7 @@ test('should offer no write action on the monitoring screen when the permission 
 
 	await page.getByRole('link', { name: 'Configurar monitoramento' }).click();
 
-	await expect(page.getByRole('alert')).toContainText('não está liberado neste navegador');
+	await expect(page.getByRole('alert')).toContainText('precisa ser autorizada de novo');
 	await expect(page.getByRole('button', { name: 'Instalar' })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'Voltar para Projetos' })).toBeVisible();
 });
@@ -542,7 +542,7 @@ for (const theme of ['claro', 'escuro'] as const) {
 		await page.getByRole('button', { name: 'Cancelar' }).click();
 
 		await page.getByRole('link', { name: 'Configurar monitoramento' }).click();
-		await expect(page.getByRole('alert')).toContainText('não está liberado');
+		await expect(page.getByRole('alert')).toContainText('precisa ser autorizada de novo');
 		await check();
 
 		await page.getByRole('link', { name: 'Voltar para Projetos' }).click();

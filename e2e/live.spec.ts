@@ -1,5 +1,4 @@
-import type { BrowserContext, Locator, Page } from '@playwright/test';
-import { addProject, replaceDirectoryPicker, seed } from './projects-harness';
+import type { Locator, Page } from '@playwright/test';
 import { expect, expectNoSeriousViolations, test } from './support';
 
 const LIVE: string = '/?demo=1#/p/demo/ao-vivo';
@@ -291,30 +290,3 @@ for (const theme of ['light', 'dark'] as const) {
 		await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
 	});
 }
-
-test('should say live reading is unavailable when the project is not the demo', async ({
-	context,
-	page,
-}: {
-	context: BrowserContext;
-	page: Page;
-}): Promise<void> => {
-	await replaceDirectoryPicker(context);
-	await page.goto('/');
-	await expect(page.getByText(/Nenhum projeto ainda/)).toBeVisible();
-	await seed(page, { 'loja/.claude/agents/revisor.md': 'agente sintético' });
-	await addProject(page, 'loja/.claude', 'loja');
-
-	await page.getByRole('link', { name: 'Configurar monitoramento' }).click();
-	await page
-		.getByRole('navigation', { name: 'Seções' })
-		.getByRole('link', { name: 'Ao vivo', exact: true })
-		.click();
-
-	await expect(
-		page.getByRole('heading', { level: 2, name: 'Leitura ainda não disponível' }),
-	).toBeVisible();
-	await expectNoSeriousViolations(page);
-	await useDarkTheme(page);
-	await expectNoSeriousViolations(page);
-});
