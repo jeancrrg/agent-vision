@@ -1,8 +1,9 @@
-import { describe, expect, it, vi, type MockInstance } from 'vitest';
+import { describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
 import { createMemoryProjectFolder } from '../../adapters/fs-memory/memory-project-folder';
 import type { MemoryProjectFolder } from '../../adapters/fs-memory/memory-project-folder';
 import type { Session, SessionLimits } from '../../domain/session';
 import type { LiveSnapshot } from '../../ports/live-feed';
+import type { DirectoryEntry, FileStat, ProjectFolder } from '../../ports/project-folder';
 import { createLiveReader, type LiveReader } from './live-reader';
 
 const ORIGIN: number = Date.parse('2026-01-01T10:00:00.000Z');
@@ -405,6 +406,67 @@ describe('createLiveReader', () => {
 
 			expect(spy).not.toHaveBeenCalled();
 			expect(snapshot.sessions).toEqual([]);
+		});
+
+		it('should ignore a jsonl entry with an invalid name and keep the valid session when listing', async () => {
+			const { folder } = setup({ [EVENTS_FILE]: sessionStart(1, 0) });
+			const stat: Mock<ProjectFolder['stat']> = vi.fn<ProjectFolder['stat']>(
+				(path: string): Promise<FileStat | null> => folder.stat(path),
+			);
+			const readBytes: Mock<ProjectFolder['readBytes']> = vi.fn<ProjectFolder['readBytes']>(
+				(path: string, offset: number): Promise<Uint8Array | null> =>
+					folder.readBytes(path, offset),
+			);
+			const reader: LiveReader = createLiveReader({
+				...folder,
+				list: async (path: string): Promise<DirectoryEntry[]> => [
+					{ name: 'bad\\name.jsonl', kind: 'file' },
+					...(await folder.list(path)),
+				],
+				stat,
+				readBytes,
+			});
+
+			const snapshot: LiveSnapshot = await reader.poll(at(1), { full: false });
+
+			expect(only(snapshot).id).toBe('session-1');
+			expect(stat.mock.calls.map((call: [string]): string => call[0])).toEqual([EVENTS_FILE]);
+			expect(readBytes.mock.calls.map((call: [string, number]): string => call[0])).toEqual([
+				EVENTS_FILE,
+			]);
+		});
+
+		it('should return no sessions when the only jsonl entry has an invalid name', async () => {
+			const { folder } = setup();
+			const stat: Mock<ProjectFolder['stat']> = vi.fn<ProjectFolder['stat']>();
+			const readBytes: Mock<ProjectFolder['readBytes']> = vi.fn<ProjectFolder['readBytes']>();
+			const reader: LiveReader = createLiveReader({
+				...folder,
+				list: (): Promise<DirectoryEntry[]> =>
+					Promise.resolve([{ name: 'a\\b.jsonl', kind: 'file' }]),
+				stat,
+				readBytes,
+			});
+
+			const snapshot: LiveSnapshot = await reader.poll(at(1), { full: true });
+
+			expect(snapshot.sessions).toEqual([]);
+			expect(stat).not.toHaveBeenCalled();
+			expect(readBytes).not.toHaveBeenCalled();
+		});
+
+		it('should propagate the error when stat fails for a valid file', async () => {
+			const { folder, reader } = setup({ [EVENTS_FILE]: sessionStart(1, 0) });
+			vi.spyOn(folder, 'stat').mockRejectedValue(new Error('stat failed'));
+
+			await expect(reader.poll(at(1), { full: false })).rejects.toThrow('stat failed');
+		});
+
+		it('should propagate the error when reading the bytes fails for a valid file', async () => {
+			const { folder, reader } = setup({ [EVENTS_FILE]: sessionStart(1, 0) });
+			vi.spyOn(folder, 'readBytes').mockRejectedValue(new Error('read failed'));
+
+			await expect(reader.poll(at(1), { full: false })).rejects.toThrow('read failed');
 		});
 
 		it('should return the sessions in the order of the listing', async () => {

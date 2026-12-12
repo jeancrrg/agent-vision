@@ -1,5 +1,6 @@
 import type { AgentVisionEvent } from '../../contract/event';
 import { readEventLines, type EventLines } from '../../domain/event-lines';
+import { assertFolderPath } from '../../domain/folder-path';
 import { projectSession } from '../../domain/project-session';
 import { DEFAULT_SESSION_LIMITS, type Session, type SessionLimits } from '../../domain/session';
 import type { LiveSnapshot } from '../../ports/live-feed';
@@ -45,12 +46,16 @@ export function createLiveReader(
 
 	async function listEventFiles(): Promise<string[]> {
 		const entries: DirectoryEntry[] = await folder.list(EVENTS_FOLDER);
-		return entries
-			.filter(
-				(entry: DirectoryEntry): boolean =>
-					entry.kind === 'file' && entry.name.endsWith(EVENTS_SUFFIX),
-			)
-			.map((entry: DirectoryEntry): string => `${EVENTS_FOLDER}/${entry.name}`);
+		const paths: string[] = [];
+		for (const entry of entries) {
+			if (entry.kind !== 'file' || !entry.name.endsWith(EVENTS_SUFFIX)) continue;
+			try {
+				paths.push(assertFolderPath(`${EVENTS_FOLDER}/${entry.name}`));
+			} catch {
+				continue;
+			}
+		}
+		return paths;
 	}
 
 	async function refresh(path: string, now: Date, full: boolean): Promise<void> {

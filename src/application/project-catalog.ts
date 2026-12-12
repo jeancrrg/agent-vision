@@ -83,6 +83,7 @@ interface CatalogDependencies {
 	picker: FolderPicker;
 	storage: Storage;
 	collector: string;
+	createLiveFeed?: ((grant: FolderGrant) => LiveFeed) | undefined;
 }
 
 function isProjectRecord(value: unknown): value is ProjectRecord {
@@ -120,6 +121,7 @@ export function createProjectCatalog({
 	picker,
 	storage,
 	collector,
+	createLiveFeed,
 }: CatalogDependencies): ProjectCatalog {
 	const missingIds: Set<string> = new Set<string>();
 
@@ -227,6 +229,7 @@ export function createProjectCatalog({
 					name: record.name,
 					agentCount,
 					installer: createMonitoringInstaller(folder, collector),
+					live: createLiveFeed?.(grant),
 				},
 			};
 		},

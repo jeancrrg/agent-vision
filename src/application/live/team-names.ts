@@ -1,3 +1,4 @@
+import { assertFolderPath } from '../../domain/folder-path';
 import { InvalidEncodingError } from '../../domain/utf8-text';
 import type { DirectoryEntry, FileStat, ProjectFolder } from '../../ports/project-folder';
 
@@ -59,7 +60,12 @@ export function createTeamNames(folder: ProjectFolder): TeamNames {
 			const present: Set<string> = new Set<string>();
 			const names: string[] = [];
 			for (const { name: fileName } of files) {
-				const path: string = `${AGENTS_FOLDER}/${fileName}`;
+				let path: string;
+				try {
+					path = assertFolderPath(`${AGENTS_FOLDER}/${fileName}`);
+				} catch {
+					continue;
+				}
 				const stat: FileStat | null = await folder.stat(path);
 				if (stat === null) continue;
 				present.add(path);

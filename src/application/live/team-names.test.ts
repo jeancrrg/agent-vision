@@ -1,6 +1,7 @@
-import { describe, expect, it, vi, type MockInstance } from 'vitest';
+import { describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
 import { createMemoryProjectFolder } from '../../adapters/fs-memory/memory-project-folder';
 import type { MemoryProjectFolder } from '../../adapters/fs-memory/memory-project-folder';
+import type { DirectoryEntry, FileStat, ProjectFolder } from '../../ports/project-folder';
 import { createTeamNames, type TeamNames } from './team-names';
 
 interface Setup {
@@ -172,6 +173,43 @@ describe('createTeamNames', () => {
 			);
 
 			expect(await names.read()).toEqual(['api-builder']);
+		});
+
+		it('should ignore a markdown entry with an invalid name and keep the other names when listing', async () => {
+			const { folder } = setup({
+				'agents/backend.md': '---\nname: api-builder\n---\n',
+				'agents/other.md': 'no frontmatter',
+			});
+			const stat: Mock<ProjectFolder['stat']> = vi.fn<ProjectFolder['stat']>(
+				(path: string): Promise<FileStat | null> => folder.stat(path),
+			);
+			const readText: Mock<ProjectFolder['readText']> = vi.fn<ProjectFolder['readText']>(
+				(path: string): Promise<string | null> => folder.readText(path),
+			);
+			const names: TeamNames = createTeamNames({
+				...folder,
+				list: async (path: string): Promise<DirectoryEntry[]> => [
+					{ name: 'bad\\name.md', kind: 'file' },
+					...(await folder.list(path)),
+				],
+				stat,
+				readText,
+			});
+
+			expect(await names.read()).toEqual(['api-builder', 'other']);
+			expect(await names.read()).toEqual(['api-builder', 'other']);
+
+			expect(stat.mock.calls.map((call: [string]): string => call[0])).not.toContain(
+				'agents/bad\\name.md',
+			);
+			expect(readText).toHaveBeenCalledTimes(2);
+		});
+
+		it('should propagate the error when stat fails for a valid file', async () => {
+			const { folder, names } = setup({ 'agents/backend.md': '---\nname: a\n---\n' });
+			vi.spyOn(folder, 'stat').mockRejectedValue(new Error('stat failed'));
+
+			await expect(names.read()).rejects.toThrow('stat failed');
 		});
 
 		it('should propagate the error when listing the agents folder fails', async () => {
