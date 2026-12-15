@@ -47,7 +47,7 @@ O app também instala o coletor: mostra a prévia, faz backup e acrescenta hooks
 - Interface só como o design system: tela sem prancha não existe (seção Interface).
 - Código sem comentário e com tab largura 4.
 - Sem deploy antes do MVP aprovado, e feito pelo usuário (plano §9).
-- Sem push sem aprovação daquele push.
+- Sem push sem aprovação do usuário: na história, a 3ª aprovação autoriza commit e push; fora dela, aprovação daquele push.
 - Branches só no formato `feature/phase-<fase>-<descricao>`, uma única por fase (plano §8.9).
 
 ## Interface
@@ -113,7 +113,7 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | `src/ui/state/` | `ui-store.ts` (Zustand: tema e estado de tela), `projects-context.ts` e `use-project.ts` |
 | `src/ui/tokens/` | exportados do design system, não editar à mão: `tokens.css` (fonte da verdade dos tokens), `tokens.ts` (canvas e SVG), `agents.ts` (cor e robô do agente) |
 | `src/ui/assets/pixel/` | arte aprovada exportada (cena dia e noite, robôs, poses, cabeças), não editar à mão |
-| `src/ui/theme/` | tema anterior ao design system, a migrar para `src/ui/tokens/`: `colors.css` (cores e sombras, claro e escuro), `typography.css`, `base.css` (espaços, raios, tamanhos, foco, movimento e reset), `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL), `index.ts`, `colors.test.ts` (contraste WCAG) |
+| `src/ui/theme/` | base sobre `src/ui/tokens/`: `typography.css`, `base.css` (tamanhos sem token, foco e reset), `agents.css`, `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL), `index.ts`, `colors.test.ts` (contraste WCAG) |
 | `src/ui/assets/` | `logo.svg`, `closed-office.svg` e `office-building.svg`, empacotados |
 | `src/ui/texts.ts` | textos da interface |
 | `src/ui/support.ts` | detecção de navegador com suporte e de modo demonstração |
@@ -141,7 +141,7 @@ Testes `*.test.ts(x)` ficam ao lado do código que testam. Estilo de componente 
 Se `npm` não estiver no PATH, rodar o binário de cada ferramenta em `node_modules` e declarar que a verificação ficou `NÃO VALIDADO`.
 
 ## Estado
-Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3: US-09 a US-13 entregues. Fase 4: US-01 entregue. Fase 5: fonte real F1 a F5 entregues, RNF10 pendente. Em 2026-12-15 entrou o design system definitivo (`docs/design/`): o código atual não o segue (`design:check` com 100 erros) e o plano 3.0 abre o alinhamento antes de seguir com telas. Conferir o plano §3 antes de confiar neste resumo.
+Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3: US-09 a US-13 entregues. Fase 4: US-01 entregue. Fase 5: fonte real F1 a F5 entregues, RNF10 pendente. Em 2026-12-15 entrou o design system definitivo (`docs/design/`) e o alinhamento DS1 (tokens) foi entregue, com `design:check` sem erros e no CI; faltam DS2 (kit), DS3 (casca) e DS4 (identidade do agente) antes das telas restantes. Conferir o plano §3 antes de confiar neste resumo.
 
 ## Como trabalhar aqui
 A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Cada agente tem responsabilidade exclusiva, aplicada pela trava `.claude/hooks/guard.mjs`: o tech lead não escreve código, e só o `qa-engineer-agent` escreve e executa testes. Todo o time segue o design system (`.claude/rules/design-system.md`, skill `design-system`) e o `design-reviewer-agent` revisa toda entrega de interface. Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.

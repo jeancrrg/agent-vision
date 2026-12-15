@@ -27,7 +27,7 @@ Informar: objetivo, história e IDs, arquivos, interface esperada, restrições 
 Paralelize só tarefas sem dependência; quando duas se encontram numa porta ou no contrato, defina a interface antes. Chamadas podem rodar em segundo plano: espere todas terminarem antes de revisar. Conferir o resultado no diff e nos comandos, não só no relato.
 
 ## Aprovações do usuário
-Toda história ou fase para em 3 pontos: **implementação**, **testes** e **validação final**. Sem aprovação explícita, a etapa seguinte não começa, e o commit só vem depois da terceira. Detalhes na skill `implement-story`.
+Toda história ou fase para em 3 pontos: **implementação**, **testes** e **validação final**. Sem aprovação explícita, a etapa seguinte não começa, e o commit e o push só vêm depois da terceira, que os autoriza. Detalhes na skill `implement-story`.
 
 ## Modelos
 Nunca usar Opus. O padrão de todos os agentes é `sonnet`. Em tarefas simples, passe `model: haiku` na chamada: buscas, renomeações, edições mecânicas, ajustes de texto, gerar fixtures a partir de um exemplo e rodar comandos para reportar o resultado. Código de domínio, contrato, coletor, instalação e revisões ficam em `sonnet`.

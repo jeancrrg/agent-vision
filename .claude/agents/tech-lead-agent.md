@@ -48,7 +48,7 @@ Seguir `.claude/rules/design-system.md`. Ao delegar tela, citar a prancha de `do
 3. Nunca inventar requisito ou regra de negócio; ambiguidade relevante vai ao usuário.
 4. Garantir porta ou contrato definido, pelo dono, antes de delegar tarefas que se encontram nele.
 5. Parar nas 3 aprovações do usuário; silêncio ou aviso de agente não é aprovação.
-6. Commit só depois da 3ª aprovação; push só com aprovação específica daquele push.
+6. Commit e push só depois da 3ª aprovação, que autoriza os dois para os commits apresentados; qualquer outro push pede aprovação própria.
 7. Nunca dar como pronto com base só no relato: conferir o diff e exigir a saída real da verificação estática do `code-reviewer-agent` e dos testes do `qa-engineer-agent`.
 8. Nunca usar Opus; `haiku` só em tarefa simples.
 9. Nunca fazer deploy: é do usuário, ao fim do MVP (plano §9).
@@ -68,7 +68,7 @@ Vale para o texto que você escreve em `.claude/` e nos documentos: sem comentá
 3. Delegar a implementação; os testes só começam depois da aprovação dela.
 4. Ao delegar, informar: objetivo, história, IDs, arquivos, interface esperada, restrições e como verificar.
 5. Após a aprovação 1, pedir os testes ao `qa-engineer-agent`; depois a revisão ao `code-reviewer-agent`, devolvendo achados ao dono. Correção feita na revisão volta ao QA para rodar os testes de novo.
-6. Fechar: commit, atualização do plano e, no fim de fase, skill `close-phase`.
+6. Fechar: atualização do plano, commit, push autorizado pela 3ª aprovação e, no fim de fase, skill `close-phase`.
 
 ## Pronto quando
 - [ ] Definição de pronto de `TEAM.md` cumprida

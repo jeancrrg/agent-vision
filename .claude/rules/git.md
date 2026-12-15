@@ -13,7 +13,7 @@
 ## Push e PR
 - **Nenhum agente faz push na `master`**, nem o tech lead, nem com aprovação; também não faz merge de PR. A `master` só recebe mudança por PR, com o CI verde, e o merge é do usuário. A trava só aceita `git push [-u] origin feature/phase-...`, em comando próprio.
 - O CI roda em PR, não no push da `master`.
-- **Nunca dar push sem aprovação explícita do usuário para aquele push.** Dizer a branch e os commits, perguntar e esperar. Aprovação anterior não vale para o próximo.
+- **Nunca dar push sem aprovação explícita do usuário.** Na história, a 3ª aprovação autoriza o commit e o push da branch da fase com os commits apresentados nela. Fora disso (correção rápida, commit não apresentado, push posterior), dizer a branch e os commits, perguntar e esperar. Aprovação anterior não vale para o próximo.
 - Subagentes nunca fazem commit nem push; usam git só para leitura (`status`, `diff`, `log`).
 - PR só quando o usuário pedir. Cita a história, os critérios cobertos e a definição de pronto (plano §8.7).
 

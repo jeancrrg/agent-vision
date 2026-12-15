@@ -92,9 +92,9 @@ TESTAR      qa: todos os testes necessários ──FALHA──► dono corrige �
    │
 REVISAR     code-reviewer + design + security ──FAIL──► dono corrige e revisa de novo
    │
-   ■ APROVAÇÃO 3: validação final
+   ■ APROVAÇÃO 3: validação final, autoriza commit e push
    │
-FECHAR      commit, atualizar plano  →  push só com aprovação própria
+FECHAR      atualizar plano, commit e push da branch da fase
 ```
 
 | Etapa       | Quem                 | Entrada                                          | Saída                          |
@@ -103,7 +103,7 @@ FECHAR      commit, atualizar plano  →  push só com aprovação própria
 | Implementar | engenheiros          | tarefa delegada                                  | código funcionando             |
 | Testar      | qa                   | código aprovado, RN, critérios Dado/Quando/Então | todos os testes e resultado    |
 | Revisar     | revisores            | diff                                             | verificação, achados, veredito |
-| Fechar      | tech lead            | aprovação 3                                      | commit e plano                 |
+| Fechar      | tech lead            | aprovação 3                                      | plano, commit e push           |
 
 Aprovação é resposta explícita do usuário; não se acumula nem se herda. Ajuste pedido é feito na própria etapa e reapresentado. Passo a passo na skill `implement-story`.
 

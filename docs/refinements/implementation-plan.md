@@ -99,6 +99,14 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - **DS3, casca:** cabeçalho de 52 com marca, abas Ao vivo · Time · Resumo e tema; Histórico e Monitoramento saem da navegação; rotas `historico` e `sessao/:sid` removidas; a Instalação abre pelo estado do projeto (prancha Instalacao); estados vazios e de erro da prancha Estados.
 - **DS4, identidade do agente:** `domain/agent-look.ts` reproduz `src/ui/tokens/agents.ts`: FNV-1a do nome para a cor, de `nome#robo` para uma das 12 variações, colisão no time anda para a próxima cor livre, escolha do usuário vence; orquestrador fora da paleta (dourado). Teste prova igualdade com `agents.ts`.
 
+**DS1 entregue em 2026-12-15**, com 10 tokens novos criados a pedido do usuário (`--backdrop`, `--scene-*`, `--robot-*`), que precisam existir também no Claude Design para sobreviver à próxima exportação. Junto entraram o foco na cena rolável e as chamadas paralelas empilhadas na Sequência (decisão do usuário, US-15). Pendências:
+- anel de foco da cena quase invisível em 1280×800 (WCAG 2.4.7);
+- prévia da instalação tem checkboxes de `.gitignore` que a prancha Instalacao não desenha;
+- diálogo "Adicionar projeto" não tem prancha;
+- cena trava em escala 2x; `telas/ao-vivo.md` pede 2x, 1,5x, 1,25x ou 1x;
+- tamanhos de fonte em px não seguem a fonte padrão do navegador;
+- asserções a estreitar em `colors.test.ts:69`, `live.spec.ts:260` e `live-real.spec.ts:187`.
+
 **Saída:** `design:check` com 0 erros no CI; kit comparado com as pranchas nos dois temas pelo `design-reviewer-agent`; telas já entregues (Projetos, Navegador sem suporte, Instalação, Ao vivo) sem regressão nos E2E.
 
 ### Fase 4: projetos e time
@@ -287,7 +295,7 @@ O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relaç
 6. **Aprovação 2, testes:** o usuário aprova a cobertura e os resultados antes da revisão.
 7. **Revisar e corrigir:** `code-reviewer-agent` sempre; `design-reviewer-agent` em toda entrega que toque `src/ui/`, `index.html` ou a cena; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências. Achados voltam ao dono da área até não haver bloqueante; o tech lead confere a definição de pronto (§8.7).
 8. **Aprovação 3, validação final:** o usuário aprova achados, correções e checklist.
-9. **Fechar:** só então o tech lead faz o commit na branch da história (§8.9) e atualiza este plano. Push exige aprovação própria.
+9. **Fechar:** só então o tech lead atualiza este plano e faz o commit e o push na branch da fase (§8.9). A aprovação 3 autoriza os dois.
 
 As aprovações valem para toda entrega (história ou fase), são explícitas e não se acumulam: sem elas a etapa seguinte não começa.
 
