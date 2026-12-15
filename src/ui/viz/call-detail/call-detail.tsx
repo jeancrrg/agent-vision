@@ -3,7 +3,7 @@ import { agentLook } from '../../../domain/agent-look';
 import { callDurationMs, tokenTotal, type AgentCall, type Session } from '../../../domain/session';
 import { callBadge, callerLabel, formatTokens } from '../../format';
 import { AgentAvatar } from '../../kit/agent-avatar/agent-avatar';
-import { IconButton } from '../../kit/button/button';
+import { IconButton } from '../../kit/icon-button/icon-button';
 import { CloseIcon } from '../../kit/icons/icons';
 import { StateBadge, type BadgeState } from '../../kit/state-badge/state-badge';
 import { texts } from '../../texts';
@@ -79,7 +79,7 @@ export function CallDetail({
 					</h3>
 					<span className={styles.caller}>{callerLabel(session, call)}</span>
 				</div>
-				<IconButton label={texts.live.closeDetails} onClick={onClose}>
+				<IconButton size="sm" label={texts.live.closeDetails} onClick={onClose}>
 					<CloseIcon />
 				</IconButton>
 			</div>

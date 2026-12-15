@@ -28,5 +28,5 @@
 }
 
 .table td {
-	height: var(--size-row);
+	height: 36px;
 }

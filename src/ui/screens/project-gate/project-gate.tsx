@@ -221,6 +221,7 @@ function MissingPanel({ id, name, catalog, onRestored }: MissingPanelProps): Rea
 				</div>
 			</StatePanel>
 			<Dialog
+				role="alertdialog"
 				open={relinking}
 				title={texts.projects.relinkTitle}
 				onClose={() => {
@@ -247,6 +248,7 @@ function MissingPanel({ id, name, catalog, onRestored }: MissingPanelProps): Rea
 				<p>{texts.projects.relinkQuestion(name)}</p>
 			</Dialog>
 			<Dialog
+				role="alertdialog"
 				open={removing}
 				title={texts.projects.remove}
 				onClose={() => {

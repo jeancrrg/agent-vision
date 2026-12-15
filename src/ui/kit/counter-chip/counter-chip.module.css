@@ -1,0 +1,66 @@
+.chip {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: calc(var(--space-4) + 2px);
+	height: var(--size-control-sm);
+	padding: 0 var(--space-12);
+	border: var(--border-width) solid var(--border);
+	border-radius: var(--radius-pill);
+	background: var(--surface-2);
+	font-family: var(--font-sans);
+	font-size: var(--fs-caption);
+	font-weight: var(--font-weight-medium);
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color var(--dur-fast) var(--ease);
+}
+
+.chip:hover:enabled {
+	background: var(--surface-3);
+}
+
+.chip:active:enabled {
+	transform: translateY(1px);
+	box-shadow: inset 0 2px 6px color-mix(in srgb, black 35%, transparent);
+}
+
+.chip[aria-pressed='true'] {
+	border-color: currentcolor;
+}
+
+.chip:disabled {
+	border-style: dashed;
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.active {
+	color: var(--state-active);
+}
+
+.done {
+	color: var(--state-done);
+}
+
+.noSignal {
+	color: var(--state-no-signal);
+}
+
+.idle {
+	color: var(--state-idle);
+}
+
+.neverCalled {
+	color: var(--state-never);
+}
+
+.count {
+	font-family: var(--font-mono);
+	font-size: var(--fs-h2);
+	font-weight: var(--font-weight-bold);
+}
+
+.label {
+	color: var(--text-2);
+}

@@ -5,6 +5,7 @@ export interface Tab {
 	id: string;
 	label: string;
 	content: ReactNode;
+	disabled?: boolean;
 }
 
 export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }): React.JSX.Element | null {
@@ -12,17 +13,17 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }): React.JSX
 	const refs: React.RefObject<(HTMLButtonElement | null)[]> = useRef<
 		(HTMLButtonElement | null)[]
 	>([]);
-	const [selectedId, setSelectedId] = useState(tabs[0]?.id);
-	const index: number = Math.max(
-		0,
-		tabs.findIndex((tab: Tab) => tab.id === selectedId),
-	);
-	const current: Tab | undefined = tabs[index];
+	const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
+	const enabled: Tab[] = tabs.filter((tab: Tab) => !tab.disabled);
+	const current: Tab | undefined =
+		enabled.find((tab: Tab) => tab.id === selectedId) ?? enabled[0];
+	const index: number = enabled.findIndex((tab: Tab) => tab.id === current?.id);
 
 	function select(next: number): void {
-		const position: number = (next + tabs.length) % tabs.length;
-		setSelectedId(tabs[position]?.id);
-		refs.current[position]?.focus();
+		const target: Tab | undefined = enabled[(next + enabled.length) % enabled.length];
+		if (!target) return;
+		setSelectedId(target.id);
+		refs.current[tabs.indexOf(target)]?.focus();
 	}
 
 	function onKeyDown(event: KeyboardEvent): void {
@@ -30,7 +31,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }): React.JSX
 			ArrowRight: index + 1,
 			ArrowLeft: index - 1,
 			Home: 0,
-			End: tabs.length - 1,
+			End: enabled.length - 1,
 		};
 		const next: number | undefined = moves[event.key];
 		if (next === undefined) return;
@@ -52,9 +53,10 @@ export function Tabs({ label, tabs }: { label: string; tabs: Tab[] }): React.JSX
 						type="button"
 						role="tab"
 						id={`${prefix}-tab-${tab.id}`}
-						aria-selected={position === index}
+						aria-selected={tab.id === current.id}
+						disabled={tab.disabled}
 						aria-controls={`${prefix}-panel`}
-						tabIndex={position === index ? 0 : -1}
+						tabIndex={tab.id === current.id ? 0 : -1}
 						className={styles.tab}
 						onClick={() => setSelectedId(tab.id)}
 						onKeyDown={onKeyDown}

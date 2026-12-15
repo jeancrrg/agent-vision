@@ -23,6 +23,18 @@ interface Texts {
 	>;
 	nav: Record<'live' | 'team' | 'history' | 'summary' | 'monitoring', string>;
 	states: Record<'active' | 'done' | 'noSignal' | 'idle' | 'neverCalled', string>;
+	kit: {
+		selectLabel: (label: string, value: string) => string;
+		loading: string;
+		avatarNoSignal: (name: string) => string;
+		agentModel: (model: string) => string;
+		agentTools: (count: number) => string;
+		invalidAgent: string;
+		copyPath: string;
+		popoverLabel: (name: string) => string;
+		toastDing: string;
+		toastDismiss: string;
+	};
 	demo: {
 		label: string;
 		notice: string;
@@ -220,6 +232,18 @@ export const texts: Texts = {
 		noSignal: 'Sem sinal',
 		idle: 'Aguardando',
 		neverCalled: 'Nunca chamado',
+	},
+	kit: {
+		selectLabel: (label: string, value: string) => `${label}: ${value}`,
+		loading: 'Carregando',
+		avatarNoSignal: (name: string) => `${name}, sem sinal`,
+		agentModel: (model: string) => `modelo ${model}`,
+		agentTools: (count: number) => (count === 1 ? '1 ferramenta' : `${count} ferramentas`),
+		invalidAgent: 'Agente inválido',
+		copyPath: 'Copiar caminho',
+		popoverLabel: (name: string) => `Detalhes de ${name}`,
+		toastDing: 'ding!',
+		toastDismiss: 'Dispensar aviso',
 	},
 	demo: {
 		label: 'Demonstração',

@@ -1,9 +1,18 @@
-import type { ComponentPropsWithRef, ReactNode } from 'react';
+import type { ComponentPropsWithRef } from 'react';
 import styles from './button.module.css';
 
 type ButtonProps = ComponentPropsWithRef<'button'> & {
-	variant?: 'primary' | 'secondary' | 'ghost';
-	size?: 'sm' | 'md' | 'lg';
+	variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+	size?: '2xs' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+};
+
+const sizeClasses: Readonly<Record<NonNullable<ButtonProps['size']>, string>> = {
+	'2xs': styles.size26 ?? '',
+	xs: styles.size30 ?? '',
+	sm: styles.size32 ?? '',
+	md: styles.size36 ?? '',
+	lg: styles.size44 ?? '',
+	xl: styles.size48 ?? '',
 };
 
 export function Button({
@@ -17,28 +26,7 @@ export function Button({
 		<button
 			{...props}
 			type={type}
-			className={`${styles.button} ${styles[variant]} ${styles[size]} ${className}`}
-		/>
-	);
-}
-
-type IconButtonProps = Omit<ButtonProps, 'children' | 'aria-label' | 'title'> & {
-	label: string;
-	children: ReactNode;
-};
-
-export function IconButton({
-	label,
-	className = '',
-	...props
-}: IconButtonProps): React.JSX.Element {
-	return (
-		<Button
-			size="sm"
-			{...props}
-			aria-label={label}
-			title={label}
-			className={`${styles.iconOnly} ${className}`}
+			className={`${styles.button} ${styles[variant]} ${sizeClasses[size]} ${className}`}
 		/>
 	);
 }

@@ -1,0 +1,70 @@
+.row {
+	display: flex;
+	align-items: center;
+	height: 40px;
+}
+
+.guide {
+	flex: none;
+	width: 18px;
+	height: 40px;
+	border-left: var(--indicator-width) solid var(--border-strong);
+}
+
+.guide:first-child {
+	margin-left: var(--space-8);
+}
+
+.node {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--space-8);
+	min-width: 0;
+	height: var(--size-control-md);
+	padding: 0 var(--space-8);
+	border: 0;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: var(--fs-ui);
+	font-weight: var(--font-weight-semibold);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color var(--dur-fast) var(--ease);
+}
+
+.node:hover:enabled {
+	background: var(--surface-3);
+}
+
+.node[aria-selected='true']:enabled,
+.node:active:enabled {
+	background: var(--surface-3);
+	box-shadow: inset 0 0 0 var(--border-width) var(--accent);
+}
+
+.node:active:enabled {
+	transform: translateY(1px);
+}
+
+.node:disabled {
+	border: var(--border-width) dashed var(--border-strong);
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.name {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.state {
+	display: flex;
+	flex: none;
+	align-items: center;
+}

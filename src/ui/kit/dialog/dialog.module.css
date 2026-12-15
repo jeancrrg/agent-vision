@@ -1,9 +1,9 @@
 .dialog {
 	width: var(--size-dialog);
 	max-width: calc(100vw - var(--space-32));
-	padding: var(--space-16);
+	padding: var(--space-20);
 	border: var(--border-width) solid var(--border-strong);
-	border-radius: var(--radius-lg);
+	border-radius: var(--radius-xl);
 	background: var(--surface-2);
 	color: var(--text);
 	box-shadow: var(--shadow-3);
@@ -12,7 +12,7 @@
 .dialog[open] {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-16);
+	gap: var(--space-12);
 }
 
 .dialog::backdrop {
@@ -24,6 +24,18 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-16);
+}
+
+.title {
+	font-size: var(--font-size-xl);
+	line-height: var(--line-height-base);
+	font-weight: var(--font-weight-bold);
+}
+
+.content {
+	color: var(--text-2);
+	font-size: var(--fs-ui);
+	line-height: var(--line-height-base);
 }
 
 .actions {

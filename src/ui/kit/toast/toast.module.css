@@ -1,0 +1,66 @@
+.toast {
+	position: relative;
+	z-index: var(--z-toast);
+	display: flex;
+	align-items: center;
+	gap: calc(var(--space-8) + 2px);
+	width: 300px;
+	height: 56px;
+	padding: 0 calc(var(--space-8) + 2px);
+	border: var(--border-width) solid var(--border-strong);
+	border-radius: var(--radius-lg);
+	background: var(--surface-2);
+	color: var(--text);
+	box-shadow: var(--shadow-2);
+	transition: border-color var(--dur-fast) var(--ease);
+}
+
+.toast:hover,
+.toast:focus-within {
+	border-color: var(--accent);
+}
+
+.toast:active {
+	border-color: var(--accent);
+	box-shadow: var(--glow);
+}
+
+.body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.title {
+	display: flex;
+	align-items: center;
+	gap: calc(var(--space-4) + 2px);
+	min-width: 0;
+}
+
+.ding {
+	flex: none;
+	color: var(--accent);
+	font-family: var(--font-pixel);
+	font-size: calc(var(--fs-body) + 1px);
+}
+
+.name {
+	overflow: hidden;
+	color: var(--agent-color);
+	font-size: var(--fs-ui);
+	line-height: var(--line-height-base);
+	font-weight: var(--font-weight-bold);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.reason {
+	overflow: hidden;
+	color: var(--text-2);
+	font-size: var(--fs-caption);
+	line-height: var(--line-height-base);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

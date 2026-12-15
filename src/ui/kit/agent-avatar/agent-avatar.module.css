@@ -1,6 +1,7 @@
 .avatar {
 	display: block;
 	flex: none;
+	image-rendering: pixelated;
 }
 
 .sm {
@@ -13,8 +14,9 @@
 	height: var(--size-avatar-md);
 }
 
-.off {
-	filter: grayscale(1);
+.lg {
+	width: calc(var(--size-avatar-sm) * 3);
+	height: calc(var(--size-avatar-sm) * 3);
 }
 
 .outline {
@@ -39,6 +41,10 @@
 
 .eye {
 	fill: var(--sprite-eye);
+}
+
+.off .eye {
+	fill: color-mix(in srgb, var(--robot-mouth) 78%, black);
 }
 
 .visor {

@@ -112,6 +112,7 @@ function AccessDialog({ name, busy, onConfirm, onCancel }: AccessDialogProps): R
 
 	return (
 		<Dialog
+			role="alertdialog"
 			open={open}
 			title={texts.projects.accessTitle}
 			onClose={() => {

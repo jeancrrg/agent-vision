@@ -6,7 +6,7 @@ function Icon({
 	size = 'sm',
 }: {
 	children: ReactNode;
-	size?: 'sm' | 'base' | 'md';
+	size?: 'sm' | 'chevron' | 'base' | 'md';
 }): React.JSX.Element {
 	return (
 		<svg
@@ -90,5 +90,11 @@ export const SunIcon = (): React.JSX.Element => (
 export const RepeatIcon = (): React.JSX.Element => (
 	<Icon>
 		<path d="M20 11a8 8 0 10-2 6M20 4v7h-7" />
+	</Icon>
+);
+
+export const ChevronDownIcon = (): React.JSX.Element => (
+	<Icon size="chevron">
+		<path d="M6 9l6 6 6-6" />
 	</Icon>
 );
