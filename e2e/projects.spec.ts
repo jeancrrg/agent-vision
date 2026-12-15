@@ -43,7 +43,10 @@ const LATIN1_SETTINGS: number[] = [...encoded('{"model":"'), 0xe9, ...encoded('"
 const ENCODING_MESSAGE: RegExp = /settings\.json não está em UTF-8/;
 
 const nameDialog = (page: Page): Locator => page.getByRole('dialog', { name: 'Adicionar projeto' });
-const accessDialog = (page: Page): Locator => page.getByRole('dialog', { name: 'Liberar acesso' });
+const accessDialog = (page: Page): Locator =>
+	page.getByRole('alertdialog', { name: 'Liberar acesso' });
+const anyDialog = (page: Page): Locator =>
+	page.getByRole('dialog').or(page.getByRole('alertdialog'));
 const nameField = (page: Page): Locator => page.getByRole('textbox', { name: 'Nome do projeto' });
 const confirmName = (page: Page): Locator =>
 	page.getByRole('button', { name: 'Adicionar', exact: true });
@@ -94,7 +97,7 @@ test('should refuse a folder not named .claude without reading anything from it'
 	const alert: Locator = page.getByRole('alert');
 	await expect(alert).toContainText('A pasta "loja" não foi aceita e nada dela foi lido');
 	await expect(alert).toContainText('Escolha a pasta .claude que fica dentro do seu projeto');
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(anyDialog(page)).toHaveCount(0);
 	const log: PickerLog = await pickerLog(page);
 	expect(log.reads).toEqual([]);
 	expect(log.requests).toEqual([]);
@@ -118,7 +121,7 @@ for (const [marker, files] of MARKERS) {
 		await expect(page.getByRole('alert')).toContainText(
 			'Esta é a .claude global do seu usuário e não foi aceita.',
 		);
-		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(anyDialog(page)).toHaveCount(0);
 		const log: PickerLog = await pickerLog(page);
 		expect(log.requests).toEqual([]);
 		expect(log.reads.length).toBeGreaterThan(0);
@@ -234,7 +237,7 @@ test('should open the existing project instead of duplicating it when the folder
 
 	await expect(page.getByRole('heading', { level: 1, name: 'Monitoramento' })).toBeVisible();
 	await expect(page.getByText('Projeto loja. Nada é alterado')).toBeVisible();
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(anyDialog(page)).toHaveCount(0);
 	await page.getByRole('link', { name: 'agent-vision' }).click();
 	await expect(cards(page)).toHaveCount(1);
 });
@@ -266,7 +269,7 @@ test('should add nothing and show no message when the picker is cancelled', asyn
 	await openOffice(page).click();
 
 	await expect.poll(async () => (await pickerLog(page)).pickerOptions.length).toBe(1);
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(anyDialog(page)).toHaveCount(0);
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	await expect(page.getByRole('status')).toHaveText('');
 	await expect(emptyMessage(page)).toBeVisible();
@@ -282,7 +285,7 @@ test('should add nothing and show no message when the name dialog is cancelled',
 
 	await page.keyboard.press('Escape');
 
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(anyDialog(page)).toHaveCount(0);
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	await expect(openOffice(page)).toBeFocused();
 	expect((await pickerLog(page)).requests).toEqual([]);
@@ -302,7 +305,7 @@ test('should add nothing and show no message when the permission is denied', asy
 
 	await confirmName(page).click();
 
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(anyDialog(page)).toHaveCount(0);
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	await expect(page.getByRole('status')).toHaveText('');
 	await expect(cards(page)).toHaveCount(0);
@@ -362,14 +365,14 @@ test('should release access through a confirmation when the added folder lost pe
 	await expect(accessDialog(page)).toContainText('O projeto loja já foi adicionado.');
 	await expect(page.getByRole('button', { name: 'Liberar acesso' })).toBeFocused();
 	await page.getByRole('button', { name: 'Cancelar' }).click();
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(anyDialog(page)).toHaveCount(0);
 	await expect(openOffice(page)).toBeFocused();
 	expect((await pickerLog(page)).requests).toEqual([]);
 
 	await forceRequest(page, 'denied');
 	await openOffice(page).click();
 	await page.getByRole('button', { name: 'Liberar acesso' }).click();
-	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(anyDialog(page)).toHaveCount(0);
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	await expect(card(page, 'loja')).toContainText('permissão da pasta expirou');
 
@@ -584,5 +587,76 @@ for (const theme of ['claro', 'escuro'] as const) {
 		await expect(page.getByText(ENCODING_MESSAGE)).toBeVisible();
 		await page.mouse.move(0, 700);
 		await check();
+	});
+}
+
+async function expectModalAlert(page: Page, dialog: Locator, trigger: Locator): Promise<void> {
+	await expect(dialog).toBeVisible();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	expect(await dialog.evaluate((element: Element): boolean => element.matches(':modal'))).toBe(
+		true,
+	);
+	for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+		await page.keyboard.press(key);
+		expect(
+			await dialog.evaluate((element: Element): boolean =>
+				element.contains(document.activeElement),
+			),
+			`focus inside after ${key}`,
+		).toBe(true);
+	}
+	await expectNoSeriousViolations(page);
+	await page.keyboard.press('Escape');
+	await expect(anyDialog(page)).toHaveCount(0);
+	await expect(trigger).toBeFocused();
+}
+
+for (const theme of ['claro', 'escuro'] as const) {
+	test(`should confirm relinking and removal in accessible alert dialogs when the folder is gone and the theme is ${theme === 'claro' ? 'light' : 'dark'}`, async ({
+		page,
+	}: {
+		page: Page;
+	}): Promise<void> => {
+		await addProject(page, 'loja/.claude', 'loja');
+		await page.evaluate(async (): Promise<void> => {
+			const root: FileSystemDirectoryHandle = await navigator.storage.getDirectory();
+			await root.removeEntry('loja', { recursive: true });
+		});
+		await page.goto('/');
+		await page.reload();
+		if (theme === 'escuro') {
+			await page.getByRole('button', { name: 'Usar tema escuro' }).click();
+			await page.mouse.move(0, 700);
+		}
+		await page.getByRole('link', { name: 'Configurar monitoramento' }).click();
+		await expect(
+			page.getByRole('heading', { level: 2, name: 'A pasta não está mais no lugar' }),
+		).toBeVisible();
+		await expect(page.locator('html')).toHaveAttribute(
+			'data-theme',
+			theme === 'claro' ? 'light' : 'dark',
+		);
+		await expectNoSeriousViolations(page);
+
+		const remove: Locator = page.getByRole('button', { name: 'Remover projeto' });
+		await remove.focus();
+		await page.keyboard.press('Enter');
+		const removal: Locator = page.getByRole('alertdialog', { name: 'Remover projeto' });
+		await expect(removal).toHaveAccessibleDescription(/Nenhum arquivo será apagado/);
+		await expect(removal.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		await expectModalAlert(page, removal, remove);
+
+		await seed(page, { 'novo/.claude/agents/a.md': 'agente sintético' });
+		await choose(page, 'novo/.claude');
+		const relink: Locator = page.getByRole('button', { name: 'Escolher a pasta de novo' });
+		await relink.focus();
+		await page.keyboard.press('Enter');
+		const access: Locator = accessDialog(page);
+		await expect(access).toHaveAccessibleDescription(
+			/A pasta escolhida passa a ser a do projeto loja/,
+		);
+		await expect(access.getByRole('button', { name: 'Liberar acesso' })).toBeFocused();
+		await expectModalAlert(page, access, relink);
+		expect((await pickerLog(page)).requests).toEqual([]);
 	});
 }

@@ -80,6 +80,7 @@ const nameDialog = (): HTMLElement => screen.getByRole('dialog', { name: 'Adicio
 const nameField = (): HTMLElement => screen.getByRole('textbox', { name: 'Nome do projeto' });
 const noDialog = (): void => {
 	expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 };
 const noAlert = (): void => {
 	expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -432,7 +433,7 @@ describe('Projects screen adding a project', () => {
 });
 
 describe('Projects screen releasing access to an added folder', () => {
-	const dialog = (): HTMLElement => screen.getByRole('dialog', { name: 'Liberar acesso' });
+	const dialog = (): HTMLElement => screen.getByRole('alertdialog', { name: 'Liberar acesso' });
 
 	it('should ask for confirmation naming the project without requesting access', async () => {
 		const catalog: Fake = fakeCatalog();

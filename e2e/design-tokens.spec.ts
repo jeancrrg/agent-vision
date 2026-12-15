@@ -66,28 +66,46 @@ for (const { width, height } of viewports) {
 			const bases: Record<string, string> = dark;
 			for (const { slot, color } of labels) expect(color).toBe(rgb(bases[`a${slot}`]!));
 
-			const avatars: { slot: string; base: string; fills: string[] }[] = await page
-				.locator('svg[data-agent-color]')
-				.evaluateAll(
-					(elements: Element[]): { slot: string; base: string; fills: string[] }[] =>
-						elements.map(
-							(
-								element: Element,
-							): { slot: string; base: string; fills: string[] } => ({
-								slot: element.getAttribute('data-agent-color') ?? '',
-								base: getComputedStyle(element)
-									.getPropertyValue('--sprite-base')
-									.trim(),
-								fills: Array.from(
-									element.querySelectorAll('path'),
-									(path: SVGPathElement): string => getComputedStyle(path).fill,
-								),
-							}),
-						),
-				);
-			expect(avatars.length).toBeGreaterThan(0);
-			for (const { slot, base, fills } of avatars) {
-				expect(base).toBe(slot === 'gold' ? dark.orchestrator : bases[`a${slot}`]);
+			const avatars: { slot: string; off: boolean; base: string; fills: string[] }[] =
+				await page
+					.locator('svg[data-agent-color]')
+					.evaluateAll(
+						(
+							elements: Element[],
+						): { slot: string; off: boolean; base: string; fills: string[] }[] =>
+							elements.map(
+								(
+									element: Element,
+								): {
+									slot: string;
+									off: boolean;
+									base: string;
+									fills: string[];
+								} => ({
+									slot: element.getAttribute('data-agent-color') ?? '',
+									off:
+										(element as SVGElement).style.getPropertyValue(
+											'--sprite-base',
+										) === 'var(--robot-metal)',
+									base: getComputedStyle(element)
+										.getPropertyValue('--sprite-base')
+										.trim(),
+									fills: Array.from(
+										element.querySelectorAll('path'),
+										(path: SVGPathElement): string =>
+											getComputedStyle(path).fill,
+									),
+								}),
+							),
+					);
+			expect(avatars.filter(({ off }: { off: boolean }): boolean => !off)).not.toEqual([]);
+			for (const { slot, off, base, fills } of avatars) {
+				const expected: string | undefined = off
+					? dark['robot-metal']
+					: slot === 'gold'
+						? dark.orchestrator
+						: bases[`a${slot}`];
+				expect(base.toLowerCase()).toBe(expected?.toLowerCase());
 				expect(fills.length).toBeGreaterThan(5);
 				expect(fills).toContain(rgb(dark['robot-visor']));
 				expect(fills).toContain(rgb(dark['robot-mouth']));

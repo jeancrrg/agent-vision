@@ -89,9 +89,10 @@ const button = (name: string): HTMLElement => screen.getByRole('button', { name 
 const heading = (level: number, name: string): HTMLElement =>
 	screen.getByRole('heading', { level, name });
 const backLink = (): HTMLElement => screen.getByRole('link', { name: 'Voltar para Projetos' });
-const dialog = (name: string): HTMLElement => screen.getByRole('dialog', { name });
+const dialog = (name: string): HTMLElement => screen.getByRole('alertdialog', { name });
 const noDialog = (): void => {
 	expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 };
 const alerts = (): string[] =>
 	screen.queryAllByRole('alert').map((item: HTMLElement) => item.textContent ?? '');
