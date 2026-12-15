@@ -202,6 +202,11 @@ export const tree = (page: Page): Locator =>
 	page.getByRole('group', { name: 'Árvore de chamadas' });
 export const sequence = (page: Page): Locator =>
 	page.getByRole('region', { name: 'Sequência de chamadas' });
+export async function showTab(page: Page, name: 'Árvore' | 'Sequência'): Promise<void> {
+	const tab: Locator = page.getByRole('tab', { name, exact: true });
+	await tab.click();
+	await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
 export const team = (page: Page): Locator =>
 	page.getByRole('region', { name: 'Time', exact: true });
 export const counters = (page: Page): Locator =>

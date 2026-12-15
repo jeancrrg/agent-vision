@@ -41,6 +41,17 @@
   --a11: #0B0F88; /* índigo */
   --a12: #0F5727; /* esmeralda */
 
+  --backdrop: rgb(15 23 40 / 40%); /* véu atrás do diálogo */
+  --scene-bg: #E7EBF3; /* fundo em volta do mapa */
+  --scene-wall: #97A2B8; /* parede da cena */
+  --scene-shade: transparent; /* véu sobre a cena */
+  --scene-label: rgb(13 20 36 / 86%); /* fundo das etiquetas na cena */
+  --robot-visor: #0C1120; /* visor do robô */
+  --robot-mouth: #4B5468; /* boca do robô */
+  --robot-neck: #B3BDD0; /* pescoço do robô */
+  --robot-metal: #7C8599; /* metal de antena e laterais */
+  --robot-waist: #19202F; /* cintura do robô */
+
   /* ---- espaçamento (escala 4px) ---- */
   --space-4: 4px;
   --space-8: 8px;
@@ -136,6 +147,17 @@
   --a10: #D5C592; /* areia */
   --a11: #8487F5; /* índigo */
   --a12: #2AD964; /* esmeralda */
+
+  --backdrop: rgb(0 0 0 / 60%); /* véu atrás do diálogo */
+  --scene-bg: #0E1626; /* fundo em volta do mapa */
+  --scene-wall: #97A2B8; /* parede da cena */
+  --scene-shade: rgb(14 22 38 / 45%); /* véu sobre a cena */
+  --scene-label: rgb(13 20 36 / 86%); /* fundo das etiquetas na cena */
+  --robot-visor: #0C1120; /* visor do robô */
+  --robot-mouth: #4B5468; /* boca do robô */
+  --robot-neck: #B3BDD0; /* pescoço do robô */
+  --robot-metal: #7C8599; /* metal de antena e laterais */
+  --robot-waist: #19202F; /* cintura do robô */
 }
 
 @media (prefers-reduced-motion: reduce) {

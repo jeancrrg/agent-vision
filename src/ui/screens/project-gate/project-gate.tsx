@@ -332,7 +332,7 @@ function Gate({ id }: { id: string }): React.JSX.Element {
 	}, [attempt]);
 
 	return (
-		<div ref={container} tabIndex={-1} className={styles.gate}>
+		<div ref={container} tabIndex={-1}>
 			{view.status === 'ready' ? (
 				<Outlet context={view.project} />
 			) : (

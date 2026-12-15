@@ -19,6 +19,18 @@ Na interface o robô **nunca** aparece de corpo inteiro — só a cabeça, em 20
   e colisão de cor dentro do mesmo time anda para a próxima cor livre.
 - Orquestrador fica fora da paleta: dourado (`--orchestrator`), maior, com coroa.
 
+## Tokens do robô
+Partes de cor fixa, iguais nos dois temas e em todas as cores de agente
+(`src/ui/tokens/tokens.css` e `src/ui/tokens/tokens.ts`).
+
+| Token | Parte | Valor |
+|---|---|---|
+| `--robot-visor` | visor | `#0C1120` |
+| `--robot-mouth` | boca | `#4B5468` |
+| `--robot-neck` | pescoço | `#B3BDD0` |
+| `--robot-metal` | metal de antena e laterais | `#7C8599` |
+| `--robot-waist` | cintura | `#19202F` |
+
 ## Poses
 `parado` (visor pisca), `andando` (4 direções × 2 passos), `sentado digitando`, `comemorando`,
 `desligado` (sem sinal: paleta cinza, visor escuro). A paleta de cada robô é derivada da cor base:

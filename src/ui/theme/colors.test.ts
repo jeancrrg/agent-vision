@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dark as darkTs, light as lightTs } from '../tokens/tokens';
 
-const css: string = readFileSync('src/ui/theme/colors.css', 'utf8');
+const css: string = readFileSync('src/ui/tokens/tokens.css', 'utf8').replace(
+	/\/\*[\s\S]*?\*\//g,
+	'',
+);
 
 function themeBlock(selector: string): Map<string, string> {
 	const start: number = css.indexOf(`${selector} {`);
 	if (start < 0) throw new Error(`Bloco ${selector} não encontrado`);
 	const body: string = css.slice(start, css.indexOf('}', start));
 	return new Map(
-		[...body.matchAll(/(--color-[\w-]+):\s*(#[0-9a-f]{6})/gi)].map((m: RegExpExecArray) => [
+		[...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m: RegExpExecArray) => [
 			m[1]!,
-			m[2]!,
+			m[2]!.trim(),
 		]),
 	);
 }
@@ -29,7 +34,7 @@ function contrast(a: string, b: string): number {
 }
 
 const light: Map<string, string> = themeBlock(':root');
-const dark: Map<string, string> = themeBlock(":root[data-theme='dark']");
+const dark: Map<string, string> = themeBlock('[data-theme="dark"]');
 
 const surfaces: string[] = ['bg', 'surface-1', 'surface-2', 'surface-3'];
 const texts: string[] = [
@@ -37,52 +42,126 @@ const texts: string[] = [
 	'text-2',
 	'text-muted',
 	'accent',
-	'active',
-	'done',
-	'no-signal',
-	'idle',
-	'never-called',
+	'state-active',
+	'state-done',
+	'state-no-signal',
+	'state-idle',
+	'state-never',
 	'danger',
-	'gold',
-	...Array.from({ length: 12 }, (_: unknown, i: number) => `agent-${i + 1}`),
+	'orchestrator',
+	...Array.from({ length: 12 }, (_: unknown, i: number) => `a${i + 1}`),
 ];
 
-describe('colors.css', () => {
-	it('should define the same tokens in both themes', () => {
-		expect([...light.keys()].sort()).toEqual([...dark.keys()].sort());
-		expect(dark.size).toBeGreaterThanOrEqual(30);
+const added: string[] = [
+	'backdrop',
+	'scene-bg',
+	'scene-wall',
+	'scene-shade',
+	'scene-label',
+	'robot-visor',
+	'robot-mouth',
+	'robot-neck',
+	'robot-metal',
+	'robot-waist',
+];
+
+describe('tokens.css', () => {
+	it('should define the same theme tokens in both themes when a token is overridden', () => {
+		const themed: string[] = [...dark.keys()].sort();
+		expect(themed.length).toBeGreaterThanOrEqual(30);
+		expect(themed.filter((token: string): boolean => !light.has(token))).toEqual([]);
+		expect(themed).toEqual(Object.keys(darkTs).sort());
+	});
+
+	it.each(added)('should define %s when either theme is active', (token: string) => {
+		expect(light.get(token)).toBeTruthy();
+		expect(dark.get(token)).toBeTruthy();
 	});
 
 	describe.each([
-		['dark', dark],
-		['light', light],
-	])('colors.css %s theme', (_name: string, theme: Map<string, string>) => {
-		const color = (token: string): string => {
-			const value: string | undefined = theme.get(`--color-${token}`);
-			if (!value) throw new Error(`token ausente: ${token}`);
-			return value;
-		};
+		['dark', dark, darkTs],
+		['light', light, lightTs],
+	])(
+		'%s theme',
+		(_name: string, theme: Map<string, string>, mirror: Readonly<Record<string, string>>) => {
+			const color = (token: string): string => {
+				const value: string | undefined = theme.get(token);
+				if (!value || !/^#[0-9a-f]{6}$/i.test(value))
+					throw new Error(`token ausente ou não hexadecimal: ${token}`);
+				return value;
+			};
 
-		it.each(texts)(
-			'should give text %s a 4.5:1 contrast over all surfaces',
-			(token: string) => {
-				for (const surface of surfaces) {
-					expect(contrast(color(token), color(surface)), surface).toBeGreaterThanOrEqual(
-						4.5,
-					);
-				}
-			},
-		);
+			it.each(Object.entries(mirror))(
+				'should match tokens.ts when reading %s',
+				(token: string, value: string) => {
+					expect(theme.get(token)).toBe(value);
+				},
+			);
 
-		it('should give text on accent a 4.5:1 contrast', () => {
-			expect(contrast(color('on-accent'), color('accent'))).toBeGreaterThanOrEqual(4.5);
-		});
+			it.each(texts)(
+				'should give text %s a 4.5:1 contrast when drawn over any surface',
+				(token: string) => {
+					for (const surface of surfaces) {
+						expect(
+							contrast(color(token), color(surface)),
+							surface,
+						).toBeGreaterThanOrEqual(4.5);
+					}
+				},
+			);
 
-		it('should give strong border and focus a 3:1 contrast over the surfaces', () => {
-			for (const surface of surfaces) {
-				expect(contrast(color('border-strong'), color(surface))).toBeGreaterThanOrEqual(3);
-				expect(contrast(color('focus'), color(surface))).toBeGreaterThanOrEqual(3);
-			}
-		});
+			it('should give a 4.5:1 contrast when text is drawn on the accent', () => {
+				expect(contrast(color('on-accent'), color('accent'))).toBeGreaterThanOrEqual(4.5);
+			});
+
+			it.each(['border-strong', 'focus'])(
+				'should give %s a 3:1 contrast when drawn over any surface',
+				(token: string) => {
+					for (const surface of surfaces) {
+						expect(
+							contrast(color(token), color(surface)),
+							surface,
+						).toBeGreaterThanOrEqual(3);
+					}
+				},
+			);
+		},
+	);
+});
+
+const sheets: string[] = readdirSync('src/ui', { recursive: true, encoding: 'utf8' })
+	.map((path: string): string => join('src/ui', path).replaceAll('\\', '/'))
+	.filter((path: string): boolean => path.endsWith('.css'));
+
+describe('stylesheets', () => {
+	const declared: Set<string> = new Set<string>(['--sprite-base']);
+	for (const sheet of sheets) {
+		for (const match of readFileSync(sheet, 'utf8').matchAll(/(--[\w-]+)\s*:/g))
+			declared.add(match[1]!);
+	}
+
+	it.each(sheets)(
+		'should use only declared custom properties when reading %s',
+		(path: string) => {
+			const unresolved: string[] = [
+				...readFileSync(path, 'utf8').matchAll(/var\(\s*(--[\w-]+)/g),
+			]
+				.map((match: RegExpExecArray): string => match[1]!)
+				.filter((name: string): boolean => !declared.has(name));
+			expect(unresolved).toEqual([]);
+		},
+	);
+
+	it.each(sheets)('should keep the focus outline when reading %s', (path: string) => {
+		expect(readFileSync(path, 'utf8')).not.toMatch(/outline(-style)?:\s*(none|0)\b/);
+	});
+
+	it('should have replaced the previous palette when the design tokens are adopted', () => {
+		expect(sheets).not.toContain('src/ui/theme/colors.css');
+		expect(
+			sheets.filter((path: string): boolean =>
+				/--color-|--sprite-agent-/.test(readFileSync(path, 'utf8')),
+			),
+		).toEqual([]);
 	});
 });

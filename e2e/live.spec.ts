@@ -21,10 +21,16 @@ const node = (page: Page, description: string): Locator =>
 const sequenceCall = (page: Page, description: string): Locator =>
 	sequence(page).getByRole('button').filter({ hasText: description });
 
+async function showTab(page: Page, name: 'Árvore' | 'Sequência'): Promise<void> {
+	const tab: Locator = page.getByRole('tab', { name, exact: true });
+	await tab.click();
+	await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+
 async function open(page: Page): Promise<void> {
 	await page.clock.install();
 	await page.goto(LIVE);
-	await expect(sequence(page)).toBeVisible();
+	await expect(tree(page)).toBeVisible();
 }
 
 async function useDarkTheme(page: Page): Promise<void> {
@@ -63,6 +69,10 @@ for (const { width, height } of viewports) {
 			await node(page, 'Ajustar a validação do token').click();
 			await expect(detail(page)).toBeFocused();
 			await expectNoHorizontalScroll(page);
+			await expectNoSeriousViolations(page);
+
+			await showTab(page, 'Sequência');
+			await expect(sequence(page)).toBeVisible();
 			await expectNoSeriousViolations(page);
 
 			await sessionSelect(page).selectOption({ index: 1 });
@@ -139,6 +149,7 @@ test('should list the calls in start order with parallel, repeated and automatic
 	page: Page;
 }): Promise<void> => {
 	await open(page);
+	await showTab(page, 'Sequência');
 
 	await expect(sequence(page).getByRole('heading', { level: 3 })).toHaveText([
 		/^Pedido 1 · \d{2}:\d{2}$/,
@@ -188,12 +199,14 @@ test('should switch between the sessions in progress when another one is chosen'
 	]);
 	await expect(node(page, 'Escrever o guia de uso')).toContainText('Concluído · 4m00s');
 	await expect(node(page, 'Atualizar os exemplos do guia')).toContainText('Sem sinal');
+	await showTab(page, 'Sequência');
 	await expect(sequence(page).getByRole('button')).toHaveCount(2);
 	expect(new URL(page.url()).hash).toBe('#/p/demo/ao-vivo?sessao=demo-2');
 
 	await page.reload();
 
 	await expect(sessionSelect(page)).toHaveValue('demo-2');
+	await showTab(page, 'Sequência');
 	await expect(sequence(page).getByRole('button')).toHaveCount(2);
 });
 
@@ -203,6 +216,7 @@ test('should open the call details and return the focus when closing by keyboard
 	page: Page;
 }): Promise<void> => {
 	await open(page);
+	await showTab(page, 'Sequência');
 	const opener: Locator = sequenceCall(page, 'Criar o ponto');
 
 	await opener.focus();
@@ -214,7 +228,6 @@ test('should open the call details and return the focus when closing by keyboard
 	await expect(detail(page)).toContainText('Tokens de entrada8,2 mil');
 	await expect(detail(page)).toContainText('Total61,7 mil');
 	await expect(opener).toHaveAttribute('aria-pressed', 'true');
-	await expect(node(page, 'Criar o ponto')).toHaveAttribute('aria-pressed', 'true');
 	expect(new URL(page.url()).hash).toBe('#/p/demo/ao-vivo?chamada=a4');
 
 	await page.keyboard.press('Escape');
@@ -223,8 +236,10 @@ test('should open the call details and return the focus when closing by keyboard
 	await expect(opener).toBeFocused();
 	expect(new URL(page.url()).hash).toBe('#/p/demo/ao-vivo');
 
+	await showTab(page, 'Árvore');
 	await node(page, 'Criar o ponto').focus();
 	await page.keyboard.press('Enter');
+	await expect(node(page, 'Criar o ponto')).toHaveAttribute('aria-pressed', 'true');
 	await page.keyboard.press('Tab');
 	await expect(page.getByRole('button', { name: 'Fechar detalhes' })).toBeFocused();
 	await page.keyboard.press('Enter');

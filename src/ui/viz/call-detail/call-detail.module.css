@@ -2,19 +2,19 @@
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	gap: var(--space-2);
-	margin: var(--space-2) var(--space-3);
-	padding: var(--space-3);
-	border: var(--border-width) solid var(--color-border-strong);
+	gap: var(--space-8);
+	margin: var(--space-8) var(--space-12);
+	padding: var(--space-12);
+	border: var(--border-width) solid var(--border-strong);
 	border-radius: var(--radius-lg);
-	background: var(--color-surface-2);
+	background: var(--surface-2);
 	box-shadow: var(--shadow-3);
 }
 
 .header {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-8);
 }
 
 .identity {
@@ -27,36 +27,36 @@
 .name {
 	margin: 0;
 	color: var(--agent-color);
-	font-size: var(--font-size-md);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-bold);
 }
 
 .caller {
-	color: var(--color-text-muted);
+	color: var(--text-muted);
 	font-family: var(--font-mono);
-	font-size: var(--font-size-xs);
+	font-size: var(--fs-micro);
 }
 
 .description {
-	color: var(--color-text-2);
-	font-size: var(--font-size-sm);
+	color: var(--text-2);
+	font-size: var(--fs-caption);
 }
 
 .tokens {
 	margin: 0;
-	padding-top: var(--space-2);
-	border-top: var(--border-width) solid var(--color-border);
-	font-size: var(--font-size-sm);
+	padding-top: var(--space-8);
+	border-top: var(--border-width) solid var(--border);
+	font-size: var(--fs-caption);
 }
 
 .row {
 	display: flex;
 	justify-content: space-between;
-	gap: var(--space-3);
+	gap: var(--space-12);
 }
 
 .label {
-	color: var(--color-text-muted);
+	color: var(--text-muted);
 }
 
 .value {

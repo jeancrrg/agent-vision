@@ -18,11 +18,12 @@ import type { FolderGrant } from './ports/folder-picker';
 import { App } from './ui/shell/app/app';
 import { DEMO_PROJECT_ID } from './ui/state/projects-context';
 import { hasDirectoryPicker, isDemoMode, resumeHash } from './ui/support';
+import { texts } from './ui/texts';
 import './ui/theme';
 import collector from '../generated/collector.mjs?raw';
 
 const container: HTMLElement | null = document.getElementById('root');
-if (!container) throw new Error('Elemento #root não encontrado');
+if (!container) throw new Error(texts.app.rootMissing);
 
 const previewOffice: boolean = import.meta.env.DEV;
 const demoFolder: MemoryProjectFolder | undefined =

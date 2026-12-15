@@ -2,8 +2,11 @@
 	display: flex;
 	align-items: safe center;
 	justify-content: safe center;
-	gap: var(--space-12);
-	height: min(var(--size-building-stage), calc(100dvh - var(--size-header) - 2 * var(--space-6)));
+	gap: var(--space-48);
+	height: min(
+		var(--size-building-stage),
+		calc(100dvh - var(--size-header) - 2 * var(--space-24))
+	);
 	min-height: var(--size-office-min);
 }
 
@@ -27,26 +30,26 @@
 	display: flex;
 	flex: 0 1 var(--size-office-column);
 	flex-direction: column;
-	gap: var(--space-3);
+	gap: var(--space-12);
 	min-width: 0;
 	max-height: 100%;
 }
 
 .subtitle {
-	color: var(--color-text-2);
+	color: var(--text-2);
 }
 
 .muted {
-	color: var(--color-text-muted);
+	color: var(--text-muted);
 }
 
 .list {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-3);
-	min-height: calc(var(--size-project-card) + 2 * var(--space-3));
-	margin: calc(-1 * var(--space-3));
-	padding: var(--space-3);
+	gap: var(--space-12);
+	min-height: calc(var(--size-project-card) + 2 * var(--space-12));
+	margin: calc(-1 * var(--space-12));
+	padding: var(--space-12);
 	overflow-y: auto;
 	list-style: none;
 }
@@ -54,12 +57,12 @@
 .open {
 	display: flex;
 	align-items: center;
-	gap: var(--space-3);
+	gap: var(--space-12);
 }
 
 .hint {
-	color: var(--color-text-muted);
-	font-size: var(--font-size-md);
+	color: var(--text-muted);
+	font-size: var(--fs-ui);
 }
 
 .status {
@@ -71,26 +74,26 @@
 }
 
 .alert {
-	padding: var(--space-3);
-	border: var(--border-width) solid var(--color-danger);
+	padding: var(--space-12);
+	border: var(--border-width) solid var(--danger);
 	border-radius: var(--radius-md);
-	color: var(--color-danger);
+	color: var(--danger);
 	font-weight: var(--font-weight-semibold);
 }
 
 .form {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
+	gap: var(--space-8);
 }
 
 .input {
 	height: var(--size-control-md);
-	padding: 0 var(--space-3);
-	border: var(--border-width) solid var(--color-border-strong);
+	padding: 0 var(--space-12);
+	border: var(--border-width) solid var(--border-strong);
 	border-radius: var(--radius-md);
-	background: var(--color-surface-1);
-	color: var(--color-text);
-	font-family: var(--font-ui);
-	font-size: var(--font-size-base);
+	background: var(--surface-1);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: var(--fs-body);
 }

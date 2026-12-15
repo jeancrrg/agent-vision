@@ -42,21 +42,21 @@
 }
 
 .visor {
-	fill: var(--sprite-visor);
+	fill: var(--robot-visor);
 }
 
 .mouth {
-	fill: var(--sprite-mouth);
+	fill: var(--robot-mouth);
 }
 
 .neck {
-	fill: var(--sprite-neck);
+	fill: var(--robot-neck);
 }
 
 .metal {
-	fill: var(--sprite-metal);
+	fill: var(--robot-metal);
 }
 
 .waist {
-	fill: var(--sprite-waist);
+	fill: var(--robot-waist);
 }

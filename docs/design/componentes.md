@@ -137,6 +137,7 @@ Fundo `--text`, texto `--bg`, raio 6, 500 12px, padding 5 9. Abre em hover **e**
 
 ### Diálogo de confirmação
 480 de largura · raio 16 · padding 20 · `--surface-2` + `--shadow-3`.
+Véu atrás do diálogo em `--backdrop` (claro `rgb(15 23 40 / 40%)`, escuro `rgb(0 0 0 / 60%)`).
 Título 18/700, texto 13, prévia de diff em mono 12/18 com linhas `+` em `--state-done` sobre `--surface-3`,
 e dois botões à direita (secundário + primário). `role="alertdialog"`, foco preso, `Esc` cancela.
 Nenhuma escrita em disco acontece sem passar por aqui.

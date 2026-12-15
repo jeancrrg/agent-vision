@@ -21,6 +21,7 @@ import {
 	sequence,
 	sessionLines,
 	setVisibility,
+	showTab,
 	team,
 	tree,
 	useDarkTheme,
@@ -81,7 +82,7 @@ function runningSession(): string {
 async function openLiveWithSession(context: BrowserContext, page: Page): Promise<void> {
 	await addLiveProject(context, page, { [EVENTS_FILE]: runningSession() });
 	await goToLive(page);
-	await expect(sequence(page)).toBeVisible();
+	await expect(tree(page)).toBeVisible();
 }
 
 test('should show the team, tree and sequence from the real folder when the worker reads it', async ({
@@ -99,12 +100,13 @@ test('should show the team, tree and sequence from the real folder when the work
 
 	const worker: PageWorker = await created;
 	expect(worker.url()).toMatch(/live\.worker/);
-	await expect(sequence(page)).toBeVisible();
+	await expect(tree(page)).toBeVisible();
 	await expect(counters(page)).toHaveText(['2 chamadas ativas', '3 chamadas', '4,0 mil tokens']);
 	await expect(tree(page).getByRole('button')).toHaveCount(3);
 	await expect(node(page, 'Mapear o fluxo real')).toContainText('Concluído');
 	await expect(node(page, 'Mapear o fluxo real')).toContainText('4,0 mil tokens');
 	await expect(node(page, 'Revisar a entrega real')).toContainText('Ativo');
+	await showTab(page, 'Sequência');
 	await expect(sequence(page).getByRole('button')).toHaveText([
 		/^1alpha.*Mapear o fluxo real/,
 		/^2alpha.*Revisar a entrega real/,
@@ -180,6 +182,7 @@ test('should show new events within three seconds when they are appended while t
 		timeout: REALTIME_MS,
 	});
 	await expect(node(page, 'Tarefa paralela beta')).toContainText('Ativo');
+	await showTab(page, 'Sequência');
 	await expect(sequence(page).getByRole('list', { name: 'em paralelo' })).toHaveCount(1);
 	await expect(counters(page).first()).toHaveText('2 chamadas ativas');
 	await expect(log).toContainText('beta começou');
@@ -203,6 +206,8 @@ test('should show new events within three seconds when they are appended while t
 	await expect(
 		sequence(page).getByRole('button').filter({ hasText: 'Subagente aninhado' }),
 	).toContainText('aninhada');
+
+	await showTab(page, 'Árvore');
 
 	await appendText(page, file, callStopLine(session, 'n1', 0, null));
 	await expect(node(page, 'Subagente aninhado')).toContainText('tokens indisponíveis', {
@@ -449,7 +454,7 @@ test('should stop the worker when the user leaves the live screen', async ({
 	const created: Promise<PageWorker> = page.waitForEvent('worker');
 	await goToLive(page);
 	const worker: PageWorker = await created;
-	await expect(sequence(page)).toBeVisible();
+	await expect(tree(page)).toBeVisible();
 	const closed: Promise<PageWorker> = worker.waitForEvent('close');
 
 	await leaveLive(page);
@@ -463,7 +468,7 @@ test('should stop the worker when the user leaves the live screen', async ({
 		.getByRole('link', { name: 'Ao vivo', exact: true })
 		.click();
 	expect((await recreated).url()).toMatch(/live\.worker/);
-	await expect(sequence(page)).toBeVisible();
+	await expect(tree(page)).toBeVisible();
 });
 
 test('should show the error state and read again when the worker fails and the user tries again', async ({
@@ -490,7 +495,7 @@ test('should show the error state and read again when the worker fails and the u
 	await removeEntry(page, `${EVENTS_FOLDER}/bloqueado.jsonl`);
 	await page.getByRole('button', { name: 'Tentar de novo' }).click();
 
-	await expect(sequence(page)).toBeVisible();
+	await expect(tree(page)).toBeVisible();
 	await expect(counters(page).first()).toHaveText('2 chamadas ativas');
 	await expect(errorTitle(page)).toHaveCount(0);
 });
@@ -507,7 +512,8 @@ test('should not write anything in the project folder when the screen reads new 
 		[`${PROJECT_FOLDER}/settings.json`]: '{}\n',
 	});
 	await goToLive(page);
-	await expect(sequence(page)).toBeVisible();
+	await expect(tree(page)).toBeVisible();
+	await showTab(page, 'Sequência');
 	const before: Disk = await readDisk(page);
 
 	await appendText(

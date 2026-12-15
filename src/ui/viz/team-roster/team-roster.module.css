@@ -1,19 +1,19 @@
 .roster {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-1);
+	gap: var(--space-4);
 	min-height: 0;
 	overflow-y: auto;
-	padding: var(--space-2);
-	border-right: var(--border-width) solid var(--color-border);
-	background: var(--color-surface-1);
+	padding: var(--space-8);
+	border-right: var(--border-width) solid var(--border);
+	background: var(--surface-1);
 }
 
 .group {
 	margin: 0;
-	padding: 0 var(--space-2);
-	color: var(--color-text-muted);
-	font-size: var(--font-size-xs);
+	padding: 0 var(--space-8);
+	color: var(--text-muted);
+	font-size: var(--fs-micro);
 	font-weight: var(--font-weight-semibold);
 	letter-spacing: var(--letter-spacing-caps);
 	line-height: var(--line-height-base);
@@ -23,7 +23,7 @@
 .list {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-1);
+	gap: var(--space-4);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -32,9 +32,9 @@
 .row {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-8);
 	min-height: var(--size-roster-row);
-	padding: 0 var(--space-2);
+	padding: 0 var(--space-8);
 }
 
 .text {
@@ -46,7 +46,7 @@
 
 .name {
 	overflow: hidden;
-	font-size: var(--font-size-md);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-semibold);
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -54,8 +54,8 @@
 
 .subtitle {
 	overflow: hidden;
-	color: var(--color-text-2);
-	font-size: var(--font-size-sm);
+	color: var(--text-2);
+	font-size: var(--fs-caption);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

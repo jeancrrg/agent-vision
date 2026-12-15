@@ -37,6 +37,17 @@ Três áreas, e só três:
 Parede de fundo, da esquerda para a direita: janela, relógio, porta centralizada na área de
 trabalho, relógio, janela; na sala de reunião, janela, quadro de pedidos, janela.
 
+## Tokens da cena
+
+Valores em `src/ui/tokens/tokens.css` e, para o canvas, em `src/ui/tokens/tokens.ts`.
+
+| Token | Uso | Claro | Escuro |
+|---|---|---|---|
+| `--scene-bg` | fundo em volta do mapa | `#E7EBF3` | `#0E1626` |
+| `--scene-wall` | parede da cena | `#97A2B8` | `#97A2B8` |
+| `--scene-shade` | véu sobre a cena | `transparent` | `rgb(14 22 38 / 45%)` |
+| `--scene-label` | fundo das etiquetas na cena | `rgb(13 20 36 / 86%)` | `rgb(13 20 36 / 86%)` |
+
 ## Eventos → cena
 
 | Evento | O que acontece |

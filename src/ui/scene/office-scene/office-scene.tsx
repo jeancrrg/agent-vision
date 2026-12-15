@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { agentLook, type AgentLook } from '../../../domain/agent-look';
 import type { Session } from '../../../domain/session';
 import { teamRoster, type RosterEntry, type RosterState } from '../../../domain/team-roster';
-import { robotSprite, type SpritePart } from '../../assets/robot-sprite';
+import { partVariable, robotSprite, spriteStyle, type SpritePart } from '../../assets/robot-sprite';
 import { StateBadge } from '../../kit/state-badge/state-badge';
 import { texts } from '../../texts';
 import { drawOffice, type Pose, type Robot } from '../draw-office';
@@ -93,7 +93,7 @@ function robotOf(marker: Element, agentType: string | null): Robot {
 	const style: CSSStyleDeclaration = getComputedStyle(marker);
 	return {
 		sprite: robotSprite(look?.antenna ?? 'single', look?.visor ?? 'screen'),
-		colors: (part: SpritePart): string => style.getPropertyValue(`--sprite-${part}`).trim(),
+		colors: (part: SpritePart): string => style.getPropertyValue(partVariable(part)).trim(),
 	};
 }
 
@@ -133,8 +133,8 @@ export function OfficeScene({
 			map,
 			art,
 			pixel,
-			wallColor: style.getPropertyValue('--color-scene-wall').trim(),
-			shadeColor: style.getPropertyValue('--color-scene-shade').trim(),
+			wallColor: style.getPropertyValue('--scene-wall').trim(),
+			shadeColor: style.getPropertyValue('--scene-shade').trim(),
 			orchestrator: robotOf(first, null),
 			actors: agents.flatMap(({ agentType, state }: RosterEntry, index: number) => {
 				const marker: HTMLElement | undefined = others[index];
@@ -167,7 +167,10 @@ export function OfficeScene({
 					data-robot
 					data-agent-color="gold"
 					className={styles.name}
-					style={at({ x: map.orchestrator.x, y: map.orchestrator.y + 1 })}
+					style={{
+						...spriteStyle(null),
+						...at({ x: map.orchestrator.x, y: map.orchestrator.y + 1 }),
+					}}
 				>
 					{texts.live.orchestrator}
 				</span>
@@ -195,6 +198,7 @@ export function OfficeScene({
 								data-agent-color={agentLook(agentType).color}
 								className={styles.name}
 								style={{
+									...spriteStyle(agentLook(agentType).color),
 									...at({
 										x: center,
 										y: working

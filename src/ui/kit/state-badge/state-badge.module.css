@@ -1,38 +1,38 @@
 .badge {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-8);
 	min-height: var(--size-badge);
-	padding: 0 var(--space-2);
+	padding: 0 var(--space-8);
 	border: var(--border-width) solid currentcolor;
 	border-radius: var(--radius-pill);
-	font-size: var(--font-size-sm);
+	font-size: var(--fs-caption);
 	font-weight: var(--font-weight-semibold);
 	white-space: nowrap;
 }
 
 .active {
-	color: var(--color-active);
+	color: var(--state-active);
 }
 
 .done {
-	color: var(--color-done);
+	color: var(--state-done);
 }
 
 .noSignal {
-	color: var(--color-no-signal);
+	color: var(--state-no-signal);
 }
 
 .idle {
-	color: var(--color-idle);
+	color: var(--state-idle);
 }
 
 .neverCalled {
-	color: var(--color-never-called);
+	color: var(--state-never);
 }
 
 .plain {
-	gap: var(--space-1);
+	gap: var(--space-4);
 	min-height: 0;
 	padding: 0;
 	border: 0;

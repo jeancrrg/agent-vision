@@ -100,6 +100,9 @@ const sequence = (): HTMLElement => screen.getByRole('region', { name: 'Sequênc
 const tree = (): HTMLElement => screen.getByRole('group', { name: 'Árvore de chamadas' });
 const inSequence = (name: RegExp): HTMLElement => within(sequence()).getByRole('button', { name });
 const inTree = (name: RegExp): HTMLElement => within(tree()).getByRole('button', { name });
+const openTab = (name: 'Árvore' | 'Sequência'): void => {
+	fireEvent.click(screen.getByRole('tab', { name }));
+};
 const select = (): HTMLSelectElement => screen.getByRole('combobox', { name: 'Sessão' });
 
 const announced = (): (string | null)[] =>
@@ -166,6 +169,7 @@ describe('Live', () => {
 		expect(feed.subscribe).toHaveBeenCalledTimes(2);
 		feed.emit(ready(session('s1', [call('a', 10)])));
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		openTab('Sequência');
 		expect(inSequence(/alpha/)).toBeVisible();
 	});
 
@@ -221,6 +225,7 @@ describe('Live', () => {
 		act(() => void vi.advanceTimersByTime(5000));
 
 		expect(inTree(/alpha/)).toHaveTextContent('Ativo · 00:15');
+		openTab('Sequência');
 		expect(inSequence(/alpha/)).toHaveTextContent('Ativo · 00:15');
 	});
 
@@ -245,10 +250,11 @@ describe('Live', () => {
 			),
 		);
 
-		for (const item of [inTree(/alpha/), inSequence(/alpha/)]) {
-			expect(item).toHaveTextContent('Concluído · 1m30s');
-			expect(item).toHaveTextContent('2,0 mil tokens');
-		}
+		expect(inTree(/alpha/)).toHaveTextContent('Concluído · 1m30s');
+		expect(inTree(/alpha/)).toHaveTextContent('2,0 mil tokens');
+		openTab('Sequência');
+		expect(inSequence(/alpha/)).toHaveTextContent('Concluído · 1m30s');
+		expect(inSequence(/alpha/)).toHaveTextContent('2,0 mil tokens');
 		expect(counters()).toContain('14,3 mil tokens');
 		expect(counters()[0]).toBe('0 chamadas ativas');
 	});
@@ -262,6 +268,7 @@ describe('Live', () => {
 		feed.emit(ready(session('s1', [call('a', 1000, { status: 'done', endedAt: ago(0) })])));
 
 		expect(inTree(/alpha/)).toHaveTextContent('Concluído');
+		openTab('Sequência');
 		expect(inSequence(/alpha/)).not.toHaveTextContent('Sem sinal');
 		expect(counters()).not.toContain('1 sem sinal');
 	});
@@ -280,6 +287,7 @@ describe('Live', () => {
 		fireEvent.change(select(), { target: { value: 's2' } });
 
 		expect(param(router, 'sessao')).toBe('s2');
+		openTab('Sequência');
 		expect(inSequence(/beta/)).toBeVisible();
 		expect(within(sequence()).queryByRole('button', { name: /alpha/ })).not.toBeInTheDocument();
 	});
@@ -327,6 +335,7 @@ describe('Live', () => {
 		expect(screen.getByRole('region', { name: /^Detalhes de ?alpha$/ })).toBeVisible();
 		expect(document.body).toHaveFocus();
 		expect(inTree(/alpha/)).toHaveAttribute('aria-pressed', 'true');
+		openTab('Sequência');
 		expect(inSequence(/alpha/)).toHaveAttribute('aria-pressed', 'true');
 	});
 
@@ -340,14 +349,15 @@ describe('Live', () => {
 	});
 
 	it.each([
-		['tree', inTree],
-		['sequence', inSequence],
+		['tree', 'Árvore', inTree],
+		['sequence', 'Sequência', inSequence],
 	] as const)(
 		'should focus the details and return the focus to the %s when Escape is pressed',
-		(_: string, find: (name: RegExp) => HTMLElement) => {
+		(_: string, tab: 'Árvore' | 'Sequência', find: (name: RegExp) => HTMLElement) => {
 			const feed: FakeFeed = fakeFeed();
 			const router: Router = show(feed);
 			feed.emit(ready(session('s1', [call('a', 30)])));
+			openTab(tab);
 			const opener: HTMLElement = find(/alpha/);
 			opener.focus();
 

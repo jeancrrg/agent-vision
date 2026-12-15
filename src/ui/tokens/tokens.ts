@@ -38,6 +38,16 @@ export const light = {
   a10: '#5F5124',
   a11: '#0B0F88',
   a12: '#0F5727',
+  'backdrop': 'rgb(15 23 40 / 40%)',
+  'scene-bg': '#E7EBF3',
+  'scene-wall': '#97A2B8',
+  'scene-shade': 'transparent',
+  'scene-label': 'rgb(13 20 36 / 86%)',
+  'robot-visor': '#0C1120',
+  'robot-mouth': '#4B5468',
+  'robot-neck': '#B3BDD0',
+  'robot-metal': '#7C8599',
+  'robot-waist': '#19202F',
 } as const;
 
 export const dark = {
@@ -76,6 +86,16 @@ export const dark = {
   a10: '#D5C592',
   a11: '#8487F5',
   a12: '#2AD964',
+  'backdrop': 'rgb(0 0 0 / 60%)',
+  'scene-bg': '#0E1626',
+  'scene-wall': '#97A2B8',
+  'scene-shade': 'rgb(14 22 38 / 45%)',
+  'scene-label': 'rgb(13 20 36 / 86%)',
+  'robot-visor': '#0C1120',
+  'robot-mouth': '#4B5468',
+  'robot-neck': '#B3BDD0',
+  'robot-metal': '#7C8599',
+  'robot-waist': '#19202F',
 } as const;
 
 export type Tema = 'light' | 'dark';

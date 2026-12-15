@@ -1,20 +1,8 @@
 :root {
-	--font-ui: 'Inter', system-ui, sans-serif;
-	--font-mono: 'JetBrains Mono', ui-monospace, monospace;
-	--font-pixel: 'Pixelify Sans', monospace;
-
 	--font-size-2xs: 0.625rem;
-	--font-size-xs: 0.6875rem;
-	--font-size-sm: 0.75rem;
-	--font-size-md: 0.8125rem;
-	--font-size-base: 0.875rem;
 	--font-size-lg: 1rem;
 	--font-size-xl: 1.125rem;
-	--font-size-2xl: 1.25rem;
 	--font-size-3xl: 1.5rem;
-	--font-size-display-sm: 1.75rem;
-	--font-size-display-md: 2rem;
-	--font-size-display-lg: 2.5rem;
 
 	--line-height-tight: 1.35;
 	--line-height-base: 1.45;

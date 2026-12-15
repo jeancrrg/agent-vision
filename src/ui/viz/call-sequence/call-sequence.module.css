@@ -2,21 +2,21 @@
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: var(--space-2);
+	gap: var(--space-8);
 	min-height: 0;
 	overflow-y: auto;
-	padding: var(--space-2) var(--space-3);
+	padding: var(--space-8) var(--space-12);
 }
 
 .title {
-	font-size: var(--font-size-md);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-bold);
 }
 
 .list {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
+	gap: var(--space-8);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -25,36 +25,36 @@
 .request {
 	display: flex;
 	align-items: center;
-	gap: var(--space-1);
-	margin: 0 0 var(--space-1);
-	font-size: var(--font-size-md);
+	gap: var(--space-4);
+	margin: 0 0 var(--space-4);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-bold);
 }
 
 .auto .request {
-	color: var(--color-text-muted);
+	color: var(--text-muted);
 	font-weight: var(--font-weight-medium);
 }
 
 .empty {
-	color: var(--color-text-muted);
-	font-size: var(--font-size-sm);
+	color: var(--text-muted);
+	font-size: var(--fs-caption);
 }
 
 .group {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--space-1);
-	padding: var(--space-1);
-	border: var(--border-width) dashed var(--color-border-strong);
+	gap: var(--space-4);
+	padding: var(--space-4);
+	border: var(--border-width) dashed var(--border-strong);
 	border-radius: var(--radius-md);
 }
 
 .side {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(var(--size-call-parallel-min), 1fr));
-	gap: var(--space-1);
+	gap: var(--space-4);
 	align-self: stretch;
 	margin: 0;
 	padding: 0;
@@ -68,25 +68,25 @@
 
 .call {
 	display: flex;
-	gap: var(--space-2);
+	gap: var(--space-8);
 	width: 100%;
-	padding: var(--space-2);
+	padding: var(--space-8);
 	border: var(--border-width) solid transparent;
 	border-radius: var(--radius-md);
 	background: transparent;
-	color: var(--color-text);
-	font-family: var(--font-ui);
+	color: var(--text);
+	font-family: var(--font-sans);
 	text-align: left;
 	cursor: pointer;
 }
 
 .call:hover {
-	background: var(--color-surface-2);
+	background: var(--surface-2);
 }
 
 .call[aria-pressed='true'] {
-	border-color: var(--color-accent);
-	background: var(--color-surface-3);
+	border-color: var(--accent);
+	background: var(--surface-3);
 }
 
 .position {
@@ -96,10 +96,10 @@
 	justify-content: center;
 	width: var(--size-call-position);
 	height: var(--size-call-position);
-	border: var(--border-width) solid var(--color-border-strong);
+	border: var(--border-width) solid var(--border-strong);
 	border-radius: var(--radius-pill);
 	font-family: var(--font-mono);
-	font-size: var(--font-size-xs);
+	font-size: var(--fs-micro);
 	font-weight: var(--font-weight-bold);
 }
 
@@ -107,7 +107,7 @@
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: var(--space-1);
+	gap: var(--space-4);
 	min-width: 0;
 }
 
@@ -116,20 +116,20 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-1);
+	gap: var(--space-4);
 }
 
 .agent {
 	display: flex;
 	align-items: center;
-	gap: var(--space-1);
+	gap: var(--space-4);
 	min-width: 0;
 }
 
 .name {
 	overflow: hidden;
 	color: var(--agent-color);
-	font-size: var(--font-size-md);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-bold);
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -140,32 +140,32 @@
 }
 
 .description {
-	color: var(--color-text-2);
-	font-size: var(--font-size-sm);
+	color: var(--text-2);
+	font-size: var(--fs-caption);
 	overflow-wrap: anywhere;
 }
 
 .detail {
-	color: var(--color-text-muted);
-	font-size: var(--font-size-xs);
+	color: var(--text-muted);
+	font-size: var(--fs-micro);
 }
 
 .chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: var(--space-1);
+	gap: var(--space-4);
 }
 
 .chip {
 	display: inline-flex;
 	align-items: center;
 	min-height: var(--size-chip);
-	padding: 0 var(--space-2);
-	border: var(--border-width) solid var(--color-border);
+	padding: 0 var(--space-8);
+	border: var(--border-width) solid var(--border);
 	border-radius: var(--radius-sm);
-	background: var(--color-surface-3);
-	color: var(--color-text-2);
-	font-size: var(--font-size-xs);
+	background: var(--surface-3);
+	color: var(--text-2);
+	font-size: var(--fs-micro);
 	font-weight: var(--font-weight-semibold);
 	white-space: nowrap;
 }

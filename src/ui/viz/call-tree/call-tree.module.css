@@ -1,15 +1,15 @@
 .panel {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
+	gap: var(--space-8);
 	min-width: 0;
 	min-height: 0;
 	overflow: auto;
-	padding: var(--space-2) var(--space-3);
+	padding: var(--space-8) var(--space-12);
 }
 
 .title {
-	font-size: var(--font-size-md);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-bold);
 }
 
@@ -19,23 +19,23 @@
 
 .edge {
 	fill: none;
-	stroke: var(--color-border-strong);
+	stroke: var(--border-strong);
 	stroke-width: var(--border-width);
 }
 
 .node {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-8);
 	width: 100%;
 	height: 100%;
-	padding: 0 var(--space-2);
-	border: var(--border-width) solid var(--color-border);
+	padding: 0 var(--space-8);
+	border: var(--border-width) solid var(--border);
 	border-radius: var(--radius-md);
-	background: var(--color-surface-1);
-	color: var(--color-text);
-	font-family: var(--font-ui);
-	font-size: var(--font-size-sm);
+	background: var(--surface-1);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: var(--fs-caption);
 	text-align: left;
 }
 
@@ -44,7 +44,7 @@
 }
 
 .button:hover {
-	background: var(--color-surface-2);
+	background: var(--surface-2);
 }
 
 .button:focus-visible {
@@ -52,13 +52,13 @@
 }
 
 .button[aria-pressed='true'] {
-	border-color: var(--color-accent);
-	background: var(--color-surface-3);
+	border-color: var(--accent);
+	background: var(--surface-3);
 }
 
 .unknown {
 	border-style: dashed;
-	color: var(--color-text-2);
+	color: var(--text-2);
 }
 
 .text {
@@ -71,7 +71,7 @@
 .name {
 	overflow: hidden;
 	color: var(--agent-color);
-	font-size: var(--font-size-md);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-bold);
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -79,7 +79,7 @@
 
 .description {
 	overflow: hidden;
-	color: var(--color-text-2);
+	color: var(--text-2);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
@@ -89,13 +89,13 @@
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	column-gap: var(--space-2);
+	column-gap: var(--space-8);
 	font-family: var(--font-mono);
 }
 
 .tokens {
 	overflow: hidden;
-	color: var(--color-text-muted);
+	color: var(--text-muted);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

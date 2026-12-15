@@ -4,6 +4,7 @@ interface Texts {
 		title: (screen: string) => string;
 		skipToContent: string;
 		sections: string;
+		rootMissing: string;
 		useLightTheme: string;
 		useDarkTheme: string;
 	};
@@ -190,6 +191,7 @@ export const texts: Texts = {
 		title: (screen: string) => `${screen} · agent-vision`,
 		skipToContent: 'Pular para o conteúdo',
 		sections: 'Seções',
+		rootMissing: 'Elemento #root não encontrado',
 		useLightTheme: 'Usar tema claro',
 		useDarkTheme: 'Usar tema escuro',
 	},

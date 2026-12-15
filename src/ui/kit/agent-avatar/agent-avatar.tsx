@@ -1,5 +1,5 @@
 import { agentLook, type AgentLook } from '../../../domain/agent-look';
-import { robotSprite, SPRITE_SIZE, type SpriteLayer } from '../../assets/robot-sprite';
+import { robotSprite, SPRITE_SIZE, spriteStyle, type SpriteLayer } from '../../assets/robot-sprite';
 import styles from './agent-avatar.module.css';
 
 interface AgentAvatarProps {
@@ -16,6 +16,7 @@ export function AgentAvatar({ agentType, size, off = false }: AgentAvatarProps):
 			aria-hidden="true"
 			focusable="false"
 			data-agent-color={look?.color ?? 'gold'}
+			style={spriteStyle(look?.color ?? null)}
 			className={`${styles.avatar} ${styles[size]} ${off ? styles.off : ''}`}
 			viewBox={`0 0 ${SPRITE_SIZE} ${SPRITE_SIZE}`}
 			shapeRendering="crispEdges"
