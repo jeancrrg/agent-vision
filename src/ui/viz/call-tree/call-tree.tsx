@@ -9,10 +9,10 @@ import { StateBadge, type BadgeState } from '../../kit/state-badge/state-badge';
 import { texts } from '../../texts';
 import styles from './call-tree.module.css';
 
-const NODE_WIDTH: number = 360;
+const NODE_WIDTH: number = 232;
 const NODE_HEIGHT: number = 76;
 const NODE_GAP: number = 8;
-const INDENT: number = 28;
+const INDENT: number = 20;
 const RAIL: number = INDENT / 2;
 const ROW: number = NODE_HEIGHT + NODE_GAP;
 const EDGE: number = 1;

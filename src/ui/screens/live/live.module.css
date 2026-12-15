@@ -93,9 +93,7 @@
 .columns {
 	display: grid;
 	flex: 1;
-	grid-template-columns:
-		var(--size-team-column) minmax(0, 1fr)
-		minmax(var(--size-calls-column), 1fr);
+	grid-template-columns: var(--size-team-column) minmax(0, 1fr) var(--size-calls-column);
 	grid-template-rows: minmax(0, 1fr);
 	min-height: 0;
 }
@@ -103,10 +101,16 @@
 .calls {
 	display: flex;
 	flex-direction: column;
+	min-width: 0;
 	min-height: 0;
-	overflow-y: auto;
 	border-left: var(--border-width) solid var(--color-border);
 	background: var(--color-surface-1);
+}
+
+.tabs {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
 }
 
 .notice {
@@ -141,6 +145,6 @@
 	.columns {
 		grid-template-columns:
 			var(--size-team-column-narrow) minmax(0, 1fr)
-			minmax(var(--size-calls-column-narrow), 1fr);
+			var(--size-calls-column-narrow);
 	}
 }

@@ -104,6 +104,10 @@ interface Texts {
 		noEnd: string;
 		finishedIn: (duration: string) => string;
 		neverCalled: string;
+		office: string;
+		calls: string;
+		treeTab: string;
+		sequenceTab: string;
 		tree: string;
 		unknownCaller: string;
 		sequence: string;
@@ -316,6 +320,10 @@ export const texts: Texts = {
 		noEnd: 'Término não recebido',
 		finishedIn: (duration: string) => `Terminou em ${duration}`,
 		neverCalled: 'Não chamado nesta sessão',
+		office: 'Escritório',
+		calls: 'Chamadas',
+		treeTab: 'Árvore',
+		sequenceTab: 'Sequência',
 		tree: 'Árvore de chamadas',
 		unknownCaller: 'Chamador desconhecido',
 		sequence: 'Sequência de chamadas',

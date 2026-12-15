@@ -15,6 +15,8 @@ import { formatStart, formatTokens } from '../../format';
 import { Button } from '../../kit/button/button';
 import { Card } from '../../kit/card/card';
 import { PlayIcon, WarningIcon } from '../../kit/icons/icons';
+import { Tabs } from '../../kit/tabs/tabs';
+import { OfficeScene } from '../../scene/office-scene/office-scene';
 import { type Announcement, type LiveState, useLiveSnapshot } from '../../state/use-live-snapshot';
 import { useNow } from '../../state/use-now';
 import { texts } from '../../texts';
@@ -212,15 +214,40 @@ function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element |
 			</section>
 			<div className={styles.columns}>
 				<TeamRoster roster={teamRoster(session, team)} now={now} />
-				<CallTree session={session} now={now} selectedId={selectedId} onSelect={select} />
+				<OfficeScene session={session} team={team} />
 				<div className={styles.calls}>
-					<CallSequence
-						ref={sequence}
-						session={session}
-						now={now}
-						selectedId={selectedId}
-						onSelect={select}
-					/>
+					<div className={styles.tabs}>
+						<Tabs
+							label={texts.live.calls}
+							tabs={[
+								{
+									id: 'tree',
+									label: texts.live.treeTab,
+									content: (
+										<CallTree
+											session={session}
+											now={now}
+											selectedId={selectedId}
+											onSelect={select}
+										/>
+									),
+								},
+								{
+									id: 'sequence',
+									label: texts.live.sequenceTab,
+									content: (
+										<CallSequence
+											ref={sequence}
+											session={session}
+											now={now}
+											selectedId={selectedId}
+											onSelect={select}
+										/>
+									),
+								},
+							]}
+						/>
+					</div>
 					{selected ? (
 						<CallDetail
 							ref={detail}

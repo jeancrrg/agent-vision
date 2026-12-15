@@ -118,6 +118,8 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 **Saída:** jornada com pedido, duas chamadas paralelas, um subagente aninhado e um sem sinal no E2E; contraste e movimento reduzido verificados.
 
+**Estado em 2026-12-14:** a pedido do usuário, antecipada uma prévia estática da cena (parte da US-23), antes do fim da Fase 5, só para avaliar o visual: sem commit, sem testes e sem revisão até ele aprovar. RNF10 (Fase 5) segue pendente.
+
 ### Fase 6: histórico, resumo, apresentação e diagnóstico
 **Histórias:** US-18 a US-22.
 - Histórico com filtros na URL; detalhe com linha do tempo em SVG.

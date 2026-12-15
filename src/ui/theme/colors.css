@@ -33,6 +33,10 @@
 	--color-agent-11: #0b0f88;
 	--color-agent-12: #0f5727;
 	--color-backdrop: rgb(15 23 40 / 40%);
+	--color-scene-bg: #e7ebf3;
+	--color-scene-wall: #97a2b8;
+	--color-scene-shade: rgb(14 22 38 / 0%);
+	--color-scene-label: rgb(13 20 36 / 86%);
 
 	--shadow-1: 0 1px 2px rgb(15 23 40 / 12%);
 	--shadow-2: 0 8px 24px rgb(15 23 40 / 14%);
@@ -75,6 +79,10 @@
 	--color-agent-11: #8487f5;
 	--color-agent-12: #2ad964;
 	--color-backdrop: rgb(0 0 0 / 60%);
+	--color-scene-bg: #0e1626;
+	--color-scene-wall: #97a2b8;
+	--color-scene-shade: rgb(14 22 38 / 45%);
+	--color-scene-label: rgb(13 20 36 / 86%);
 
 	--shadow-1: 0 1px 2px rgb(0 0 0 / 45%);
 	--shadow-2: 0 8px 24px rgb(0 0 0 / 50%);

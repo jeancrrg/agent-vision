@@ -1,6 +1,7 @@
 # agent-vision: arquitetura
 
-> Versão 2.18 · 2026-12-11 · Status: **aprovado**
+> Versão 2.19 · 2026-12-11 · Status: **aprovado**
+> 2.19: §4.9 descreve, como **proposta** (ADR-020, não aceito), o desempenho da tela Ao vivo: relógio compartilhado, janela de renderização, opções e tetos do leitor, campo `oversized` e patches condicionais. Nada de §4.1 a §4.4 muda até a aceitação.
 > 2.18: fonte real da tela Ao vivo (§4.1, §4.3, ADR-019, aceito): motor `application/live/`, protocolo em `ports/`, adaptador `live-worker`.
 > 2.17: porta `LiveFeed` (§4.1), formatos de `callSequence`, `callTree`, `callerOf` e `teamRoster` e "em paralelo" sem chamada "sem sinal" (§4.2), paralelos lado a lado na sequência (§4.5).
 > 2.16: chamada aberta antes de um `session_end` segue "sem sinal" e `agent_start` tardio reabre a chamada (§4.2, RN-05); parâmetro `limits` de `projectSession` (§4.2) e módulo `domain/event-lines.ts` (§4.1).
@@ -431,6 +432,24 @@ export class InvalidEncodingError extends Error {
 export function decodeUtf8(bytes: Uint8Array, path: string): string;
 ```
 A interface não vê o erro: `application/` o converte em estado.
+
+### 4.9 Desempenho da tela Ao vivo (proposta, ADR-020)
+Motivo: a medição da fonte real cumpre o RNF07 e falha o RNF10 a partir de 500 chamadas numa sessão. Esta seção só vale depois que o usuário aceitar o ADR-020; até lá, §4.1 a §4.4 descrevem o que existe.
+
+Ordem das fatias, com a medição antes e depois de cada uma:
+| Fatia | Alvo | Contrato |
+|---|---|---|
+| F6.0 | Perfil de CPU e heap do worker no script do QA | nenhum |
+| F6.1 | Relógio compartilhado só nas chamadas sem `endedAt`; `useMemo` das visões; `memo` dos itens; árvore sem custo quadrático | nenhum |
+| F6.2 | `createLiveReader(folder, limits, { onlyActive })`; impressão digital por sessão no `live-loop`; `callChanges` sem `JSON.stringify` | nenhum (padrão `onlyActive: false`) |
+| F6.3 | `domain/call-window.ts`: `windowSession(session, { limit, keepIds }) → { session, hidden }` e aviso na tela | nenhum |
+| F6.4 | Tetos do leitor e `LiveSnapshot.oversized?: readonly string[]` | campo opcional na porta |
+| F6.5 | Patches por chamada, condicionados a nova medição | `LiveWorkerResponse` ganha `patch`; `LiveWorkerRequest` ganha `resync` |
+
+- `LiveFeed`, `LiveUpdate` e `subscribe` não mudam; o adaptador `live-worker` continua entregando `LiveSnapshot` à interface, e o `demo-live-feed` segue válido.
+- Tetos provisórios do leitor (`application/live/`): 8 MiB por ciclo para arquivos nunca vistos, em ordem de `lastModified` decrescente (o primeiro novo é lido inteiro; leitura incremental nunca é limitada); 64 MiB de bytes retidos em sessões ativas; acima disso o arquivo entra em `oversized`. Sem chunking e sem mudança em `ProjectFolder`.
+- Janela: só árvore e sequência a usam; contadores, tokens, lista do time e, na Fase 5b, a cena leem a sessão completa.
+- Quando aceito, §4.4 troca "a duração em curso é calculada na interface" por "calculada por um relógio compartilhado, assinado só pelas chamadas sem término".
 
 ## 5. Instalação do monitoramento
 ```mermaid
