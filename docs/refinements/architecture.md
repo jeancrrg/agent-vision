@@ -1,6 +1,8 @@
 # agent-vision: arquitetura
 
-> Versão 2.19 · 2026-12-11 · Status: **aprovado**
+> Versão 2.21 · 2026-12-15 · Status: **aprovado**
+> 2.21: ADR-021 aceito (escrita das instruções do agente em `agents/`, §1.3, §4.10, §5.2, §7): *Salvar* ou `Ctrl+S` basta, sem diálogo de diff; CRLF regravado como CRLF. RNF04 e RN-14 ainda precisam de texto novo do usuário.
+> 2.20: telas e rotas conforme o design system definitivo (§4.5, §4.6): sem Histórico, detalhe de sessão e Diagnóstico; select Sessão com sessões em andamento e encerradas do dia (D6); tokens em `src/ui/tokens/`; escrita das instruções do agente em `agents/` (§1.3, §4.10, §5.2, §7), como proposta (ADR-021).
 > 2.19: §4.9 descreve, como **proposta** (ADR-020, não aceito), o desempenho da tela Ao vivo: relógio compartilhado, janela de renderização, opções e tetos do leitor, campo `oversized` e patches condicionais. Nada de §4.1 a §4.4 muda até a aceitação.
 > 2.18: fonte real da tela Ao vivo (§4.1, §4.3, ADR-019, aceito): motor `application/live/`, protocolo em `ports/`, adaptador `live-worker`.
 > 2.17: porta `LiveFeed` (§4.1), formatos de `callSequence`, `callTree`, `callerOf` e `teamRoster` e "em paralelo" sem chamada "sem sinal" (§4.2), paralelos lado a lado na sequência (§4.5).
@@ -52,7 +54,7 @@ flowchart LR
 O app só tem acesso à pasta `.claude` (ADR-017).
 ```
 <projeto>/.claude/                       # raiz do acesso do app
-├── agents/*.md                          # time (do usuário, só leitura)
+├── agents/*.md                          # time (do usuário; leitura, e escrita só das instruções do agente aberto, ADR-021 aceito)
 ├── settings.json                        # app acrescenta hooks (com confirmação)
 └── agent-vision/
     ├── .gitignore                       # ignora os arquivos locais abaixo
@@ -327,23 +329,28 @@ sequenceDiagram
 - A duração em curso é calculada na interface, a partir de `startedAt` e do relógio; não entra no snapshot nem no store.
 
 ### 4.5 Telas
-| Rota | Tela | RFs |
+Só existe tela com prancha em `docs/design/reference/` (`.claude/rules/design-system.md`).
+| Rota | Tela (prancha) | RFs |
 |---|---|---|
-| `#/` | Projetos (lista, adicionar, reautorizar) | RF01–RF04 |
-| `#/p/:id/time` | Time (cartões, detalhe do agente, nome do orquestrador) | RF05–RF09 |
-| `#/p/:id/ao-vivo` | Sessões ativas: escritório, árvore e sequência de chamadas | RF18–RF22, RF29–RF31 |
-| `#/p/:id/historico` | Lista de sessões com filtros | RF23, RF26 |
-| `#/p/:id/sessao/:sid` | Linha do tempo, árvore, sequência, tokens | RF24 |
-| `#/p/:id/resumo` | Resumo do time | RF25 |
-| `#/p/:id/monitoramento` | Instalar, atualizar, remover, diagnóstico | RF10–RF13, RF28 |
-| `?apresentacao=1` | Modo apresentação em qualquer rota | RF27 |
+| `#/` | Projetos (`Projetos`): lista, adicionar, reautorizar | RF01–RF04 |
+| `#/p/:id/time` | Time (`Time`): lista, cor do agente, instruções (leitura, edição, sem permissão, conflito) | RF05–RF08, RF32, RF33 |
+| `#/p/:id/ao-vivo` | Ao vivo (`Main`, `AoVivoEscuro`): escritório, árvore e sequência de chamadas, select Sessão | RF18–RF22, RF29–RF31 |
+| `#/p/:id/resumo` | Resumo do time (`Resumo`) | RF25 |
+| `#/p/:id/monitoramento` | Instalação (`Instalacao`): instalar, atualizar, remover | RF10–RF13 |
+| `?apresentacao=1` | Apresentação (`Apresentacao`), 1920×1080, em qualquer rota | RF27 |
+| (sem rota) | Navegador sem suporte (`Navegador`), no lugar do app | RF28 |
+| (em cada tela) | Estados vazios e de erro (`Estados`): sem projeto, sem sessão ativa, permissão expirada, erro de leitura, instruções mudaram no disco, carregando | RF02 |
+
+Fora do MVP, sem rota: Histórico, detalhe de sessão e Diagnóstico (RF23, RF24, RF26 e o diagnóstico de RF28 descartados). O nome de exibição do orquestrador (RF09) e o apelido e a remoção da US-03 ficam suspensos (D2); não há tela para eles.
+
+O select **Sessão** da tela Ao vivo lista as sessões em andamento e as encerradas do dia (D6, RF18). O dia é o local do navegador, calculado na interface a partir de `endedAt`; `projectSession` e o contrato não mudam. A sessão escolhida vai no hash, como o resto da seleção (§4.4).
 
 Ao vivo na Fase 5: árvore e sequência ocupam o centro da tela até a cena entrar, na Fase 5b (ADR-016). A lista lateral do time entra; o feed "Atividade" não.
 
 Na sequência, a ordem de início prevalece: chamadas do mesmo `parallelGroup` ficam lado a lado só quando são consecutivas. Separadas por outra chamada, ficam cada uma no seu lugar, ainda com a marca "em paralelo".
 
 ### 4.6 Interface visual
-Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`design-plan.md`](../design/design-plan.md).
+Design system próprio (ADR-011): a fonte visual é `docs/design/` (pranchas em `reference/`, regras em `telas/`, `componentes.md`, `cena.md`, `robos.md`). Os tokens são exportados e ficam em `src/ui/tokens/` (`tokens.css`, `tokens.ts`, `agents.ts`), e a arte em `src/ui/assets/pixel/`; nenhum dos dois se edita à mão. Tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`cena.md`](../design/cena.md).
 
 ### 4.7 Projetos
 A porta `FolderPicker` isola o seletor e a permissão; nenhum tipo do navegador sai de `adapters/`:
@@ -451,6 +458,13 @@ Ordem das fatias, com a medição antes e depois de cada uma:
 - Janela: só árvore e sequência a usam; contadores, tokens, lista do time e, na Fase 5b, a cena leem a sessão completa.
 - Quando aceito, §4.4 troca "a duração em curso é calculada na interface" por "calculada por um relógio compartilhado, assinado só pelas chamadas sem término".
 
+### 4.10 Instruções do agente (ADR-021, aceito)
+A tela Time lê e grava o `.md` do agente aberto por uma porta própria, `AgentInstructionsStore` (`ports/agent-instructions.ts`), com `read(fileName)` e `save(fileName, text, base)`; `base` é a versão (`lastModified`, `size`) lida antes da edição. Resultados de `save`: `saved`, `conflict` (arquivo mudou no disco: não grava; estado "Instruções mudaram no disco"), `no_permission` (estado "Sem permissão de escrita" com *Reautorizar*, §4.7), `not_found`, `invalid_name` e `invalid_encoding`.
+- Implementação única em `adapters/claude-code/`, sobre `ProjectFolder`; `application/agents/` é o único chamador de `save`. `application/` e `ports/` não citam a File System Access API (ADR-006).
+- Nome validado em `domain/` (RNF31): só nome-base terminado em `.md`, sem separador, `..` nem caminho absoluto; o caminho `agents/<nome>` é montado pelo adaptador.
+- Grava só o texto digitado, por *Salvar* ou `Ctrl+S`, sem diálogo de diff (ADR-021, decisão 1); nunca conteúdo de sessão (RN-07). Quebra de linha original preservada: CRLF regravado como CRLF (ADR-021, decisão 2).
+- A cor do agente não é gravada no arquivo; fica no app, por projeto.
+
 ## 5. Instalação do monitoramento
 ```mermaid
 sequenceDiagram
@@ -497,6 +511,8 @@ O BOM do `settings.json` permanece no arquivo editado e no backup. Arquivo só c
 - O `settings.json` é editado como texto: entradas próprias inseridas no início de cada objeto ou lista e removidas pelo seu trecho, sem reformatar o restante (RN-09). O leitor de JSON com posições e o diff de linhas são próprios, sem dependência.
 - Entrada própria: `command` ou `args` contém `.claude/agent-vision/collector.mjs` (RN-09). Uma entrada própria fora do formato registrado é substituída ao instalar, e a prévia mostra a linha removida.
 
+- ADR-021 (aceito): um segundo serviço, `application/agents/`, grava somente `agents/<nome>.md` do agente aberto, por ação explícita (§4.10). Cada serviço tem a sua lista exata; o instalador não grava em `agents/`.
+
 ### 5.3 Coletor no app e versão
 - `main.tsx` importa `generated/collector.mjs?raw` e entrega o texto ao instalador. É só uma cadeia no bundle: sem requisição e sem mudança na CSP. `build:collector` precede `dev` e `build`.
 - A versão instalada vem da primeira linha do arquivo (`// agent-vision collector X.Y.Z`) e é comparada com `COLLECTOR_VERSION`. Toda mudança no coletor incrementa essa constante.
@@ -532,7 +548,7 @@ Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 
 ## 7. Segurança
 - CSP via `<meta>` (e via cabeçalho, se a hospedagem permitir): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
 - O acesso concedido pelo navegador é só à pasta `.claude`; os caminhos das portas são relativos a ela, e `..` ou caminho absoluto são recusados (ADR-017, RNF31).
-- Toda escrita passa por um único serviço com lista de caminhos permitidos (RNF04).
+- Toda escrita passa por um serviço com lista de caminhos permitidos (RNF04): `application/install/` e `application/agents/` (ADR-021, aceito; só o `.md` do agente aberto, por *Salvar* ou `Ctrl+S`).
 - Conteúdo lido dos arquivos é sempre exibido como texto (sem `dangerouslySetInnerHTML`; instruções em Markdown renderizadas com sanitização).
 
 ## 8. Repositório

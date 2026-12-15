@@ -38,7 +38,7 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 A história, `TEAM.md` (definição de pronto), `.claude/rules/`, ADR-006, plano §8.7.
 
 ## Design system (obrigatório)
-Seguir `.claude/rules/design-system.md`. Em mudança de tela, ler o quadro de `docs/design/design-system.html`, decodificado em memória, sem criar arquivo. Desvio não declarado ou sem motivo é bloqueante.
+Seguir `.claude/rules/design-system.md`. Fidelidade visual é do `design-reviewer-agent`; aqui, bloquear desvio de tela não declarado que ele não tenha visto e cor, foco ou texto fora do token e de `src/ui/texts.ts`.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.

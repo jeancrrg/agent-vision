@@ -7,7 +7,7 @@ Desenvolver o MVP do agent-vision história a história, com a especificação c
 ## Regra principal: só a pasta `.claude`
 
 - Em qualquer projeto monitorado, o app web tem acesso **somente à pasta `.claude`**, escolhida pelo usuário. Outra pasta é recusada; a raiz nunca é pedida.
-- Lê `agents/`, `settings.json` e `agent-vision/`; escreve só em `settings.json` e `agent-vision/`, com confirmação.
+- Lê `agents/`, `settings.json` e `agent-vision/`; escreve só em `settings.json` e `agent-vision/`, com confirmação, e no arquivo `agents/<nome>.md` que o usuário edita na aba Time, só ao clicar em _Salvar_ e sem sobrescrever mudança feita no disco (US-26, ADR-021).
 - Todos os arquivos de controle ficam em `.claude/agent-vision/`.
 - Nenhum componente nem agente lê, lista ou escreve fora da `.claude` de um projeto monitorado. O desenvolvimento do próprio agent-vision segue os escopos do `TEAM.md`.
 - Única exceção, autorizada pelo usuário: o coletor lê o transcript indicado pelo hook, em `~/.claude/projects/`, só para somar tokens (ADR-017). Não criar outra.
@@ -27,7 +27,7 @@ Orquestrador e trabalhadores. O `tech-lead-agent` recebe o objetivo, divide o tr
 architect  integration    web            qa         devops
                            │
                            ▼
-          code-reviewer  +  security-reviewer  (só leem)
+   code-reviewer  +  design-reviewer  +  security-reviewer  (só leem)
 ```
 
 ## Integrantes
@@ -42,6 +42,7 @@ architect  integration    web            qa         devops
 | `devops-engineer-agent`      | CI, lint, build, dependências                          | `.github/`, `scripts/`, configs da raiz, `vercel.json`                                     | Read, Grep, Glob, Write, Edit, Bash                    |
 | `code-reviewer-agent`        | revisar, verificação estática                          | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
 | `security-reviewer-agent`    | revisar privacidade                                    | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
+| `design-reviewer-agent`      | revisar fidelidade ao design system, `design:check`    | nada                                                                                       | Read, Grep, Glob, Bash (leitura)                       |
 
 Modelos: `sonnet` por padrão, `haiku` em tarefa simples, nunca Opus.
 
@@ -62,7 +63,7 @@ Limite: no Bash a trava confere redirecionamento, `rm`, `mv`, `cp`, `tee`, `sed 
 
 ## Design system
 
-Todo o time segue `docs/design/design-system.html`, conforme `.claude/rules/design-system.md`. Desvio de tela é declarado com o motivo.
+O design está fechado e aprovado; o código transcreve. Fonte: `docs/design/` (pranchas em `reference/`, regras em `componentes.md`, `telas/`, `cena.md`, `robos.md`), tokens em `src/ui/tokens/` e arte em `src/ui/assets/pixel/`, todos exportados do design system e não editados à mão. Todo o time segue `.claude/rules/design-system.md` e carrega a skill `design-system` antes de trabalho de interface. Tela sem prancha não existe no MVP. Requisito, RN, ADR, privacidade e acessibilidade prevalecem sobre a prancha. Desvio de tela é declarado com o motivo, e o `design-reviewer-agent` revisa toda entrega que toque `src/ui/`, `index.html` ou a cena.
 
 ## Duas frentes de trabalho
 
@@ -89,7 +90,7 @@ TESTAR      qa: todos os testes necessários ──FALHA──► dono corrige �
    │                  └──────────────────────────────────────────────┘
    ■ APROVAÇÃO 2: testes
    │
-REVISAR     code-reviewer + security ──FAIL──► dono corrige e revisa de novo
+REVISAR     code-reviewer + design + security ──FAIL──► dono corrige e revisa de novo
    │
    ■ APROVAÇÃO 3: validação final
    │
@@ -121,28 +122,29 @@ Todas em `feature/`, no formato `feature/phase-<fase>-<descricao>` (ex.: `featur
 
 ## Roteamento de dúvidas
 
-| Dúvida                               | Vai para                                           |
-| ------------------------------------ | -------------------------------------------------- |
-| Requisito, regra, escopo, prioridade | usuário, pelo tech lead                            |
-| Camada, porta, contrato, dependência | `architect-agent`                                  |
-| Hook ou formato do Claude Code       | `integration-engineer-agent`                       |
-| Design ou estado de tela não coberto | `web-engineer-agent`; se muda o resultado, usuário |
-| Falha de CI ou ferramenta            | `devops-engineer-agent`                            |
+| Dúvida                               | Vai para                                 |
+| ------------------------------------ | ---------------------------------------- |
+| Requisito, regra, escopo, prioridade | usuário, pelo tech lead                  |
+| Camada, porta, contrato, dependência | `architect-agent`                        |
+| Hook ou formato do Claude Code       | `integration-engineer-agent`             |
+| Design ou estado de tela não coberto | usuário, pelo tech lead; nada se inventa |
+| Falha de CI ou ferramenta            | `devops-engineer-agent`                  |
 
 ## Definição de pronto
 
 Fonte única. Falha de ambiente não é sucesso: o item fica `NÃO VALIDADO` e a entrega não fecha sem o usuário saber.
 
-| #   | Critério                                      | Como verificar         | Quem                  |
-| --- | --------------------------------------------- | ---------------------- | --------------------- |
-| P1  | Lint sem erro nem aviso                       | `npm run lint`         | `code-reviewer-agent` |
-| P2  | Tipos sem erro                                | `npm run typecheck`    | `code-reviewer-agent` |
-| P3  | Formatação                                    | `npm run format:check` | `code-reviewer-agent` |
-| P4  | Testes e cobertura (RNF24)                    | `npm run test`         | `qa-engineer-agent`   |
-| P5  | Build                                         | `npm run build`        | `code-reviewer-agent` |
-| P6  | E2E e acessibilidade                          | `npm run e2e`          | `qa-engineer-agent`   |
-| P7  | Auditoria sem vulnerabilidade alta ou crítica | `npm run audit`        | `code-reviewer-agent` |
-| P8  | Sem comentário e com tab 4 no código novo     | revisão do diff        | `code-reviewer-agent` |
+| #   | Critério                                      | Como verificar                   | Quem                    |
+| --- | --------------------------------------------- | -------------------------------- | ----------------------- |
+| P1  | Lint sem erro nem aviso                       | `npm run lint`                   | `code-reviewer-agent`   |
+| P2  | Tipos sem erro                                | `npm run typecheck`              | `code-reviewer-agent`   |
+| P3  | Formatação                                    | `npm run format:check`           | `code-reviewer-agent`   |
+| P4  | Testes e cobertura (RNF24)                    | `npm run test`                   | `qa-engineer-agent`     |
+| P5  | Build                                         | `npm run build`                  | `code-reviewer-agent`   |
+| P6  | E2E e acessibilidade                          | `npm run e2e`                    | `qa-engineer-agent`     |
+| P7  | Auditoria sem vulnerabilidade alta ou crítica | `npm run audit`                  | `code-reviewer-agent`   |
+| P8  | Sem comentário e com tab 4 no código novo     | revisão do diff                  | `code-reviewer-agent`   |
+| P9  | Fiel ao design system, sem erro no script     | `npm run design:check` e prancha | `design-reviewer-agent` |
 
 Além da tabela: critérios de aceite cobertos, acessível por teclado, textos no módulo pt-BR, revisões sem bloqueante, documentação atualizada e aprovações do usuário.
 

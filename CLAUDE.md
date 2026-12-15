@@ -1,10 +1,10 @@
 # agent-vision
 
-App web local que mostra um time de agentes do Claude Code trabalhando: robôs num escritório virtual em pixel art, árvore e sequência de chamadas, tokens e histórico. Sem backend; um coletor Node.js sem dependências grava eventos na pasta do projeto monitorado. Nenhum dado sai do computador.
+App web local que mostra um time de agentes do Claude Code trabalhando: robôs num escritório virtual em pixel art, árvore e sequência de chamadas, tokens e resumo do time. Sem backend; um coletor Node.js sem dependências grava eventos na pasta do projeto monitorado. Nenhum dado sai do computador.
 
 ## Regra principal: só a pasta `.claude`
 - Em qualquer projeto monitorado, o app web tem acesso **somente à pasta `.claude`**, escolhida pelo usuário. Outra pasta é recusada; a raiz nunca é pedida.
-- Lê `agents/`, `settings.json` e `agent-vision/`; escreve só em `settings.json` e `agent-vision/`, com confirmação.
+- Lê `agents/`, `settings.json` e `agent-vision/`; escreve só em `settings.json` e `agent-vision/`, com confirmação, e no arquivo `agents/<nome>.md` que o usuário edita na aba Time, só ao clicar em *Salvar* e sem sobrescrever mudança feita no disco (US-26, ADR-021).
 - Todos os arquivos de controle ficam em `.claude/agent-vision/`.
 - Nenhum componente nem agente lê, lista ou escreve fora da `.claude` de um projeto monitorado. O desenvolvimento do próprio agent-vision segue os escopos do `TEAM.md`.
 - Única exceção, autorizada pelo usuário: o coletor lê o transcript indicado pelo hook, em `~/.claude/projects/`, só para somar tokens (ADR-017). Não criar outra.
@@ -14,7 +14,7 @@ Quem delega trabalho a um time de agentes só tem o terminal. O app responde: qu
 
 **Usuário principal:** dev orquestrador. **Secundário:** espectador de demonstração.
 
-**Fora do MVP:** avaliação automática de aderência, login, acesso remoto, outras ferramentas além do Claude Code, importação de sessões antigas, custo em moeda, IA no app, mobile, Firefox, Safari, macOS.
+**Fora do MVP:** toda tela ou função sem prancha no design system (histórico de sessões e detalhe com replay, limpeza de histórico, diagnóstico, página "Como funciona"), avaliação automática de aderência, login, acesso remoto, outras ferramentas além do Claude Code, importação de sessões antigas, custo em moeda, IA no app, mobile, Firefox, Safari, macOS.
 
 ## Como funciona
 ```text
@@ -40,14 +40,22 @@ O app também instala o coletor: mostra a prévia, faz backup e acrescenta hooks
 ## Regras que não se quebram
 - Nenhuma requisição de rede nem recurso externo (RNF02, RNF03).
 - Nunca gravar prompt, resposta, código ou entrada de ferramenta (RNF01, RN-07).
-- Escrita no projeto do usuário só em `.claude/settings.json` e `.claude/agent-vision/`, com confirmação (RNF04).
+- Escrita no projeto do usuário só em `.claude/settings.json`, `.claude/agent-vision/` e no `.claude/agents/<nome>.md` editado pelo usuário, com confirmação (RNF04, ADR-021).
 - Coletor sem dependências, sempre sai com 0 (RNF11, ADR-013).
 - Domínio puro (RNF25).
 - Estado nunca só por cor; WCAG 2.2 AA.
+- Interface só como o design system: tela sem prancha não existe (seção Interface).
 - Código sem comentário e com tab largura 4.
 - Sem deploy antes do MVP aprovado, e feito pelo usuário (plano §9).
 - Sem push sem aprovação daquele push.
 - Branches só no formato `feature/phase-<fase>-<descricao>`, uma única por fase (plano §8.9).
+
+## Interface
+O app tem design system fechado e aprovado, em `docs/design/`. **Antes de criar, alterar, testar ou revisar qualquer interface, componente, CSS, tela ou arte, carregar a skill `design-system`.** Ela diz onde está cada medida; a regra é `.claude/rules/design-system.md`.
+
+Em uma linha: React 19 + CSS Modules + variáveis CSS (sem Tailwind, sem lib de componentes nem de gráficos); cor, espaço, raio, fonte, z-index e duração só de `var(--token)` em `src/ui/tokens/tokens.css`; tema claro padrão e escuro completo; estado de agente sempre com ícone + texto; foco visível obrigatório; zero recurso externo em runtime; textos pt-BR em `src/ui/texts.ts`; mínimo de 1280 px.
+
+`npm run design:check` precisa passar antes de qualquer entrega de UI, e o `design-reviewer-agent` revisa. Quando o design não cobrir um caso, perguntar: não inventar tela nova. Requisito, RN, ADR, privacidade e acessibilidade prevalecem sobre a prancha (ex.: pasta `.claude`, não a raiz; eventos em `.claude/agent-vision/`).
 
 ## Stack
 | Área | Escolha |
@@ -73,7 +81,7 @@ agent-vision/
 │   └── collector/              coletor Node.js, sem dependências
 ├── e2e/                        Playwright e axe
 ├── fixtures/                   hooks anonimizados, eventos e transcripts sintéticos
-├── scripts/                    build do coletor
+├── scripts/                    build do coletor e design-check
 ├── generated/                  saída do build do coletor, fora do git
 ├── csp.ts · vercel.json        CSP do build e cabeçalhos
 ├── vite.config.ts · vitest.config.ts · playwright.config.ts · eslint.config.js
@@ -103,7 +111,9 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | `src/ui/screens/` | telas: `live`, `project-gate`, `projects`, `project-card`, `monitoring`, `not-found`, `unsupported-browser`, `screen` (moldura comum) |
 | `src/ui/kit/` | componentes base: `button`, `card`, `dialog`, `diff-view`, `state-badge`, `table`, `tabs`, `icons` |
 | `src/ui/state/` | `ui-store.ts` (Zustand: tema e estado de tela), `projects-context.ts` e `use-project.ts` |
-| `src/ui/theme/` | `colors.css` (cores e sombras, claro e escuro), `typography.css`, `base.css` (espaços, raios, tamanhos, foco, movimento e reset), `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL), `index.ts`, `colors.test.ts` (contraste WCAG) |
+| `src/ui/tokens/` | exportados do design system, não editar à mão: `tokens.css` (fonte da verdade dos tokens), `tokens.ts` (canvas e SVG), `agents.ts` (cor e robô do agente) |
+| `src/ui/assets/pixel/` | arte aprovada exportada (cena dia e noite, robôs, poses, cabeças), não editar à mão |
+| `src/ui/theme/` | tema anterior ao design system, a migrar para `src/ui/tokens/`: `colors.css` (cores e sombras, claro e escuro), `typography.css`, `base.css` (espaços, raios, tamanhos, foco, movimento e reset), `fonts.css` e `fonts/` (woff2 empacotadas, licença OFL), `index.ts`, `colors.test.ts` (contraste WCAG) |
 | `src/ui/assets/` | `logo.svg`, `closed-office.svg` e `office-building.svg`, empacotados |
 | `src/ui/texts.ts` | textos da interface |
 | `src/ui/support.ts` | detecção de navegador com suporte e de modo demonstração |
@@ -112,6 +122,7 @@ Resumo do que existe em `src/` e `e2e/`. Componentes ficam em pasta própria, co
 | `fixtures/hooks/win32/` | cinco transcrições sintéticas de hooks (`s1` a `s5`), sem dados reais |
 | `fixtures/transcripts/` | transcripts sintéticos para o cálculo de tokens |
 | `scripts/build-collector.mjs` | empacota o coletor em `generated/collector.mjs` com esbuild |
+| `scripts/design-check.mjs` | verificação do design system (cor fora do token, recurso externo, foco removido, escalas, texto fora de `texts.ts`) |
 
 Testes `*.test.ts(x)` ficam ao lado do código que testam. Estilo de componente é `*.module.css` na mesma pasta.
 
@@ -124,15 +135,16 @@ Testes `*.test.ts(x)` ficam ao lado do código que testam. Estilo de componente 
 | `npm run test` | Vitest com cobertura |
 | `npm run build:collector` | gera `generated/collector.mjs` |
 | `npm run build` · `npm run e2e` | build e ponta a ponta; ambos geram o coletor antes |
+| `npm run design:check` | verificação do design system; `node scripts/design-check.mjs --changed` só no que mudou |
 | `npm run audit` | auditoria |
 
 Se `npm` não estiver no PATH, rodar o binário de cada ferramenta em `node_modules` e declarar que a verificação ficou `NÃO VALIDADO`.
 
 ## Estado
-Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3: US-09 a US-13 entregues; coletor testado no Claude Code real só em modo não interativo. Fase 4 em andamento: US-01 entregue; faltam US-02, US-03 e US-05 a US-08. Conferir o plano §3 antes de confiar neste resumo.
+Fases 0 (parcial: falta Linux), 1 e 2 feitas. Fase 3: US-09 a US-13 entregues. Fase 4: US-01 entregue. Fase 5: fonte real F1 a F5 entregues, RNF10 pendente. Em 2026-12-15 entrou o design system definitivo (`docs/design/`): o código atual não o segue (`design:check` com 100 erros) e o plano 3.0 abre o alinhamento antes de seguir com telas. Conferir o plano §3 antes de confiar neste resumo.
 
 ## Como trabalhar aqui
-A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Cada agente tem responsabilidade exclusiva, aplicada pela trava `.claude/hooks/guard.mjs`: o tech lead não escreve código, e só o `qa-engineer-agent` escreve e executa testes. Todo o time segue o design system (`.claude/rules/design-system.md`). Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.
+A sessão principal roda como `tech-lead-agent`, que delega aos agentes de `.claude/agents/`. Cada agente tem responsabilidade exclusiva, aplicada pela trava `.claude/hooks/guard.mjs`: o tech lead não escreve código, e só o `qa-engineer-agent` escreve e executa testes. Todo o time segue o design system (`.claude/rules/design-system.md`, skill `design-system`) e o `design-reviewer-agent` revisa toda entrega de interface. Papéis, frentes de trabalho, fluxo e definição de pronto em [TEAM.md](TEAM.md). Fluxo por história: skill `implement-story`.
 
 Modelos: `sonnet` por padrão e `haiku` em tarefas simples. Nunca Opus.
 
@@ -145,6 +157,8 @@ Modelos: `sonnet` por padrão e `haiku` em tarefas simples. Nunca Opus.
 | Achados sobre os hooks | `docs/refinements/phase-0-spike-report.md` |
 | Decisões | `docs/adr/` |
 | Histórias e critérios | `docs/user-stories/` |
-| Design system (telas) | `docs/design/design-system.html` |
-| Plano de design, tokens, robôs | `docs/design/` |
+| Design system: visão e índice | `docs/design/README.md` |
+| Componentes, telas, cena, robôs | `docs/design/componentes.md`, `telas/`, `cena.md`, `robos.md` |
+| Pranchas (desenho exato) | `docs/design/reference/*.dc.html` |
+| Tokens e cor do agente | `src/ui/tokens/` |
 | Padrões de código | `.claude/rules/code-style.md` |

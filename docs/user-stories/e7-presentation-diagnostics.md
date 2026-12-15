@@ -6,10 +6,12 @@
 **Como** espectador de uma demonstração, **quero** uma tela limpa e legível, **para** entender o time e a execução sem detalhes técnicos.
 Prioridade: C · Tamanho: M · RF27 · RNF22
 
-- **Quando** o dev ativa o modo apresentação, **então** a tela entra em tela cheia, esconde menus, caminhos e diagnóstico, e aumenta fontes e espaçamento.
-- O modo funciona em Time, Ao vivo e detalhe da sessão; `Esc` sai do modo.
+- **Quando** abro o app com `?apresentacao=1`, **então** vejo a tela da prancha Apresentacao (`docs/design/telas/apresentacao.md`): cabeçalho com marca, nome do projeto e cronômetro, a cena em 2× e o quadro do pedido com um post-it por chamada (número, avatar, nome, tarefa, estado com ícone e texto).
+- Nenhum robô fica selecionado; não há menus, caminhos nem tokens.
+- **Quando** aperto `Esc` ou *Sair (Esc)*, **então** volto à tela Ao vivo.
 
-## US-22 Diagnóstico
+## ~~US-22 Diagnóstico~~
+> **Descartada em 2026-12-15 (plano 3.1):** sem prancha no design system.
 **Como** dev orquestrador, **quero** ver se a coleta está funcionando, **para** resolver problemas sozinho.
 Prioridade: S · Tamanho: P · RF28 · RN-11
 

@@ -38,7 +38,7 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 RF01 a RF09, RF18 a RF31, RNF07 a RNF10, RNF19 a RNF22, RNF30, ADR-003, ADR-005 a ADR-007, ADR-011, ADR-016, `docs/design/`, `.claude/rules/architecture.md` e `ui-accessibility.md`.
 
 ## Design system (obrigatório)
-Seguir `.claude/rules/design-system.md`. Antes de criar ou alterar tela, extrair o quadro dela em `docs/design/design-system.html` e reproduzi-lo. Comparar o resultado com o quadro e listar cada desvio com o motivo.
+Seguir `.claude/rules/design-system.md` e carregar a skill `design-system` antes de criar ou alterar tela, componente, CSS ou cena. Tokens só de `src/ui/tokens/tokens.css`; medidas de `docs/design/componentes.md` e `docs/design/telas/`; arte de `src/ui/assets/pixel/`, sem redesenhar. Rodar `npm run design:check` antes de entregar, comparar com a prancha de `docs/design/reference/` e listar cada desvio com o motivo.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.

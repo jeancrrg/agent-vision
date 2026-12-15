@@ -38,7 +38,7 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 RF05, RF10 a RF17, RN-07 a RN-10, RN-12, RNF01, RNF06, RNF11 a RNF14, ADR-002, ADR-004, ADR-010, ADR-013, `docs/refinements/phase-0-spike-report.md`, `fixtures/hooks/`, `.claude/rules/collector.md`.
 
 ## Design system (obrigatório)
-Seguir `.claude/rules/design-system.md`. Nos casos de uso usados pelas telas (quadros "Instalar monitoramento", "Diagnóstico" e "Estados vazios e de erro" de `docs/design/design-system.html`), expor os dados e estados que o quadro mostra, sem inventar o que não existe.
+Seguir `.claude/rules/design-system.md`. Nos casos de uso usados pelas telas (pranchas `Instalacao` e `Estados` de `docs/design/reference/`, com `docs/design/telas/onboarding.md` e `estados.md`), expor os dados e estados que o quadro mostra, sem inventar o que não existe. Caminhos e hooks de exemplo da prancha (`.agent-vision/coletor.js`, só `SubagentStart`) não valem: prevalecem ADR-002 e ADR-017.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.

@@ -1,0 +1,145 @@
+/* agent-vision · tokens do design system
+   Fonte da verdade. Nenhum componente declara cor, sombra ou raio fora daqui.
+   Tema claro é o padrão; o escuro entra com <html data-theme="dark">.
+   Gerado a partir do design system — não editar à mão. */
+
+:root {
+  --bg: #F2F5FA; /* fundo da janela */
+  --surface-1: #FFFFFF; /* painéis, barras, cartões */
+  --surface-2: #F6F8FC; /* cartões sobre painel, popover, diálogo */
+  --surface-3: #E9EEF7; /* hover, seleção, chips */
+  --border: #D3DCEB; /* divisórias e bordas de leitura */
+  --border-strong: #6E7F9E; /* borda de controle (≥3:1) */
+  --text: #0F1728; /* texto primário */
+  --text-2: #37435B; /* texto de apoio */
+  --text-muted: #4E5B74; /* metadados e rótulos */
+  --accent: #006272; /* ação, seleção, glow */
+  --on-accent: #FFFFFF; /* texto sobre o acento */
+  --focus: #0055C4; /* anel de foco (2px, offset 2px) */
+  --state-active: #006272; /* ▶ ativo */
+  --state-done: #12643A; /* ✓ concluído */
+  --state-no-signal: #7D4B00; /* ⚠ sem sinal */
+  --state-idle: #53409F; /* ⏸ aguardando */
+  --state-never: #4E5B74; /* ◌ nunca chamado */
+  --danger: #A8231C; /* ação destrutiva */
+  --orchestrator: #725300; /* orquestrador */
+  --shadow-1: 0 1px 2px rgba(15,23,40,.12);
+  --shadow-2: 0 8px 24px rgba(15,23,40,.14);
+  --shadow-3: 0 20px 48px rgba(15,23,40,.22);
+  --glow: 0 0 0 1px rgba(0,98,114,.35), 0 0 14px rgba(0,150,170,.25); /* brilho do acento */
+
+  --a1: #0C606D; /* ciano */
+  --a2: #8A5804; /* âmbar */
+  --a3: #3F0C98; /* violeta */
+  --a4: #537314; /* lima */
+  --a5: #8C0B41; /* rosa */
+  --a6: #07387E; /* azul */
+  --a7: #7F1B07; /* coral */
+  --a8: #1A6A4C; /* menta */
+  --a9: #540F54; /* magenta */
+  --a10: #5F5124; /* areia */
+  --a11: #0B0F88; /* índigo */
+  --a12: #0F5727; /* esmeralda */
+
+  /* ---- espaçamento (escala 4px) ---- */
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+
+  /* ---- raios ---- */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  /* ---- tipografia (fontes empacotadas localmente — RNF02/ADR-001) ---- */
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-pixel: 'Pixelify Sans', monospace;   /* só em rótulos dentro da cena */
+
+  --fs-display: 32px;  --lh-display: 40px;
+  --fs-title: 20px;    --lh-title: 28px;
+  --fs-h2: 14px;       --lh-h2: 22px;
+  --fs-body: 14px;     --lh-body: 20px;
+  --fs-ui: 13px;       --lh-ui: 18px;
+  --fs-caption: 12px;  --lh-caption: 16px;
+  --fs-micro: 11px;    --lh-micro: 16px;
+  /* modo apresentação (1920px) */
+  --fs-pres-1: 18px; --fs-pres-2: 22px; --fs-pres-3: 28px; --fs-pres-4: 40px; --fs-pres-5: 56px;
+
+  /* ---- z-index ---- */
+  --z-base: 0;
+  --z-scene-overlay: 10;   /* etiquetas e balões sobre a cena */
+  --z-sticky: 100;         /* cabeçalho e barra de filtros */
+  --z-dropdown: 200;
+  --z-popover: 300;
+  --z-dialog: 400;
+  --z-toast: 500;
+  --z-tooltip: 600;
+
+  /* ---- movimento ---- */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --dur-walk: 480ms;       /* passo do robô na cena */
+  --ease: cubic-bezier(.2,.6,.2,1);
+
+  /* ---- cena ---- */
+  --scene-w: 550px;        /* mapa lógico de 9 baias */
+  --scene-h: 350px;
+  --header-h: 52px;
+  --subbar-h: 64px;
+}
+
+[data-theme="dark"] {
+  --bg: #0A0E17; /* fundo da janela */
+  --surface-1: #111725; /* painéis, barras, cartões */
+  --surface-2: #182032; /* cartões sobre painel, popover, diálogo */
+  --surface-3: #202A40; /* hover, seleção, chips */
+  --border: #2C3852; /* divisórias e bordas de leitura */
+  --border-strong: #6B7CA3; /* borda de controle (≥3:1) */
+  --text: #E8EEF9; /* texto primário */
+  --text-2: #B4C0D6; /* texto de apoio */
+  --text-muted: #95A2BC; /* metadados e rótulos */
+  --accent: #3FE0F0; /* ação, seleção, glow */
+  --on-accent: #04262C; /* texto sobre o acento */
+  --focus: #9AF5FF; /* anel de foco (2px, offset 2px) */
+  --state-active: #3FE0F0; /* ▶ ativo */
+  --state-done: #6EE7A8; /* ✓ concluído */
+  --state-no-signal: #FFC35C; /* ⚠ sem sinal */
+  --state-idle: #BCAEF8; /* ⏸ aguardando */
+  --state-never: #9BA5BA; /* ◌ nunca chamado */
+  --danger: #FF9494; /* ação destrutiva */
+  --orchestrator: #FFD25A; /* orquestrador */
+  --shadow-1: 0 1px 2px rgba(0,0,0,.45);
+  --shadow-2: 0 8px 24px rgba(0,0,0,.5);
+  --shadow-3: 0 20px 48px rgba(0,0,0,.6);
+  --glow: 0 0 0 1px rgba(63,224,240,.45), 0 0 16px rgba(63,224,240,.35); /* brilho do acento */
+
+  --a1: #6DDDEF; /* ciano */
+  --a2: #FCD99D; /* âmbar */
+  --a3: #B38DF6; /* violeta */
+  --a4: #D9F0AA; /* lima */
+  --a5: #F79AC0; /* rosa */
+  --a6: #70A9F7; /* azul */
+  --a7: #F8937F; /* coral */
+  --a8: #98E5C9; /* menta */
+  --a9: #E467E4; /* magenta */
+  --a10: #D5C592; /* areia */
+  --a11: #8487F5; /* índigo */
+  --a12: #2AD964; /* esmeralda */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 1ms; --dur-base: 1ms; --dur-slow: 1ms; --dur-walk: 1ms;
+  }
+}

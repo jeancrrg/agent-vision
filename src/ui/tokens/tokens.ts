@@ -1,0 +1,86 @@
+// agent-vision · os mesmos tokens em TS, para quem não pode ler CSS:
+// canvas 2D, sprites e SVG gerado. A UI em React usa var(--token) do tokens.css.
+// Gerado a partir do design system — não editar à mão.
+
+export const light = {
+  'bg': '#F2F5FA',
+  'surface-1': '#FFFFFF',
+  'surface-2': '#F6F8FC',
+  'surface-3': '#E9EEF7',
+  'border': '#D3DCEB',
+  'border-strong': '#6E7F9E',
+  'text': '#0F1728',
+  'text-2': '#37435B',
+  'text-muted': '#4E5B74',
+  'accent': '#006272',
+  'on-accent': '#FFFFFF',
+  'focus': '#0055C4',
+  'state-active': '#006272',
+  'state-done': '#12643A',
+  'state-no-signal': '#7D4B00',
+  'state-idle': '#53409F',
+  'state-never': '#4E5B74',
+  'danger': '#A8231C',
+  'orchestrator': '#725300',
+  'shadow-1': '0 1px 2px rgba(15,23,40,.12)',
+  'shadow-2': '0 8px 24px rgba(15,23,40,.14)',
+  'shadow-3': '0 20px 48px rgba(15,23,40,.22)',
+  'glow': '0 0 0 1px rgba(0,98,114,.35), 0 0 14px rgba(0,150,170,.25)',
+  a1: '#0C606D',
+  a2: '#8A5804',
+  a3: '#3F0C98',
+  a4: '#537314',
+  a5: '#8C0B41',
+  a6: '#07387E',
+  a7: '#7F1B07',
+  a8: '#1A6A4C',
+  a9: '#540F54',
+  a10: '#5F5124',
+  a11: '#0B0F88',
+  a12: '#0F5727',
+} as const;
+
+export const dark = {
+  'bg': '#0A0E17',
+  'surface-1': '#111725',
+  'surface-2': '#182032',
+  'surface-3': '#202A40',
+  'border': '#2C3852',
+  'border-strong': '#6B7CA3',
+  'text': '#E8EEF9',
+  'text-2': '#B4C0D6',
+  'text-muted': '#95A2BC',
+  'accent': '#3FE0F0',
+  'on-accent': '#04262C',
+  'focus': '#9AF5FF',
+  'state-active': '#3FE0F0',
+  'state-done': '#6EE7A8',
+  'state-no-signal': '#FFC35C',
+  'state-idle': '#BCAEF8',
+  'state-never': '#9BA5BA',
+  'danger': '#FF9494',
+  'orchestrator': '#FFD25A',
+  'shadow-1': '0 1px 2px rgba(0,0,0,.45)',
+  'shadow-2': '0 8px 24px rgba(0,0,0,.5)',
+  'shadow-3': '0 20px 48px rgba(0,0,0,.6)',
+  'glow': '0 0 0 1px rgba(63,224,240,.45), 0 0 16px rgba(63,224,240,.35)',
+  a1: '#6DDDEF',
+  a2: '#FCD99D',
+  a3: '#B38DF6',
+  a4: '#D9F0AA',
+  a5: '#F79AC0',
+  a6: '#70A9F7',
+  a7: '#F8937F',
+  a8: '#98E5C9',
+  a9: '#E467E4',
+  a10: '#D5C592',
+  a11: '#8487F5',
+  a12: '#2AD964',
+} as const;
+
+export type Tema = 'light' | 'dark';
+export const tokens = (t: Tema) => (t === 'dark' ? dark : light);
+
+export const espacos = [4, 8, 12, 16, 20, 24, 32, 40, 48, 64] as const;
+export const raios = { sm: 4, md: 8, lg: 12, xl: 16, pill: 999 } as const;
+export const cena = { largura: 550, altura: 350, baia: { largura: 86, altura: 84 }, corredor: 20 } as const;

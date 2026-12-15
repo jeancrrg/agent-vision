@@ -4,7 +4,11 @@ import { isAbsolute, relative, resolve } from 'node:path';
 const LEAD = 'tech-lead-agent';
 const QA = 'qa-engineer-agent';
 const DEVOPS = 'devops-engineer-agent';
-const REVIEWERS = new Set(['code-reviewer-agent', 'security-reviewer-agent']);
+const REVIEWERS = new Set([
+	'code-reviewer-agent',
+	'security-reviewer-agent',
+	'design-reviewer-agent',
+]);
 
 const OWNERS = [
 	[

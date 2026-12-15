@@ -2,7 +2,8 @@
 
 > Legenda: prioridade MoSCoW (M must, S should, C could) · tamanho P (até 1 dia), M (2 a 3 dias), G (4 a 5 dias) · definição de pronto em [`implementation-plan.md`](../refinements/implementation-plan.md) §8.7.
 
-## US-18 Consultar execuções anteriores
+## ~~US-18 Consultar execuções anteriores~~
+> **Descartada em 2026-12-15 (plano 3.1):** sem prancha no design system.
 **Como** dev orquestrador, **quero** rever sessões passadas, **para** comparar como o time trabalhou.
 Prioridade: M · Tamanho: G · RF23, RF24 · RNF08
 
@@ -17,7 +18,8 @@ Prioridade: S · Tamanho: M · RF25
 
 - **Quando** abro o Resumo e escolho um período, **então** vejo: chamadas e tokens por agente (mais e menos usados), média de chamadas por sessão e agentes do time nunca chamados.
 
-## US-20 Limpar histórico
+## ~~US-20 Limpar histórico~~
+> **Descartada em 2026-12-15 (plano 3.1):** sem prancha no design system.
 **Como** dev orquestrador, **quero** apagar sessões antigas, **para** controlar o tamanho da pasta.
 Prioridade: C · Tamanho: P · RF26 · RN-13
 

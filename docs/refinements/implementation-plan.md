@@ -1,6 +1,8 @@
 # agent-vision: plano de implementação
 
-> Versão 2.17 · 2026-12-11 · Status: **aprovado**
+> Versão 3.1 · 2026-12-15 · Status: **aprovado** (decisões D1 a D7 tomadas pelo usuário, §10.3)
+> 3.1: ADR-021 aceito: nas instruções, *Salvar* basta como confirmação e a quebra de linha original é preservada.
+> 3.1: decisões D1 a D7. O app passa a escrever também em `.claude/agents/<nome>.md` (instruções, US-26; RNF04 e ADR novo). US-10, US-11, US-03 (apelido e remoção) e US-08 ficam como estão por ora. Select Time só mostra o nome; toast sempre ligado; sem "Ver requisitos"; select Sessão inclui as encerradas do dia; modo demonstração mantido.
 > Substitui a versão 1 (2026-12-09). O produto é construído do zero: nenhum código, tela ou time de agentes de outros projetos é usado como referência ou base.
 > 2.1: fluxo esperado e aderência saíram do MVP. O usuário confere sozinho, pela árvore e pela sequência de chamadas, se o orquestrador chamou os agentes certos.
 > 2.2: hospedagem na Vercel (ADR-015) e time de agentes de desenvolvimento (§8).
@@ -17,6 +19,7 @@
 > 2.14: só o `qa-engineer-agent` executa testes, e o revisor faz verificação estática; todo o time segue o design system (`docs/design/design-system.html`). Detalhe em `TEAM.md`; prevalece sobre o §8 no que divergir.
 > 2.16: a pedido do usuário, uma única branch por fase (§8.9).
 > 2.15: a pedido do usuário, a Fase 5 começa antes do fim da Fase 4, trazendo dela só a leitura mínima dos agentes (nome, modelo, cor e ícone). US-02 está num commit local com os testes não validados.
+> 3.0: a pedido do usuário, o design system definitivo (`docs/design/`, `src/ui/tokens/`, `src/ui/assets/pixel/`) passa a ser a fonte de toda a interface. Funcionalidade sem prancha sai do plano: US-18, US-20 e US-22 descartadas, US-03 e US-08 reduzidas; US-10 e US-11, já entregues, dependem da decisão D2. Entra o alinhamento ao design system (DS1 a DS4) antes das telas restantes, e as histórias novas de cor e instruções do agente. Auditoria do que existe no §10. Os documentos `design-system.html`, `design-plan.md`, `tokens.md`, `robots.md` e `ao-vivo-layout.html` foram substituídos.
 > 2.17: ADR-019 aceito pelo usuário: fonte real da tela Ao vivo em fatias F2 a F6; cache no IndexedDB sai da Fase 5 e vai para a Fase 6; o corte por `lastModified` o substitui (§3, Fase 5).
 
 ## 1. Documentos
@@ -26,14 +29,15 @@
 | [requirements.md](requirements.md) | Visão, objetivos, escopo, personas, glossário, requisitos funcionais e não funcionais, regras de negócio, restrições, premissas |
 | [architecture.md](architecture.md) | Contexto e contêineres, coletor, contrato de eventos, camadas do app, modelo de domínio, telas, segurança, repositório |
 | [adr/](../adr/) | Decisões de arquitetura (16 aceitas, 2 descartadas) |
-| [user-stories/](../user-stories/) | 7 épicos e 24 histórias com critérios de aceite |
+| [user-stories/](../user-stories/) | 7 épicos e 24 histórias com critérios de aceite (a revisar pelo §10.4: 3 descartadas, 2 reduzidas, 2 novas) |
+| [design/](../design/README.md) | Design system: componentes, telas, cena, robôs e pranchas (`reference/`); tokens em `src/ui/tokens/` e arte em `src/ui/assets/pixel/` |
 | Este arquivo | Fases, entregas, critérios de saída, rastreabilidade, riscos, verificação e time de agentes de desenvolvimento |
 
 ## 2. Resumo da solução
 - Site estático (React + TypeScript), sem backend, a ser hospedado na Vercel ao fim do MVP (ADR-015, §9); abre no Chrome ou Edge e lê somente a pasta `.claude` do projeto pela File System Access API (ADR-017).
 - Um coletor Node.js sem dependências, instalado pelo próprio app como hook do Claude Code, grava eventos sem conteúdo sensível em `.claude/agent-vision/events/`.
 - Um Web Worker lê os eventos de forma incremental e reconstrói as sessões: árvore de chamadas, sequência do orquestrador por pedido, tokens e estados.
-- Domínio puro e testado primeiro; interface com design system próprio.
+- Domínio puro e testado primeiro; interface transcrita do design system aprovado (`docs/design/`): telas Projetos, Instalação, Ao vivo, Time, Resumo, Apresentação, Navegador sem suporte e Estados. Tela sem prancha não existe no MVP.
 
 ## 3. Fases
 
@@ -68,7 +72,7 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - Portas e adaptadores vazios (`ProjectFolder`, `Storage`, `Clock`, `EventSource`); adaptador `fs-memory` funcional.
 - Design tokens, **tema claro como padrão** e escuro opcional, kit base (botão, cartão, badge, diálogo, tabela, abas).
 - Shell do app: rotas em hash, navegação, detecção de navegador sem suporte, CSP em `<meta>`.
-- Exportar do design system (`docs/design/`) os tokens (`tokens.md`) e as regras dos robôs (`robots.md`). As telas desenhadas substituem o protótipo de baixa fidelidade.
+- Exportar do design system os tokens e as regras dos robôs (feito na época em `tokens.md` e `robots.md`; desde 3.0, `src/ui/tokens/` e `docs/design/robos.md`). As telas desenhadas substituem o protótipo de baixa fidelidade.
 
 **Saída:** CI verde; cabeçalhos do `vercel.json` conferidos no build local (CSP presente, nenhuma requisição externa); teste E2E abre o app com pasta em memória; tokens exportados.
 
@@ -86,13 +90,31 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 **Estado em 2026-12-11:** US-12 e US-13 entregues e aprovadas (contrato v1, coletor e empacotamento); lint, tipos, formato, 256 testes, 82 E2E, build e auditoria passam no Windows. US-09 a US-11 e o coletor embutido no app entraram depois, pelo PR #2. Teste manual do coletor no Windows (Claude Code 2.1.341, Node 22.13, modo não interativo, projeto de teste isolado com os agentes do sandbox): os 8 tipos de evento, agentes em paralelo, subagente aninhado, segundo plano, pedido `auto`, nenhum erro no log e tokens iguais ao total informado pelo Claude Code (diferença 0). **Não validado:** modo interativo, interrupção, RNF06 medido na sessão real, Linux e Node 18.
 
+**Em 3.0:** a prancha Instalacao só cobre instalar. Atualizar o coletor (US-10) e remover o monitoramento (US-11), já entregues, ficam sem tela no design system; por decisão D2, o código fica como está por ora, sem trabalho novo.
+
+### Alinhamento ao design system (DS), transversal
+**Por quê:** o código das Fases 2 a 5 foi feito sobre o design anterior. O `design:check` aponta 100 erros (98 no tema antigo, 2 `outline: none`) e o kit, a navegação, a identidade do agente e a cena divergem das pranchas (§10.2). Vem antes de qualquer tela restante, na branch da fase em curso (`feature/phase-5-session-projection`), em commits separados por entrega. Cada entrega segue o fluxo da história.
+- **DS1, tokens:** `src/ui/tokens/tokens.css` passa a ser a única fonte; todos os CSS Modules migram de `--color-*` e afins para os nomes do design system; `colors.css` e as cores de `agents.css` saem; `robot-sprite.ts` usa `tokens.ts`; foco nos 2 lugares com `outline: none`; teste de contraste passa a ler `tokens.css`. CI ganha `npm run design:check` antes do build. Dono: `web-engineer-agent`; CI: `devops-engineer-agent`.
+- **DS2, kit:** `src/ui/kit/` conforme `docs/design/componentes.md` e pranchas Componentes 1 e 2, nos dois temas e nos cinco estados: botão (36, quatro variantes), botão-ícone, abas, select, chip contador, tag, badge de estado, cartão de agente, avatar-robô (cabeças de `cabecas.svg` em 20/40/60), item da barra lateral, item de feed, item de sequência, nó da árvore, tabela, skeleton, estado vazio, popover do agente, toast "ding!", tooltip e diálogo de confirmação.
+- **DS3, casca:** cabeçalho de 52 com marca, abas Ao vivo · Time · Resumo e tema; Histórico e Monitoramento saem da navegação; rotas `historico` e `sessao/:sid` removidas; a Instalação abre pelo estado do projeto (prancha Instalacao); estados vazios e de erro da prancha Estados.
+- **DS4, identidade do agente:** `domain/agent-look.ts` reproduz `src/ui/tokens/agents.ts`: FNV-1a do nome para a cor, de `nome#robo` para uma das 12 variações, colisão no time anda para a próxima cor livre, escolha do usuário vence; orquestrador fora da paleta (dourado). Teste prova igualdade com `agents.ts`.
+
+**Saída:** `design:check` com 0 erros no CI; kit comparado com as pranchas nos dois temas pelo `design-reviewer-agent`; telas já entregues (Projetos, Navegador sem suporte, Instalação, Ao vivo) sem regressão nos E2E.
+
 ### Fase 4: projetos e time
-**Histórias:** US-01 a US-03, US-05 a US-08.
+**Histórias:** US-01 a US-03, US-05 a US-07, US-25 e US-26 (novas). US-08 e a parte de apelido e remoção da US-03 ficam suspensas, sem implementação, até nova decisão (D2).
+**Pranchas:** Projetos, Navegador, Instalacao, Time, Estados.
 - Adaptador `fs-access` e persistência de handles e preferências no IndexedDB.
 - Worker: protocolo de mensagens, leitura de agentes, ciclo de leitura periódica (ADR-005).
-- Telas Projetos e Time; detalhe do agente; cor e ícone determinísticos; nome do orquestrador.
+- Tela Projetos como a prancha: prédio em pixel art 4×, um andar por projeto (cartão 640×84), badge ou ação à direita (Ao vivo, Sem sessão, Reautorizar), botão *Abrir escritório* de 44. US-01 e US-04, já entregues, são realinhadas.
+- US-03 só com listar e trocar de projeto nesta fase; apelido e remoção suspensos (D2).
+- Tela Time como a prancha: faixa do orquestrador 936×118, cartões 304×176 em 3 colunas, cartão inválido com *Copiar caminho* (US-07), painel de detalhe 400 com descrição, tags de modelo e ferramentas. Sem busca.
+- US-25, cor do agente: seletor de 12 cores no detalhe; a escolha fica no IndexedDB, por projeto, e não altera o arquivo do agente.
+- US-26, instruções do agente: campo de 360×256 com leitura, edição e sem permissão; grava em `.claude/agents/<nome>.md` só com clique em *Salvar* ou `Ctrl+S`, e não sobrescreve se o arquivo mudou no disco (estado "Conflito de edição"). Aceita pelo usuário (D1, ADR-021 aceito): *Salvar* basta, sem diálogo, e a quebra de linha original é preservada. Envolve `web-engineer-agent` (tela) e a porta de escrita em `agents/`, definida antes.
+- Tela Navegador sem suporte sem o botão "Ver requisitos" (D5).
+- Instalação como a prancha: cinco passos e diálogo com o diff; caminhos e hooks reais (ADR-002, ADR-017), não os de exemplo.
 
-**Saída:** jornadas E1 e E2 passam no E2E; edição de agente refletida em ≤ 3 s no teste manual; instalação e remoção do monitoramento pela interface em uma pasta `.claude` real do sandbox, com sessão registrada em seguida.
+**Saída:** jornadas E1 e E2 passam no E2E; telas iguais às pranchas nos dois temas, revisadas pelo `design-reviewer-agent`; edição de agente refletida em ≤ 3 s no teste manual; instalação e remoção do monitoramento pela interface em uma pasta `.claude` real do sandbox, com sessão registrada em seguida.
 
 **Estado em 2026-12-11:** US-01 entregue e aprovada, com a tela Projetos conforme o design system, a recusa da `.claude` global e a leitura UTF-8 estrita (ADR-017). 594 testes e 135 E2E passam no Windows; lint, tipos, formato, build e auditoria também. Faltam US-02, US-03 e US-05 a US-08. **Não validado:** seletor e permissão reais no Chrome ou Edge, instalação pela interface em pasta real, Linux e Edge. Pendências: texto "Nada foi gravado" quando o `settings.json` muda durante a gravação; título do diálogo de nome ainda "Adicionar projeto".
 
@@ -100,9 +122,10 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 **Histórias:** US-14 a US-17.
 - Domínio testado: `projectSession` (RN-01 a RN-06), correlação `agent_call` → `agent_start`, deduplicação, tolerância a linhas inválidas; `callTree` e `callSequence`.
 - Worker: leitura incremental por offset, snapshot completo para a UI (ADR-019). O cache no IndexedDB e os patches ficam para a Fase 6, depois da medição de RNF07 e RNF10; no lugar, arquivo antigo e nunca lido não é aberto (corte por `lastModified`).
-- Tela Ao vivo: lista de sessões, árvore em SVG, sequência por pedido com agentes ainda não chamados, duração em curso, tokens, "sem sinal".
+- Tela Ao vivo como as pranchas Main e AoVivoEscuro (`docs/design/telas/ao-vivo.md`): barra de filtros de 64 com select Projeto, botão não clicável com o nome do time (D3) e select Sessão com as sessões em andamento e as encerradas do dia (D6) e chips contadores que filtram o time; barra lateral agrupada por estado (Ativos, Aguardando, Sem sinal, Concluídos, Nunca chamados); palco com a cena; feed de atividade (148 ou 124); painel com abas Árvore e Sequência sobre o mesmo pedido, com "Ainda não chamados"; popover do agente com tokens; toast "ding!" sempre ligado (D4); região `aria-live`; duas faixas de largura (1280 a 1399 e 1400 ou mais).
+- O que existe hoje em `ui/viz/` (lista do time, árvore, sequência, detalhe da chamada) é refeito sobre o kit do DS2, com os textos da prancha (Ativo, Sem sinal, Nunca chamado).
 
-**Saída:** 100% de ramos em `projectSession`; RNF07 e RNF10 medidos no sandbox; jornada E5 no E2E com fixtures reproduzidas em tempo real.
+**Saída:** 100% de ramos em `projectSession`; RNF07 e RNF10 medidos no sandbox; jornada E5 no E2E com fixtures reproduzidas em tempo real; tela igual às pranchas nas duas faixas e nos dois temas.
 
 **Estado em 2026-12-11:** fatia F1 (domínio: `projectSession` e leitura de linhas) entregue, com 100% de ramos na projeção. Faltam sequência e árvore, leitor incremental, leitura mínima dos agentes, worker, telas e medições. Os `e2e` da US-02 não foram validados.
 
@@ -112,57 +135,61 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 
 ### Fase 5b: escritório virtual
 **Histórias:** US-23, US-24.
-- Cena em Canvas 2D (ADR-016): mapa gerado pelos agentes, sprites originais locais, estados dos robôs.
-- Delegação: mesa de reunião, linha do chamador ao chamado, balões e etiquetas.
+- Cena em Canvas 2D (ADR-016) conforme `docs/design/cena.md` e a prancha Cena: mapa lógico 550×350 com a geometria aprovada (9 baias 86×84 em 3×3, divisória em x 322, sala de reunião e sala de descanso), escala inteira ou meia, centrada no palco.
+- Arte só a exportada (`src/ui/assets/pixel/`): atlas PNG e JSON de frames gerados no build (`devops-engineer-agent`), paleta do robô derivada da cor do agente (`assets/pixel/README.md`), cena de dia e de noite. A arte própria de `src/ui/assets/office/` e o desenho de `office-map.ts` e `draw-office.ts` são substituídos.
+- Tabela evento → cena de `cena.md`: luzes, post-it no quadro de pedidos (cinza quando `auto`), robô vai à mesa de reunião, linha tracejada na cor do agente, etiqueta com ícone, texto e cronômetro, ✓ e volta à copa, sem sinal no nicho de carga.
 - Seleção sincronizada e espelho acessível em DOM.
 
 **Saída:** jornada com pedido, duas chamadas paralelas, um subagente aninhado e um sem sinal no E2E; contraste e movimento reduzido verificados.
 
-**Estado em 2026-12-14:** a pedido do usuário, antecipada uma prévia estática da cena (parte da US-23), antes do fim da Fase 5, só para avaliar o visual: sem commit, sem testes e sem revisão até ele aprovar. RNF10 (Fase 5) segue pendente.
+**Estado em 2026-12-14:** a pedido do usuário, antecipada uma prévia estática da cena (parte da US-23), antes do fim da Fase 5, só para avaliar o visual. Ela entrou nos commits `dd0e96e` e `2524016`, sem testes nem revisão, com arte própria. **Em 3.0** é substituída pela cena do design system (geometria de `cena.md` e arte de `src/ui/assets/pixel/`).
 
-### Fase 6: histórico, resumo, apresentação e diagnóstico
-**Histórias:** US-18 a US-22.
-- Histórico com filtros na URL; detalhe com linha do tempo em SVG.
-- `summarize` no domínio; tela Resumo com gráficos SVG simples.
-- Limpeza de histórico; modo apresentação; painel de diagnóstico.
+### Fase 6: resumo e apresentação
+**Histórias:** US-19, US-21. **Descartadas (sem prancha):** US-18 (histórico e detalhe com replay), US-20 (limpar histórico), US-22 (diagnóstico).
+- `summarize` no domínio; tela Resumo como a prancha: select de período, quatro KPIs (sessões, chamadas, tokens, sem sinal), barras de chamadas e de tokens por agente em DOM ou SVG próprio, bloco "Nunca chamados".
+- Modo apresentação como a prancha (1920×1080, escala de fonte própria); entrada pela rota `?apresentacao=1`, sem botão na barra da Ao vivo.
+- O cache no IndexedDB (ADR-019) só entra se o Resumo não cumprir RNF08 com 500 sessões.
 
-**Saída:** RNF08 medido com fixture sintética de 500 sessões; jornadas E6 e E7 no E2E.
+**Saída:** RNF08 medido no Resumo com fixture sintética de 500 sessões; jornadas de US-19 e US-21 no E2E; telas iguais às pranchas.
 
 ### Fase 7: endurecimento e publicação
 - Auditoria de acessibilidade (axe + revisão manual com teclado e leitor de tela).
 - Auditoria de privacidade: inspeção de rede em todas as telas; revisão do coletor contra RN-07.
 - Testes de desempenho (RNF06 a RNF10) e roteiro manual §6 em Windows e Linux.
-- Página "Como funciona" e guia de instalação.
+- Revisão final de todas as telas contra as pranchas, nos dois temas, em 1280, 1440 e 1920 px (`design-reviewer-agent`).
 - Arquivo de licenças de terceiros em `dist` (MIT das dependências e OFL das fontes).
 - Aprovação do MVP pelo usuário; só então ele publica, seguindo o §9. Domínio definido em Q4.
 
 **Saída:** todos os RNFs verificados; roteiro §6 aprovado; MVP aprovado pelo usuário; versão 1.0 publicada por ele (§9).
 
 ### Depois do MVP
-Suporte a macOS; fluxo esperado e avaliação automática de aderência (base em ADR-008 e ADR-009, descartados por ora); outras fontes (Copilot, Codex) via novo adaptador; importação de sessões antigas; acesso de outro dispositivo e compartilhamento (exigem backend, ver ADR-001); custo em moeda; `FileSystemObserver` no lugar do polling.
+Telas sem prancha, se o design system as desenhar: histórico com replay, limpeza de histórico, diagnóstico, página "Como funciona". Suporte a macOS; fluxo esperado e avaliação automática de aderência (base em ADR-008 e ADR-009, descartados por ora); outras fontes (Copilot, Codex) via novo adaptador; importação de sessões antigas; acesso de outro dispositivo e compartilhamento (exigem backend, ver ADR-001); custo em moeda; `FileSystemObserver` no lugar do polling.
 
 ## 4. Rastreabilidade
 
 | Épico | RFs | Regras | ADRs | Fase |
 |---|---|---|---|---|
-| E1 Projetos | RF01–RF04 | RN-14 | 001, 003, 017 | 2, 4 |
-| E2 Time | RF05–RF09 | RN-06, RN-12 | 005, 011 | 4 |
+| Design system | RNF02, RNF19–RNF22, RNF30 | — | 011, 016 | DS |
+| E1 Projetos | RF01–RF04 (RF03 reduzido) | RN-14 | 001, 003, 017 | 2, 4 |
+| E2 Time | RF05–RF08, cor e instruções (novos); RF09 descartado | RN-06, RN-12 | 005, 011 | 4 |
 | E3 Monitoramento | RF10–RF13 | RN-09, RN-10, RN-14 | 002, 013, 017 | 3 |
 | E4 Coleta | RF14–RF17 | RN-03, RN-04, RN-07, RN-08 | 004, 010, 013 | 3 |
 | E5 Ao vivo | RF18–RF22, RF29–RF31 | RN-01 a RN-06, RN-08 | 005, 006, 014, 016 | 5, 5b |
-| E6 Histórico | RF23–RF26 | RN-13 | 006 | 6 |
-| E7 Apresentação e diagnóstico | RF27, RF28 | RN-11 | 011 | 6 |
+| E6 Resumo | RF25; RF23, RF24 e RF26 descartados | RN-13 | 006 | 6 |
+| E7 Apresentação | RF27; RF28 descartado | RN-11 | 011 | 6 |
 
 ## 5. Riscos
 
 | Risco | Prob. | Impacto | Mitigação |
 |---|---|---|---|
-| Claude Code muda o formato ou os nomes dos hooks | Média | Alto | Adaptador isolado no coletor; fixtures por versão; diagnóstico mostra eventos inesperados |
+| Claude Code muda o formato ou os nomes dos hooks | Média | Alto | Adaptador isolado no coletor; fixtures por versão; log de erros do coletor |
 | Premissa da Fase 0 falha (ex.: chamador de subagente não identificável) | Média | Médio | Spike antes de tudo; árvore cai para um nível só e a decisão é registrada em ADR |
 | Chrome muda regras de permissão da File System Access API | Baixa | Alto | Reautorização em um clique; adaptador fino; acompanhar notas de versão |
-| Hooks não rodam em pasta não confiável | Média | Médio | Diagnóstico detecta e orienta (US-22) |
+| Hooks não rodam em pasta não confiável | Média | Médio | Passo "Primeiro evento" da Instalação e estado "Sem sessão ativa" orientam; diagnóstico saiu do MVP |
 | Escrita concorrente intercala linhas de eventos | Baixa | Baixo | Escrita única por linha; leitor descarta e conta linhas inválidas |
-| Histórico grande deixa a abertura lenta | Média | Médio | Cache de projeções e offsets no IndexedDB; leitura sob demanda do detalhe |
+| Muitas sessões deixam o Resumo lento | Média | Médio | Medir RNF08 no Resumo; cache de projeções no IndexedDB só se não cumprir |
+| Prancha contradiz requisito (caminhos `.agent-vision/`, pasta raiz, hooks de exemplo) | Alta | Médio | Hierarquia em `.claude/rules/design-system.md`: requisito, RN e ADR prevalecem; dado de prancha é exemplo |
+| Código já entregue diverge do design system | Certa | Médio | Alinhamento DS1 a DS4 antes das telas restantes; `design:check` no CI; `design-reviewer-agent` obrigatório |
 | Projeto passa a ter uso comercial (plano Hobby da Vercel não permite) | Baixa | Médio | Migrar para o plano Pro ou para a VPS Hostinger; o build não muda (ADR-015) |
 | Agentes saem do escopo ou ignoram a arquitetura | Média | Médio | Escopo de escrita por agente, regras com `paths`, revisor obrigatório, validação do time (§8.8) |
 | Mudança no contrato de eventos quebra a ponte entre coletor e app | Média | Alto | Contrato só muda pelo `tech-lead-agent` com consulta ao `architect-agent`; teste de contrato no CI valida coletor e app contra o mesmo schema (ADR-012) |
@@ -174,7 +201,7 @@ Suporte a macOS; fluxo esperado e avaliação automática de aderência (base em
 
 Executado no projeto sandbox da Fase 0, com os agentes `alpha`, `beta` e `gamma`.
 
-1. Abrir o app no Chrome, adicionar a pasta `.claude` do sandbox (a raiz deve ser recusada), ver o time com os três agentes e o orquestrador; renomear o orquestrador.
+1. Abrir o app no Chrome, adicionar a pasta `.claude` do sandbox (a raiz deve ser recusada), ver o time com os três agentes e o orquestrador; trocar a cor de um agente e conferir a mesma cor na cena, no feed e no Resumo.
 2. Instalar o monitoramento; conferir na prévia e depois no arquivo que hooks pré-existentes no `settings.json` continuam iguais e que o backup existe.
 3. Iniciar uma sessão pedindo uma tarefa que use `alpha` e depois `beta`; os agentes aparecem ativos em até 3 s; a árvore mostra o orquestrador na raiz; a sequência mostra `1. alpha`, `2. beta` sob o pedido 1, com descrições; `gamma` aparece em "ainda não chamados".
 4. Pedir uma tarefa com `beta` e `gamma` em paralelo; ambos ativos ao mesmo tempo e marcados "em paralelo" na sequência.
@@ -186,6 +213,7 @@ Executado no projeto sandbox da Fase 0, com os agentes `alpha`, `beta` e `gamma`
 10. Editar a descrição de um agente; a tela Time atualiza em até 3 s.
 11. Aba Rede do DevTools aberta durante todo o roteiro: nenhuma requisição além do carregamento inicial.
 12. Remover o monitoramento; `settings.json` volta a ser igual ao anterior à instalação.
+13. Comparar cada tela com a prancha, nos dois temas, em 1280 e 1440 px.
 
 ## 7. Questões em aberto (decidir na Fase 1)
 
@@ -228,7 +256,7 @@ Nomes de arquivos de `docs/` e de `.claude/` (agentes, regras e skills) seguem i
 
 ### 8.3 Agentes (`.claude/agents/`)
 
-8 agentes:
+9 agentes:
 
 | Agente | Responsabilidade | Escopo de escrita | Ferramentas | Modelo |
 |---|---|---|---|---|
@@ -240,6 +268,7 @@ Nomes de arquivos de `docs/` e de `.claude/` (agentes, regras e skills) seguem i
 | `devops-engineer-agent` | CI, lint, build, dependências; não faz deploy | `.github/`, `scripts/`, configs da raiz, `vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `code-reviewer-agent` | Revisar e rodar a verificação | nenhum | Read, Grep, Glob, Bash | sonnet |
 | `security-reviewer-agent` | Revisar privacidade e segurança | nenhum | Read, Grep, Glob, Bash | sonnet |
+| `design-reviewer-agent` | Revisar fidelidade ao design system e rodar `design:check` (3.0) | nenhum | Read, Grep, Glob, Bash | sonnet |
 
 Cada arquivo de agente traz: propósito, contexto, alma, personalidade, escopo, leitura obrigatória, guard rails, conhecimento da função, passo a passo, pronto, formato da resposta e critérios para devolver a tarefa sem concluir.
 
@@ -256,7 +285,7 @@ O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relaç
 4. **Aprovação 1, implementação:** o usuário aprova o que foi feito antes dos testes de aceite.
 5. **Testes:** `qa-engineer-agent` escreve todos os testes necessários (unidade, componente, coletor, instalação, E2E e axe), com um por critério Dado/Quando/Então.
 6. **Aprovação 2, testes:** o usuário aprova a cobertura e os resultados antes da revisão.
-7. **Revisar e corrigir:** `code-reviewer-agent` sempre; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências. Achados voltam ao dono da área até não haver bloqueante; o tech lead confere a definição de pronto (§8.7).
+7. **Revisar e corrigir:** `code-reviewer-agent` sempre; `design-reviewer-agent` em toda entrega que toque `src/ui/`, `index.html` ou a cena; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências. Achados voltam ao dono da área até não haver bloqueante; o tech lead confere a definição de pronto (§8.7).
 8. **Aprovação 3, validação final:** o usuário aprova achados, correções e checklist.
 9. **Fechar:** só então o tech lead faz o commit na branch da história (§8.9) e atualiza este plano. Push exige aprovação própria.
 
@@ -277,6 +306,8 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 | `testing.md` | `**/*.test.ts`, `e2e/**`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, descrição de teste em inglês no padrão `should ... when ...` |
 | `git.md` | Sempre | Padrão de branches (§8.9), Conventional Commits, PR com a US, critérios cobertos e checklist de pronto |
 | `code-style.md` | `src/**`, `e2e/**`, configs, `.github/**` | Padrões de código: sem comentário, tab 4, TypeScript, nomes, dependências |
+| `design-system.md` | `src/ui/**`, `docs/design/**`, `index.html` | Fonte do design, pranchas por tela, hierarquia de conflitos, verificação |
+| `component-structure.md` | `src/ui/**` | Componente em pasta própria, nomes em minúsculo com traço |
 | `documentation.md` | `docs/**`, `CLAUDE.md`, `TEAM.md`, `.claude/**` | Toda decisão nova vira ADR; mudança de regra ou contrato atualiza o documento correspondente no mesmo PR |
 
 ### 8.6 Skills (`.claude/skills/`)
@@ -289,11 +320,13 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 | `privacy-check` | Varredura de eventos e do coletor por campos fora de RN-07 e de requisições de rede no build |
 | `manual-test-script` | Conduzir o roteiro §6 no sandbox e registrar o resultado |
 | `close-phase` | Conferir critérios de saída da fase, atualizar este plano e a rastreabilidade |
+| `design-system` | Regras do design system e onde está cada medida; carregada antes de todo trabalho de interface (3.0) |
 
 ### 8.7 Definição de pronto (usada pelo tech lead e pelos revisores)
 - Critérios de aceite da história cobertos por testes automatizados e passando.
 - Lint, tipos e auditoria sem erro; cobertura dentro das metas de RNF24.
 - Acessível por teclado; textos em pt-BR no módulo de textos.
+- Tela fiel à prancha, `npm run design:check` sem erro e `design-reviewer-agent` sem bloqueante (P9).
 - `code-reviewer-agent` (e `security-reviewer-agent`, quando aplicável) sem achado bloqueante.
 - Documentação atualizada quando muda contrato, regra ou decisão.
 - As três aprovações do usuário (§8.4): implementação, testes e validação final.
@@ -349,3 +382,54 @@ Exemplos: `feature/phase-0-spike`, `feature/phase-2-foundation`, `feature/phase-
 11. Se algo falhar, voltar à versão anterior: `vercel rollback`.
 
 A pasta `.vercel/` criada no vínculo é local e não vai para o git.
+
+## 10. Design system definitivo e auditoria (2026-12-15)
+
+### 10.1 O que entrou
+| Origem no pacote | Destino | Dono |
+|---|---|---|
+| `docs/design/` (README, `componentes.md`, `cena.md`, `robos.md`, `telas/`, 15 pranchas em `reference/`) | `docs/design/` | design system; mudança com aprovação do usuário |
+| `src/ui/tokens/` (`tokens.css`, `tokens.ts`, `agents.ts`) | `src/ui/tokens/`, cópia exata, fora do Prettier e do ESLint | exportado; não se edita à mão |
+| `assets/pixel/` (cena dia e noite, robôs, poses, cabeças) | `src/ui/assets/pixel/`, cópia exata, fora do Prettier | exportado; não se edita à mão |
+| `scripts/design-check.mjs` | `scripts/design-check.mjs` e `npm run design:check`, adaptado ao estilo do repo, ao Windows, a `src/ui/texts.ts` e sem testes | `devops-engineer-agent` |
+| skill `design-system` | `.claude/skills/design-system/`, com os caminhos do repo | `tech-lead-agent` |
+| agente `design-reviewer` | `.claude/agents/design-reviewer-agent.md`, só leitura na trava | `tech-lead-agent` |
+| `CLAUDE.design.md` | seção "Interface" do `CLAUDE.md` | `tech-lead-agent` |
+| `settings.design.json` (hook PostToolUse) | **não adotado**: o script escreve na saída padrão e sai com 1, o que não chega ao agente e rodaria em toda edição; no lugar, P9 na definição de pronto e `design:check` no CI (DS1) | — |
+| `LEIA-ME.md` | consumido; nomes de agentes do pacote (`frontend-engineer`, `test-writer`, `explorador`) mapeados para `web-engineer-agent`, `qa-engineer-agent` e leitura do tech lead | — |
+
+Substituídos e removidos: `docs/design/design-system.html`, `design-plan.md`, `tokens.md`, `robots.md`, `ao-vivo-layout.html` e `references/` (continuam no histórico do git).
+
+### 10.2 Auditoria do código contra o design system
+| Área | Situação | Ação |
+|---|---|---|
+| Tokens | Valores iguais aos do design, nomes diferentes (`--color-*`, `--shadow-glow`, `--sprite-*`); `design:check`: 80 erros em `theme/colors.css`, 18 em `theme/agents.css` | DS1 |
+| Foco | `outline: none` em `shell/layout/layout.module.css:75` e `screens/project-gate/project-gate.module.css:2` | DS1 |
+| Fontes | Inter, JetBrains Mono e Pixelify Sans já empacotadas (`theme/fonts/`, OFL) | nenhuma |
+| Texto fora do módulo | 1 aviso em `src/main.tsx` | DS1 |
+| Kit | Existem botão, cartão, diálogo, diff, badge, tabela, abas, ícones e avatar, sem as medidas e os cinco estados de `componentes.md`; faltam botão-ícone, select, chip, tag, skeleton, estado vazio, popover, toast, tooltip, itens de barra lateral, feed e sequência, seletor de cor e campo de instruções | DS2 |
+| Navegação | Abas Ao vivo, Time, Histórico, Resumo e Monitoramento; rotas `historico` e `sessao/:sid` vazias | DS3 |
+| Identidade do agente | `agent-look.ts` usa FNV-1a, mas 3 antenas × 3 visores em vez de 12 variações por `nome#robo`, sem resolver cor repetida no time e sem escolha do usuário | DS4 |
+| Projetos (US-01) | Entregue sobre o design anterior | realinhar na Fase 4 |
+| Navegador sem suporte (US-04) | Entregue sobre o design anterior | realinhar na Fase 4 |
+| Monitoramento (US-09 a US-11) | Tela única com instalar, atualizar e remover; a prancha tem só os cinco passos de instalação | realinhar a instalação; atualizar e remover ficam como estão (D2) |
+| Ao vivo (US-14 a US-17) | `viz/` com lista do time, árvore, sequência e detalhe, com textos próprios ("Em execução", "Término não recebido"); sem barra de filtros, chips, feed, popover, toast e faixas de largura | Fase 5 |
+| Cena (US-23, prévia) | Arte própria em `assets/office/` (24 SVGs) e `robot-sprite.ts` com cores literais; mapa 550 de largura, mas geometria diferente (topo das baias em 34, não 46) | Fase 5b |
+| Domínio, contrato, coletor, worker, adaptadores | Sem relação com o visual; continuam valendo | nenhuma |
+| Modo demonstração (`?demo=1`) | Fonte de dados fictícia, sem tela própria | mantido (D7) |
+
+### 10.3 Decisões do usuário (tomadas em 2026-12-15)
+| # | Questão | Decisão |
+|---|---|---|
+| D1 | A prancha Time edita as instruções e grava em `.claude/agents/<nome>.md`. Hoje o app só escreve em `settings.json` e `agent-vision/` (RNF04, RN-14, ADR-017) | **Aceita.** O app pode escrever em `.claude/agents/<nome>.md`, só pela edição de instruções, com clique e sem sobrescrever mudança feita no disco. Muda RNF04 e RN-14; ADR novo |
+| D2 | Já entregues e sem prancha: atualizar coletor (US-10), remover monitoramento (US-11), apelido e remoção de projeto (US-03), nome do orquestrador (US-08) | **Como está, por ora.** O código de US-10 e US-11 fica, sem trabalho novo; apelido e remoção da US-03 e a US-08 não são implementados até nova decisão |
+| D3 | Select "Time" na barra de filtros da Ao vivo: um projeto tem um só time | **Botão não clicável** que só mostra o nome do time |
+| D4 | Toast "desligável nas preferências" e apresentação sem botão: não há prancha de preferências nem gatilho de entrada | **Toast sempre ligado**, sem preferência. Apresentação por `?apresentacao=1` |
+| D5 | Botão "Ver requisitos" na prancha Navegador, sem página de destino | **Remover** o botão |
+| D6 | Select "Sessão": só sessões em andamento (RF18) ou também encerradas | **Em andamento e encerradas do dia** |
+| D7 | Modo demonstração `?demo=1` | **Manter** |
+
+### 10.4 Documentos revisados depois das decisões
+- `requirements.md` 2.11 e `docs/user-stories/`: RF23, RF24, RF26, RF28 e US-18, US-20, US-22 descartados; RF18 com as sessões encerradas do dia; RF27 e US-21 conforme a prancha; RF32 e US-25 (cor do agente) e RF33 e US-26 (instruções) novos; RNF04 e RN-14 com a escrita em `agents/`. RF03, RF09, US-03 e US-08 ficam como estão (D2).
+- `architecture.md` 2.20 e ADRs (`architect-agent`): ADR-021, escrita em `agents/` (aceito), telas e rotas, ADR-011 (design system definido, tokens exportados) e ADR-016 (atlas gerado a partir de `src/ui/assets/pixel/`).
+

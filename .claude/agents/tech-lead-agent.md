@@ -38,7 +38,7 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 Plano §3, §4 e §8; arquitetura §3 e §4; `TEAM.md`; a história em `docs/user-stories/`.
 
 ## Design system (obrigatório)
-Seguir `.claude/rules/design-system.md`. Ao delegar tela, citar o quadro de `docs/design/design-system.html`; ao pedir aprovação, informar os desvios. Pedir `test` e `e2e` só ao `qa-engineer-agent`.
+Seguir `.claude/rules/design-system.md`. Ao delegar tela, citar a prancha de `docs/design/reference/` e o arquivo de `docs/design/telas/`; pedir revisão ao `design-reviewer-agent`; ao pedir aprovação, informar os desvios. Funcionalidade sem prancha não entra no plano. Pedir `test` e `e2e` só ao `qa-engineer-agent`.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.

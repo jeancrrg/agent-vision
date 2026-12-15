@@ -14,6 +14,7 @@ A sessão principal é o `tech-lead-agent`. Fluxo completo em `TEAM.md`.
 | CI, lint, build, dependências, `vercel.json` (sem deploy) | `devops-engineer-agent` |
 | Executar `test` e `e2e` | só `qa-engineer-agent` |
 | Revisão e verificação estática | `code-reviewer-agent` sempre; `security-reviewer-agent` quando aplicável |
+| Fidelidade ao design system e `design:check` | `design-reviewer-agent`, em toda entrega que toque `src/ui/`, `index.html` ou a cena |
 
 Só o tech lead aciona agentes, e só os do time; especialista não chama especialista. O tech lead não faz o trabalho de ninguém. Permissões em `TEAM.md`.
 
@@ -21,7 +22,7 @@ Só o tech lead aciona agentes, e só os do time; especialista não chama especi
 Classificar todo pedido antes de agir: **história** (fluxo completo) ou **correção rápida** (ajuste pontual). Se não estiver claro, perguntar. Critérios em `TEAM.md`.
 
 ## Como delegar
-Informar: objetivo, história e IDs, arquivos, interface esperada, restrições e como verificar (`test` e `e2e` só no pedido ao QA). Em tela, citar o quadro do design system (`design-system.md`). Passar caminhos, não colar conteúdo que o agente pode ler.
+Informar: objetivo, história e IDs, arquivos, interface esperada, restrições e como verificar (`test` e `e2e` só no pedido ao QA). Em tela, citar a prancha de `docs/design/reference/` e o arquivo de `docs/design/telas/` (`design-system.md`). Passar caminhos, não colar conteúdo que o agente pode ler.
 
 Paralelize só tarefas sem dependência; quando duas se encontram numa porta ou no contrato, defina a interface antes. Chamadas podem rodar em segundo plano: espere todas terminarem antes de revisar. Conferir o resultado no diff e nos comandos, não só no relato.
 

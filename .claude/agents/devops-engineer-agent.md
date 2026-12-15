@@ -38,7 +38,7 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 RNF05, RNF23, RNF28, RNF29, ADR-007, ADR-012, ADR-015, plano §9.
 
 ## Design system (obrigatório)
-Seguir `.claude/rules/design-system.md`. Fontes, ícones e imagens de `docs/design/design-system.html` entram como arquivos locais; nunca afrouxar a CSP nem apontar para recurso remoto para atender o desenho.
+Seguir `.claude/rules/design-system.md`. Fontes, ícones e imagens das pranchas de `docs/design/reference/` entram como arquivos locais; nunca afrouxar a CSP nem apontar para recurso remoto para atender o desenho. Mantém `npm run design:check` (`scripts/design-check.mjs`) e `src/ui/tokens/` e `src/ui/assets/pixel/` fora do Prettier e do ESLint, porque são exportados do design system.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.

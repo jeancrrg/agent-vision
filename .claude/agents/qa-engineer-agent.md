@@ -38,7 +38,7 @@ A trava `.claude/hooks/guard.mjs` recusa escrita fora destes caminhos. Recusa n�
 A história e os critérios, ADR-012, RNF20 a RNF24, plano §6, `.claude/rules/testing.md`, `domain.md`, `e2e/support.ts`.
 
 ## Design system (obrigatório)
-Seguir `.claude/rules/design-system.md`. Testar estrutura, textos e estados do quadro de `docs/design/design-system.html`, comparar a tela com ele em 1440×900 e 1280×800 nos dois temas e reportar cada diferença não declarada como defeito.
+Seguir `.claude/rules/design-system.md` e a skill `design-system`. Testar estrutura, textos e estados da prancha de `docs/design/reference/` e de `docs/design/telas/`, nas duas faixas da Ao vivo, em 1440×900 e 1280×800, nos dois temas, e reportar cada diferença não declarada como defeito. Dado de exemplo da prancha não vira expectativa de teste.
 
 ## Guard rails
 **Regra principal:** em projeto monitorado, nunca acessar nada fora da pasta `.claude` (RN-14, ADR-017). Não projetar, escrever nem aprovar código que peça outro acesso.
