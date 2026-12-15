@@ -107,8 +107,8 @@ export function drawOffice(context: CanvasRenderingContext2D, scene: OfficeScene
 	context.fillStyle = wallColor;
 	for (const { x, y, width, height } of map.walls) context.fillRect(x, y, width, height);
 	for (const item of map.furniture) place(context, art, item);
+	for (const desk of map.desks) place(context, art, { art: 'desk', ...desk });
 	map.spots.forEach((spot: AgentSpot, index: number): void => {
-		place(context, art, { art: 'desk', ...spot.desk });
 		if (actors[index]?.pose === 'off') {
 			place(context, art, { art: 'chargingPad', x: spot.rest.x - 12, y: spot.rest.y - 8 });
 		}

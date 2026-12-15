@@ -9,6 +9,7 @@ import { drawOffice, type Pose, type Robot } from '../draw-office';
 import { loadOfficeArt, type OfficeArt } from '../office-art';
 import {
 	DESK_SLOT_WIDTH,
+	LABEL_STEP,
 	MAP_MIN_HEIGHT,
 	MAP_WIDTH,
 	officeMap,
@@ -196,7 +197,9 @@ export function OfficeScene({
 								style={{
 									...at({
 										x: center,
-										y: working ? spot.desk.y + 59 : spot.rest.y + 21,
+										y: working
+											? spot.desk.y + 59 + spot.rank * LABEL_STEP
+											: spot.rest.y + 21,
 									}),
 									maxWidth: (working ? DESK_SLOT_WIDTH : REST_SLOT_WIDTH) * unit,
 								}}

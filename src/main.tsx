@@ -24,9 +24,9 @@ import collector from '../generated/collector.mjs?raw';
 const container: HTMLElement | null = document.getElementById('root');
 if (!container) throw new Error('Elemento #root não encontrado');
 
-const demoFolder: MemoryProjectFolder | undefined = isDemoMode(window.location.search)
-	? createDemoProjectFolder()
-	: undefined;
+const previewOffice: boolean = import.meta.env.DEV;
+const demoFolder: MemoryProjectFolder | undefined =
+	isDemoMode(window.location.search) || previewOffice ? createDemoProjectFolder() : undefined;
 const demoSummary: ProjectSummary | undefined = demoFolder && (await describeProject(demoFolder));
 const demo: OpenedProject | undefined = demoFolder &&
 	demoSummary && {
@@ -62,6 +62,9 @@ const catalog: ProjectCatalog | undefined =
 const lastId: string | null = catalog ? await catalog.lastOpened().catch((): null => null) : null;
 const resume: string | null = resumeHash(window.location.hash, lastId);
 if (resume !== null) window.history.replaceState(null, '', resume);
+if (previewOffice && ['', '#', '#/'].includes(window.location.hash)) {
+	window.history.replaceState(null, '', `#/p/${DEMO_PROJECT_ID}/ao-vivo`);
+}
 
 createRoot(container).render(
 	<StrictMode>
