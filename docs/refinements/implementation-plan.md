@@ -107,6 +107,14 @@ Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim d
 - tamanhos de fonte em px não seguem a fonte padrão do navegador;
 - asserções a estreitar em `colors.test.ts:69`, `live.spec.ts:260` e `live-real.spec.ts:187`.
 
+**DS2 entregue em 2026-12-15**, com 1543 testes e 181 E2E no Windows. Fechado a pedido do usuário com o **P9 não validado**: o `design-reviewer-agent` não estava registrado na sessão, e a comparação com as pranchas nos dois temas está pendente. Depois dele, a pedido do usuário, a Fase 5b passa à frente do DS3, do DS4 e da tela Ao vivo. Pendências:
+- revisão do kit contra as pranchas (P9);
+- na tela que usar o componente: setas no nó da árvore, região `aria-live` persistente para toast e skeleton, E2E de popover, toast e tooltip;
+- popover consome Esc e Tab se o foco cair no `body` com um modal aberto por cima;
+- `--size-row` sem uso em `theme/base.css` e prop `labelled` do avatar sem uso em produção;
+- lista aberta do select sem desenho; cabeça do orquestrador sem a versão com coroa (DS4);
+- `kit/diff-view` diverge de `componentes.md`.
+
 **Saída:** `design:check` com 0 erros no CI; kit comparado com as pranchas nos dois temas pelo `design-reviewer-agent`; telas já entregues (Projetos, Navegador sem suporte, Instalação, Ao vivo) sem regressão nos E2E.
 
 ### Fase 4: projetos e time
@@ -415,7 +423,7 @@ Substituídos e removidos: `docs/design/design-system.html`, `design-plan.md`, `
 | Foco | `outline: none` em `shell/layout/layout.module.css:75` e `screens/project-gate/project-gate.module.css:2` | DS1 |
 | Fontes | Inter, JetBrains Mono e Pixelify Sans já empacotadas (`theme/fonts/`, OFL) | nenhuma |
 | Texto fora do módulo | 1 aviso em `src/main.tsx` | DS1 |
-| Kit | Existem botão, cartão, diálogo, diff, badge, tabela, abas, ícones e avatar, sem as medidas e os cinco estados de `componentes.md`; faltam botão-ícone, select, chip, tag, skeleton, estado vazio, popover, toast, tooltip, itens de barra lateral, feed e sequência, seletor de cor e campo de instruções | DS2 |
+| Kit | Existem botão, cartão, diálogo, diff, badge, tabela, abas, ícones e avatar, sem as medidas e os cinco estados de `componentes.md`; faltam botão-ícone, select, chip, tag, skeleton, estado vazio, popover, toast, tooltip, itens de barra lateral, feed e sequência (seletor de cor e campo de instruções ficam com US-25 e US-26, Fase 4) | DS2 |
 | Navegação | Abas Ao vivo, Time, Histórico, Resumo e Monitoramento; rotas `historico` e `sessao/:sid` vazias | DS3 |
 | Identidade do agente | `agent-look.ts` usa FNV-1a, mas 3 antenas × 3 visores em vez de 12 variações por `nome#robo`, sem resolver cor repetida no time e sem escolha do usuário | DS4 |
 | Projetos (US-01) | Entregue sobre o design anterior | realinhar na Fase 4 |
