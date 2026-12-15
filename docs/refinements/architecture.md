@@ -1,6 +1,7 @@
 # agent-vision: arquitetura
 
-> Versão 2.21 · 2026-12-15 · Status: **aprovado**
+> Versão 2.22 · 2026-12-15 · Status: **aprovado**
+> 2.22: chamadas em paralelo empilhadas na aba Sequência, uma por linha e cada uma com a tag "em paralelo", como na prancha; substitui o "lado a lado" da 2.17 (§4.5, US-15, decisão do usuário). `parallelGroup` e o domínio não mudam.
 > 2.21: ADR-021 aceito (escrita das instruções do agente em `agents/`, §1.3, §4.10, §5.2, §7): *Salvar* ou `Ctrl+S` basta, sem diálogo de diff; CRLF regravado como CRLF. RNF04 e RN-14 ainda precisam de texto novo do usuário.
 > 2.20: telas e rotas conforme o design system definitivo (§4.5, §4.6): sem Histórico, detalhe de sessão e Diagnóstico; select Sessão com sessões em andamento e encerradas do dia (D6); tokens em `src/ui/tokens/`; escrita das instruções do agente em `agents/` (§1.3, §4.10, §5.2, §7), como proposta (ADR-021).
 > 2.19: §4.9 descreve, como **proposta** (ADR-020, não aceito), o desempenho da tela Ao vivo: relógio compartilhado, janela de renderização, opções e tetos do leitor, campo `oversized` e patches condicionais. Nada de §4.1 a §4.4 muda até a aceitação.
@@ -347,7 +348,7 @@ O select **Sessão** da tela Ao vivo lista as sessões em andamento e as encerra
 
 Ao vivo na Fase 5: árvore e sequência ocupam o centro da tela até a cena entrar, na Fase 5b (ADR-016). A lista lateral do time entra; o feed "Atividade" não.
 
-Na sequência, a ordem de início prevalece: chamadas do mesmo `parallelGroup` ficam lado a lado só quando são consecutivas. Separadas por outra chamada, ficam cada uma no seu lugar, ainda com a marca "em paralelo".
+Na sequência, a ordem de início prevalece: as chamadas ficam empilhadas na lista, uma por linha, e cada chamada com `parallelGroup` leva a tag "em paralelo", sejam ou não consecutivas as do mesmo grupo. Não há grade lado a lado nem contêiner de grupo (pranchas `Main` e `AoVivoEscuro`; decisão do usuário).
 
 ### 4.6 Interface visual
 Design system próprio (ADR-011): a fonte visual é `docs/design/` (pranchas em `reference/`, regras em `telas/`, `componentes.md`, `cena.md`, `robos.md`). Os tokens são exportados e ficam em `src/ui/tokens/` (`tokens.css`, `tokens.ts`, `agents.ts`), e a arte em `src/ui/assets/pixel/`; nenhum dos dois se edita à mão. Tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`cena.md`](../design/cena.md).

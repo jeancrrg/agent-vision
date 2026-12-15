@@ -147,12 +147,53 @@ describe('CallSequence', () => {
 		expect(screen.getByRole('button')).not.toHaveTextContent('Orquestrador');
 	});
 
-	it('should place parallel calls side by side with a visible mark', () => {
+	it('should stack parallel calls one per row when they start together', () => {
 		show(session([call('a', 10), call('b', 11, { agentType: 'beta' })]));
 
-		const side: HTMLElement = screen.getByRole('list', { name: 'em paralelo' });
-		expect(within(side).getAllByRole('button')).toHaveLength(2);
-		expect(screen.getByText('em paralelo')).toBeVisible();
+		const list: HTMLElement = screen.getByRole('list', { name: /^Pedido 1/ });
+		const rows: HTMLElement[] = within(list).getAllByRole('listitem');
+		expect(rows).toHaveLength(2);
+		rows.forEach((row: HTMLElement, index: number) => {
+			expect(row.parentElement).toBe(list);
+			expect(within(row).getByRole('button')).toHaveAttribute(
+				'data-call-id',
+				['a', 'b'][index],
+			);
+		});
+		expect(screen.queryByRole('list', { name: 'em paralelo' })).not.toBeInTheDocument();
+	});
+
+	it('should show the parallel tag inside each call of the group when calls start together', () => {
+		show(session([call('a', 10), call('b', 11, { agentType: 'beta' })]));
+
+		const tags: HTMLElement[] = screen.getAllByText('em paralelo');
+		expect(tags).toHaveLength(2);
+		callButtons().forEach((item: HTMLElement, index: number) => {
+			expect(item).toContainElement(tags[index]!);
+			expect(tags[index]).toBeVisible();
+		});
+	});
+
+	it('should include the parallel tag in the button accessible name only when the call is parallel', () => {
+		show(
+			session([
+				call('a', 10),
+				call('b', 11, { agentType: 'beta' }),
+				call('nested', 12, { agentType: 'gamma', callerId: 'a' }),
+			]),
+		);
+
+		expect(
+			screen
+				.getAllByRole('button', { name: /em paralelo/ })
+				.map((item: HTMLElement): string | null => item.getAttribute('data-call-id')),
+		).toEqual(['a', 'b']);
+	});
+
+	it('should not tag a call as parallel when the overlapping call has no signal', () => {
+		show(session([call('a', 10, { status: 'no_signal' }), call('b', 11)]));
+
+		expect(screen.queryByText('em paralelo')).not.toBeInTheDocument();
 	});
 
 	it('should show no parallel mark when calls run one after the other', () => {
@@ -166,7 +207,7 @@ describe('CallSequence', () => {
 		expect(screen.queryByText('em paralelo')).not.toBeInTheDocument();
 	});
 
-	it('should keep start order when another call starts between two parallel calls', () => {
+	it('should keep start order and tag both calls when another call starts between two parallel calls', () => {
 		show(
 			session([
 				call('a', 10),
@@ -181,7 +222,11 @@ describe('CallSequence', () => {
 		callButtons().forEach((item: HTMLElement, index: number) => {
 			expect(item).toHaveTextContent(new RegExp(`^${index + 1}`));
 		});
-		expect(screen.getAllByRole('list', { name: 'em paralelo' })).toHaveLength(2);
+		const [first, nested, last] = callButtons();
+		expect(first).toHaveTextContent('em paralelo');
+		expect(nested).not.toHaveTextContent('em paralelo');
+		expect(last).toHaveTextContent('em paralelo');
+		expect(screen.queryByRole('list', { name: 'em paralelo' })).not.toBeInTheDocument();
 	});
 
 	it('should label an automatic request discreetly and say when it has no calls', () => {

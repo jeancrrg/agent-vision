@@ -183,7 +183,14 @@ test('should show new events within three seconds when they are appended while t
 	});
 	await expect(node(page, 'Tarefa paralela beta')).toContainText('Ativo');
 	await showTab(page, 'Sequência');
-	await expect(sequence(page).getByRole('list', { name: 'em paralelo' })).toHaveCount(1);
+	await expect(sequence(page).getByRole('list', { name: 'em paralelo' })).toHaveCount(0);
+	await expect(sequence(page).getByRole('button', { name: /em paralelo/ })).toHaveText([
+		/Tarefa paralela (beta|gamma).*em paralelo/,
+		/Tarefa paralela (beta|gamma).*em paralelo/,
+	]);
+	await expect(
+		sequence(page).getByRole('button').filter({ hasText: 'Primeira tarefa' }),
+	).not.toContainText('em paralelo');
 	await expect(counters(page).first()).toHaveText('2 chamadas ativas');
 	await expect(log).toContainText('beta começou');
 

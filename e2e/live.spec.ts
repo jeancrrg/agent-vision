@@ -167,18 +167,36 @@ test('should list the calls in start order with parallel, repeated and automatic
 		/^8alpha.*Resumir o resultado.*5ª chamada/,
 	]);
 
-	const parallel: Locator = sequence(page).getByRole('list', { name: 'em paralelo' });
-	await expect(parallel).toHaveCount(2);
-	const first: { x: number; y: number } = (await sequenceCall(
-		page,
-		'Levantar os pontos',
-	).boundingBox())!;
-	const second: { x: number; y: number } = (await sequenceCall(
-		page,
-		'Criar o ponto',
-	).boundingBox())!;
-	expect(second.y).toBe(first.y);
-	expect(second.x).toBeGreaterThan(first.x);
+	await expect(sequence(page).getByRole('list', { name: 'em paralelo' })).toHaveCount(0);
+	const buttons: Locator = sequence(page).getByRole('button');
+	const tagged: readonly boolean[] = [false, false, true, true, true, true, false, false];
+	for (const [index, parallel] of tagged.entries()) {
+		const call: Locator = buttons.nth(index);
+		if (parallel) {
+			await expect(call).toHaveAccessibleName(/em paralelo/);
+			await expect(call.getByText('em paralelo', { exact: true })).toBeVisible();
+		} else {
+			await expect(call).not.toHaveAccessibleName(/em paralelo/);
+			await expect(call.getByText('em paralelo', { exact: true })).toHaveCount(0);
+		}
+	}
+
+	const boxes: { x: number; y: number }[] = await sequence(page)
+		.getByRole('list', { name: /^Pedido 2/ })
+		.getByRole('button')
+		.evaluateAll((items: Element[]): { x: number; y: number }[] =>
+			items.map((item: Element): { x: number; y: number } => {
+				const { x, y }: DOMRect = item.getBoundingClientRect();
+				return { x, y };
+			}),
+		);
+	expect(boxes).toHaveLength(5);
+	for (const [index, box] of boxes.entries()) {
+		const previous: { x: number; y: number } | undefined = boxes[index - 1];
+		if (!previous) continue;
+		expect(box.x).toBe(previous.x);
+		expect(box.y).toBeGreaterThan(previous.y);
+	}
 });
 
 test('should switch between the sessions in progress when another one is chosen', async ({

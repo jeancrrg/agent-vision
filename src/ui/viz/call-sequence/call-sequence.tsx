@@ -16,17 +16,6 @@ interface Selection {
 	onSelect: (id: string) => void;
 }
 
-function rowsOf(calls: readonly SequenceCall[]): SequenceCall[][] {
-	const rows: SequenceCall[][] = [];
-	for (const entry of calls) {
-		const row: SequenceCall[] | undefined = rows.at(-1);
-		if (entry.parallelGroup !== undefined && row?.[0]?.parallelGroup === entry.parallelGroup)
-			row.push(entry);
-		else rows.push([entry]);
-	}
-	return rows;
-}
-
 function titleOf({ kind, number, time }: SequenceItem): string {
 	const names: Record<SequenceItem['kind'], string> = {
 		user: texts.live.request(number ?? 0),
@@ -37,7 +26,7 @@ function titleOf({ kind, number, time }: SequenceItem): string {
 }
 
 function CallItem({
-	entry: { call, position, occurrence },
+	entry: { call, position, occurrence, parallelGroup },
 	selection: { session, now, selectedId, onSelect },
 }: {
 	entry: SequenceCall;
@@ -79,6 +68,9 @@ function CallItem({
 				<span className={styles.detail}>{callerLabel(session, call)}</span>
 				{tokens ? <span className={styles.detail}>{tokens}</span> : null}
 				<span className={styles.chips}>
+					{parallelGroup !== undefined ? (
+						<span className={styles.chip}>{texts.live.parallel}</span>
+					) : null}
 					{occurrence > 1 ? (
 						<span className={styles.chip}>{texts.live.occurrence(occurrence)}</span>
 					) : null}
@@ -110,31 +102,11 @@ function RequestGroup({
 				<p className={styles.empty}>{texts.live.noCallsInRequest}</p>
 			) : (
 				<ul aria-labelledby={titleId} className={styles.list}>
-					{rowsOf(item.calls).map((row: SequenceCall[]) => {
-						const [first]: SequenceCall[] = row;
-						if (!first) return null;
-						return (
-							<li key={first.call.id}>
-								{first.parallelGroup !== undefined ? (
-									<div className={styles.group}>
-										<span className={styles.chip}>{texts.live.parallel}</span>
-										<ul
-											aria-label={texts.live.parallel}
-											className={styles.side}
-										>
-											{row.map((entry: SequenceCall) => (
-												<li key={entry.call.id}>
-													<CallItem entry={entry} selection={selection} />
-												</li>
-											))}
-										</ul>
-									</div>
-								) : (
-									<CallItem entry={first} selection={selection} />
-								)}
-							</li>
-						);
-					})}
+					{item.calls.map((entry: SequenceCall) => (
+						<li key={entry.call.id}>
+							<CallItem entry={entry} selection={selection} />
+						</li>
+					))}
 				</ul>
 			)}
 		</li>
