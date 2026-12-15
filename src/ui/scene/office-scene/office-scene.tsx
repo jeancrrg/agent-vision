@@ -23,6 +23,7 @@ import styles from './office-scene.module.css';
 interface Fit {
 	pixel: number;
 	ratio: number;
+	width: number;
 	height: number;
 }
 
@@ -36,7 +37,7 @@ const poses: Record<RosterState, Pose> = {
 };
 
 function useFit(viewport: React.RefObject<HTMLElement | null>): Fit {
-	const [fit, setFit] = useState<Fit>({ pixel: MIN_PIXEL, ratio: 1, height: 0 });
+	const [fit, setFit] = useState<Fit>({ pixel: MIN_PIXEL, ratio: 1, width: 0, height: 0 });
 
 	useEffect(() => {
 		const element: HTMLElement | null = viewport.current;
@@ -53,7 +54,7 @@ function useFit(viewport: React.RefObject<HTMLElement | null>): Fit {
 					),
 				),
 			);
-			setFit({ pixel, ratio, height: clientHeight });
+			setFit({ pixel, ratio, width: clientWidth, height: clientHeight });
 		});
 		observer.observe(element);
 		return (): void => observer.disconnect();
@@ -112,7 +113,7 @@ export function OfficeScene({
 		[session, team],
 	);
 	const map: OfficeMap = useMemo((): OfficeMap => officeMap(agents.length), [agents.length]);
-	const { pixel, ratio, height }: Fit = useFit(viewport);
+	const { pixel, ratio, width, height }: Fit = useFit(viewport);
 	const theme: string = useSyncExternalStore(watchTheme, currentTheme);
 	const art: OfficeArt | null = useOfficeArt();
 	const unit: number = pixel / ratio;
@@ -149,7 +150,11 @@ export function OfficeScene({
 		<section
 			ref={viewport}
 			aria-label={texts.live.office}
-			tabIndex={height > 0 && map.height * unit > height ? 0 : undefined}
+			tabIndex={
+				height > 0 && (map.width * unit > width || map.height * unit > height)
+					? 0
+					: undefined
+			}
 			className={styles.viewport}
 		>
 			<div
