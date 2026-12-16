@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	callDurationMs,
 	callsByStart,
+	selectableSessions,
 	sessionsInProgress,
 	tokenTotal,
 	type AgentCall,
@@ -81,5 +82,60 @@ describe('callDurationMs', () => {
 describe('tokenTotal', () => {
 	it('should add the four token categories', () => {
 		expect(tokenTotal({ input: 1, output: 20, cacheRead: 300, cacheWrite: 4000 })).toBe(4321);
+	});
+});
+
+describe('selectableSessions', () => {
+	const now: Date = new Date(2026, 0, 2, 15, 0, 0);
+	const local = (day: number, hour: number): string =>
+		new Date(2026, 0, day, hour, 0, 0).toISOString();
+	const idsOf = (sessions: readonly Session[]): string[] =>
+		selectableSessions(sessions, now).map(({ id }: Session): string => id);
+
+	it('should return nothing when there are no sessions', () => {
+		expect(idsOf([])).toEqual([]);
+	});
+
+	it('should list sessions in progress before the ones finished today', () => {
+		expect(
+			idsOf([session('ended', 'ended', local(2, 14)), session('live', 'active', local(2, 9))]),
+		).toEqual(['live', 'ended']);
+	});
+
+	it.each<SessionStatus>(['ended', 'inactive'])(
+		'should include a session that is %s when its last event is today',
+		(status: SessionStatus) => {
+			expect(idsOf([session('s', status, local(2, 0))])).toEqual(['s']);
+		},
+	);
+
+	it.each<SessionStatus>(['ended', 'inactive'])(
+		'should leave out a session that is %s when its last event is from another day',
+		(status: SessionStatus) => {
+			expect(idsOf([session('s', status, local(1, 23))])).toEqual([]);
+		},
+	);
+
+	it.each([
+		['another month', new Date(2026, 1, 2, 10).toISOString()],
+		['another year', new Date(2025, 0, 2, 10).toISOString()],
+	])('should leave out a finished session when it ended in %s', (_: string, time: string) => {
+		expect(idsOf([session('s', 'ended', time)])).toEqual([]);
+	});
+
+	it('should keep an active session when its last event is from another day', () => {
+		expect(idsOf([session('s', 'active', local(1, 23))])).toEqual(['s']);
+	});
+
+	it('should order each group from the most recent without changing the received list', () => {
+		const sessions: Session[] = [
+			session('old-end', 'ended', local(2, 8)),
+			session('old-live', 'active', local(2, 10)),
+			session('new-end', 'inactive', local(2, 13)),
+			session('new-live', 'active', local(2, 14)),
+		];
+
+		expect(idsOf(sessions)).toEqual(['new-live', 'old-live', 'new-end', 'old-end']);
+		expect(sessions[0]?.id).toBe('old-end');
 	});
 });

@@ -3,11 +3,12 @@ import type { BadgeState } from '../state-badge/state-badge';
 import styles from './counter-chip.module.css';
 
 type CounterChipProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pressed'> & {
-	state: BadgeState;
-	icon: ReactNode;
-	count: number;
+	state?: BadgeState | undefined;
+	icon?: ReactNode;
+	count: number | string;
 	label: string;
 	selected?: boolean;
+	interactive?: boolean;
 };
 
 export function CounterChip({
@@ -16,20 +17,25 @@ export function CounterChip({
 	count,
 	label,
 	selected = false,
+	interactive = true,
 	type = 'button',
 	className = '',
 	...props
 }: CounterChipProps): React.JSX.Element {
-	return (
-		<button
-			{...props}
-			type={type}
-			aria-pressed={selected}
-			className={`${styles.chip} ${styles[state]} ${className}`}
-		>
+	const classes: string = `${styles.chip} ${state ? styles[state] : styles.neutral} ${className}`;
+	const content: React.JSX.Element = (
+		<>
 			{icon}
 			<span className={styles.count}>{count}</span>{' '}
 			<span className={styles.label}>{label}</span>
+		</>
+	);
+
+	if (!interactive) return <span className={`${classes} ${styles.still}`}>{content}</span>;
+
+	return (
+		<button {...props} type={type} aria-pressed={selected} className={classes}>
+			{content}
 		</button>
 	);
 }

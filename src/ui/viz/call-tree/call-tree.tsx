@@ -1,21 +1,14 @@
-import { useId, type ReactNode } from 'react';
-import { agentLook } from '../../../domain/agent-look';
-import { callTree, type CallTree as Tree, type TreeNode } from '../../../domain/call-tree';
-import { callDurationMs, type AgentCall, type Session } from '../../../domain/session';
-import { callBadge, callTokensLabel } from '../../format';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { callTreeByRequest, type RequestTree, type TreeNode } from '../../../domain/call-tree';
+import { callDurationMs, type Session } from '../../../domain/session';
+import type { Roster, RosterEntry } from '../../../domain/team-roster';
+import { callBadge, callTime, callTokensLabel, requestTitle } from '../../format';
 import { AgentAvatar } from '../../kit/agent-avatar/agent-avatar';
-import { DashedCircleIcon } from '../../kit/icons/icons';
-import { StateBadge, type BadgeState } from '../../kit/state-badge/state-badge';
+import { StateBadge } from '../../kit/state-badge/state-badge';
+import { TreeNode as Node } from '../../kit/tree-node/tree-node';
 import { texts } from '../../texts';
+import { RequestHeader } from '../request-header/request-header';
 import styles from './call-tree.module.css';
-
-const NODE_WIDTH: number = 232;
-const NODE_HEIGHT: number = 76;
-const NODE_GAP: number = 8;
-const INDENT: number = 20;
-const RAIL: number = INDENT / 2;
-const ROW: number = NODE_HEIGHT + NODE_GAP;
-const EDGE: number = 1;
 
 interface Selection {
 	now: Date;
@@ -25,161 +18,220 @@ interface Selection {
 
 interface CallTreeProps extends Selection {
 	session: Session;
+	roster?: Roster | undefined;
 }
 
-const rowsIn = (nodes: readonly TreeNode[]): number =>
-	nodes.reduce((sum: number, node: TreeNode): number => sum + 1 + rowsIn(node.children), 0);
-
-const depthOf = (nodes: readonly TreeNode[]): number =>
-	nodes.reduce(
-		(deepest: number, node: TreeNode): number => Math.max(deepest, 1 + depthOf(node.children)),
-		0,
-	);
-
-function offsetsOf(nodes: readonly TreeNode[]): number[] {
-	return nodes.map((_: TreeNode, index: number): number => rowsIn(nodes.slice(0, index)) * ROW);
+interface Row {
+	id: string;
+	level: number;
+	parentId: string | null;
+	expandable: boolean;
+	node: TreeNode | null;
 }
 
-function Box({ children }: { children: ReactNode }): React.JSX.Element {
-	return (
-		<foreignObject x={0} y={0} width={NODE_WIDTH} height={NODE_HEIGHT}>
-			{children}
-		</foreignObject>
-	);
+const ROOT_ID: string = '';
+
+function rowsOf(
+	nodes: readonly TreeNode[],
+	level: number,
+	parentId: string | null,
+	collapsed: ReadonlySet<string>,
+): Row[] {
+	return nodes.flatMap((node: TreeNode): Row[] => [
+		{ id: node.call.id, level, parentId, expandable: node.children.length > 0, node },
+		...(collapsed.has(node.call.id)
+			? []
+			: rowsOf(node.children, level + 1, node.call.id, collapsed)),
+	]);
 }
 
-function CallNode({
-	call,
+function Tree({
+	label,
+	nodes,
+	withRoot,
 	selection: { now, selectedId, onSelect },
 }: {
-	call: AgentCall;
+	label: string;
+	nodes: readonly TreeNode[];
+	withRoot: boolean;
 	selection: Selection;
 }): React.JSX.Element {
-	const badge: { state: BadgeState; label: string } = callBadge(
-		call.status,
-		callDurationMs(call, now),
+	const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set<string>());
+	const [focusedId, setFocusedId] = useState<string | null>(null);
+	const items: React.RefObject<Map<string, HTMLButtonElement>> = useRef(
+		new Map<string, HTMLButtonElement>(),
 	);
-	const tokens: string | null = callTokensLabel(call);
+	const root: Row[] = withRoot
+		? [{ id: ROOT_ID, level: 1, parentId: null, expandable: nodes.length > 0, node: null }]
+		: [];
+	const rows: Row[] = [
+		...root,
+		...(withRoot && collapsed.has(ROOT_ID)
+			? []
+			: rowsOf(nodes, withRoot ? 2 : 1, withRoot ? ROOT_ID : null, collapsed)),
+	];
+	const has = (id: string | null): boolean => rows.some((row: Row): boolean => row.id === id);
+	const preferred: string | null = has(focusedId) ? focusedId : selectedId;
+	const tabStop: string | undefined =
+		rows.find((row: Row): boolean => row.id === preferred)?.id ?? rows[0]?.id;
+
+	function toggle(id: string): void {
+		const next: Set<string> = new Set<string>(collapsed);
+		if (!next.delete(id)) next.add(id);
+		setCollapsed(next);
+	}
+
+	function focus(row: Row | undefined): void {
+		if (row) items.current.get(row.id)?.focus();
+	}
+
+	function onKeyDown(event: KeyboardEvent, row: Row, index: number): void {
+		const open: boolean = row.expandable && !collapsed.has(row.id);
+		const moves: Record<string, () => void> = {
+			ArrowDown: () => focus(rows[index + 1]),
+			ArrowUp: () => focus(rows[index - 1]),
+			Home: () => focus(rows[0]),
+			End: () => focus(rows.at(-1)),
+			ArrowRight: () => {
+				if (!row.expandable) return;
+				if (open) focus(rows[index + 1]);
+				else toggle(row.id);
+			},
+			ArrowLeft: () => {
+				if (open) toggle(row.id);
+				else focus(rows.find((other: Row): boolean => other.id === row.parentId));
+			},
+		};
+		const move: (() => void) | undefined = moves[event.key];
+		if (!move) return;
+		event.preventDefault();
+		move();
+	}
 
 	return (
-		<Box>
-			<button
-				type="button"
-				aria-pressed={selectedId === call.id}
-				data-agent-color={agentLook(call.agentType).color}
-				data-call-id={call.id}
-				className={`${styles.node} ${styles.button}`}
-				onClick={() => onSelect(call.id)}
-			>
-				<AgentAvatar
-					agentType={call.agentType}
-					size="md"
-					off={call.status === 'no_signal'}
-				/>
-				<span className={styles.text}>
-					<span className={styles.name}>{call.agentType}</span>
-					{call.description ? (
-						<span className={styles.description} title={call.description}>
-							{call.description}
-						</span>
-					) : null}
-					<span className={styles.meta}>
-						<StateBadge state={badge.state} label={badge.label} variant="plain" />
-						{tokens ? <span className={styles.tokens}>{tokens}</span> : null}
-					</span>
-				</span>
-			</button>
-		</Box>
+		<div role="tree" aria-label={label} className={styles.tree}>
+			{rows.map((row: Row, index: number) => {
+				const call: TreeNode['call'] | undefined = row.node?.call;
+				const ms: number = call ? callDurationMs(call, now) : 0;
+				return (
+					<Node
+						key={row.id}
+						ref={(element: HTMLButtonElement | null) => {
+							if (element) items.current.set(row.id, element);
+							else items.current.delete(row.id);
+						}}
+						agentType={call ? call.agentType : null}
+						level={row.level}
+						name={call ? call.agentType : texts.live.orchestrator}
+						state={call ? callBadge(call.status, ms).state : undefined}
+						time={call ? callTime(call.status, ms) : undefined}
+						meta={call ? (callTokensLabel(call) ?? undefined) : texts.live.mainSession}
+						expanded={row.expandable ? !collapsed.has(row.id) : undefined}
+						selected={call !== undefined && call.id === selectedId}
+						description={call?.description}
+						onToggle={
+							call && row.expandable
+								? () => {
+										toggle(row.id);
+										focus(row);
+									}
+								: undefined
+						}
+						data-call-id={call?.id}
+						tabIndex={row.id === tabStop ? 0 : -1}
+						onFocus={() => setFocusedId(row.id)}
+						onKeyDown={(event: KeyboardEvent) => onKeyDown(event, row, index)}
+						onClick={() => (call ? onSelect(call.id) : toggle(row.id))}
+					/>
+				);
+			})}
+		</div>
 	);
 }
 
-function Branches({
-	nodes,
+function RequestBlock({
+	entry: { request, tree },
 	selection,
 }: {
-	nodes: readonly TreeNode[];
+	entry: RequestTree;
 	selection: Selection;
-}): React.JSX.Element | null {
-	if (nodes.length === 0) return null;
-	const offsets: number[] = offsetsOf(nodes);
+}): React.JSX.Element {
+	const titleId: string = useId();
 
 	return (
-		<>
-			{nodes.map(({ call }: TreeNode, index: number) => (
-				<path
-					key={call.id}
-					aria-hidden="true"
-					className={styles.edge}
-					d={`M${RAIL} ${NODE_HEIGHT}V${ROW + (offsets[index] ?? 0) + NODE_HEIGHT / 2}H${INDENT}`}
+		<li className={styles.block}>
+			<RequestHeader id={titleId} request={request} />
+			{tree.orchestrated.length > 0 || tree.unlinked.length === 0 ? (
+				<Tree
+					label={texts.live.treeOf(requestTitle(request))}
+					nodes={tree.orchestrated}
+					withRoot
+					selection={selection}
 				/>
-			))}
-			<g role="list" transform={`translate(${INDENT} ${ROW})`}>
-				{nodes.map((node: TreeNode, index: number) => (
-					<g
-						key={node.call.id}
-						role="listitem"
-						transform={`translate(0 ${offsets[index] ?? 0})`}
-					>
-						<CallNode call={node.call} selection={selection} />
-						<Branches nodes={node.children} selection={selection} />
-					</g>
-				))}
-			</g>
-		</>
+			) : null}
+			{tree.unlinked.length > 0 ? (
+				<>
+					<h4 className={styles.unknown}>{texts.live.unknownCaller}</h4>
+					<Tree
+						label={texts.live.unknownCaller}
+						nodes={tree.unlinked}
+						withRoot={false}
+						selection={selection}
+					/>
+				</>
+			) : null}
+		</li>
 	);
 }
 
-export function CallTree({ session, now, selectedId, onSelect }: CallTreeProps): React.JSX.Element {
+function Uncalled({ roster }: { roster: Roster }): React.JSX.Element | null {
 	const titleId: string = useId();
-	const { orchestrated, unlinked }: Tree = callTree(session);
-	const selection: Selection = { now, selectedId, onSelect };
-	const orchestratorRows: number = 1 + rowsIn(orchestrated);
-	const unlinkedRows: number = unlinked.length > 0 ? 1 + rowsIn(unlinked) : 0;
-	const depth: number = Math.max(depthOf(orchestrated), depthOf(unlinked));
-	const width: number = NODE_WIDTH + depth * INDENT + EDGE * 2;
-	const height: number = (orchestratorRows + unlinkedRows) * ROW + EDGE * 2;
+	const agents: RosterEntry[] = roster.agents.filter(
+		(entry: RosterEntry): boolean => entry.state === 'never_called',
+	);
+	if (agents.length === 0) return null;
 
 	return (
-		<section aria-labelledby={titleId} className={styles.panel}>
-			<h2 id={titleId} className={styles.title}>
-				{texts.live.tree}
-			</h2>
-			<svg
-				role="group"
-				aria-labelledby={titleId}
-				width={width}
-				height={height}
-				viewBox={`${-EDGE} ${-EDGE} ${width} ${height}`}
-				className={styles.tree}
-			>
-				<g role="list">
-					<g role="listitem">
-						<Box>
-							<div className={styles.node} data-agent-color="gold">
-								<AgentAvatar agentType={null} size="md" />
-								<span className={styles.text}>
-									<span className={styles.name}>{texts.live.orchestrator}</span>
-									<span className={styles.description}>
-										{texts.live.mainSession}
-									</span>
-								</span>
-							</div>
-						</Box>
-						<Branches nodes={orchestrated} selection={selection} />
-					</g>
-					{unlinked.length > 0 ? (
-						<g role="listitem" transform={`translate(0 ${orchestratorRows * ROW})`}>
-							<Box>
-								<div className={`${styles.node} ${styles.unknown}`}>
-									<DashedCircleIcon />
-									<span>{texts.live.unknownCaller}</span>
-								</div>
-							</Box>
-							<Branches nodes={unlinked} selection={selection} />
-						</g>
-					) : null}
-				</g>
-			</svg>
+		<div className={styles.uncalled}>
+			<h3 id={titleId} className={styles.caps}>
+				{texts.live.uncalled}
+			</h3>
+			<ul aria-labelledby={titleId} className={styles.list}>
+				{agents.map(({ agentType }: RosterEntry) => (
+					<li key={agentType} className={styles.agent}>
+						<AgentAvatar agentType={agentType} size="sm" />
+						<span className={styles.name}>{agentType}</span>
+						<StateBadge state="neverCalled" variant="icon" />
+					</li>
+				))}
+			</ul>
+		</div>
+	);
+}
+
+export function CallTree({
+	session,
+	roster,
+	now,
+	selectedId,
+	onSelect,
+}: CallTreeProps): React.JSX.Element {
+	const selection: Selection = { now, selectedId, onSelect };
+	const requests: RequestTree[] = callTreeByRequest(session);
+
+	return (
+		<section aria-label={texts.live.tree} className={styles.panel}>
+			{requests.length === 0 ? <p className={styles.empty}>{texts.live.noCalls}</p> : null}
+			<ul className={styles.requests}>
+				{requests.map((entry: RequestTree) => (
+					<RequestBlock
+						key={entry.request.requestId ?? entry.request.time}
+						entry={entry}
+						selection={selection}
+					/>
+				))}
+			</ul>
+			{roster ? <Uncalled roster={roster} /> : null}
 		</section>
 	);
 }

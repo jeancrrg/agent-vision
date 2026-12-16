@@ -1,3 +1,4 @@
+import type { SequenceItem } from '../domain/call-sequence';
 import { callerOf, type Caller } from '../domain/call-tree';
 import { tokenTotal, type AgentCall, type CallStatus, type Session } from '../domain/session';
 import type { BadgeState } from './kit/state-badge/state-badge';
@@ -13,6 +14,12 @@ const decimal: Intl.NumberFormat = new Intl.NumberFormat('pt-BR', {
 const timeOfDay: Intl.DateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
 	hour: '2-digit',
 	minute: '2-digit',
+});
+
+const timeWithSeconds: Intl.DateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
+	hour: '2-digit',
+	minute: '2-digit',
+	second: '2-digit',
 });
 
 const dayAndMonth: Intl.DateTimeFormat = new Intl.DateTimeFormat('pt-BR', {
@@ -52,6 +59,10 @@ export function formatTime(iso: string): string {
 	return timeOfDay.format(new Date(iso));
 }
 
+export function formatClock(iso: string): string {
+	return timeWithSeconds.format(new Date(iso));
+}
+
 export function formatStart(iso: string, now: Date): string {
 	const start: Date = new Date(iso);
 	return start.toDateString() === now.toDateString()
@@ -70,6 +81,26 @@ export function callBadge(status: CallStatus, ms: number): { state: BadgeState; 
 	}
 }
 
+export function requestTitle({ kind, number, time }: SequenceItem): string {
+	const names: Record<SequenceItem['kind'], string> = {
+		user: texts.live.request(number ?? 0),
+		auto: texts.live.autoRequest,
+		unknown: texts.live.unknownRequest,
+	};
+	return `${names[kind]} · ${formatTime(time)}`;
+}
+
+export function callTime(status: CallStatus, ms: number): string | undefined {
+	switch (status) {
+		case 'running':
+			return formatElapsed(ms);
+		case 'done':
+			return formatDuration(ms);
+		case 'no_signal':
+			return undefined;
+	}
+}
+
 export function callTokensLabel({ status, tokens }: AgentCall): string | null {
 	if (status !== 'done') return null;
 	return tokens
@@ -84,6 +115,18 @@ export function callerLabel(session: Session, call: AgentCall): string {
 			return texts.live.calledBy(texts.live.orchestrator);
 		case 'agent':
 			return texts.live.calledBy(caller.agentType);
+		case 'unknown':
+			return texts.live.unknownCaller;
+	}
+}
+
+export function callerName(session: Session, call: AgentCall): string {
+	const caller: Caller = callerOf(session, call);
+	switch (caller.kind) {
+		case 'orchestrator':
+			return texts.live.via(texts.live.orchestrator);
+		case 'agent':
+			return texts.live.via(caller.agentType);
 		case 'unknown':
 			return texts.live.unknownCaller;
 	}

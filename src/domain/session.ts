@@ -60,6 +60,28 @@ export function sessionsInProgress(sessions: readonly Session[]): Session[] {
 		);
 }
 
+function sameLocalDay(iso: string, now: Date): boolean {
+	const date: Date = new Date(iso);
+	return (
+		date.getFullYear() === now.getFullYear() &&
+		date.getMonth() === now.getMonth() &&
+		date.getDate() === now.getDate()
+	);
+}
+
+export function selectableSessions(sessions: readonly Session[], now: Date): Session[] {
+	const finishedToday: Session[] = sessions
+		.filter(
+			(session: Session): boolean =>
+				session.status !== 'active' && sameLocalDay(session.lastEventAt, now),
+		)
+		.sort(
+			(first: Session, second: Session): number =>
+				Date.parse(second.lastEventAt) - Date.parse(first.lastEventAt),
+		);
+	return [...sessionsInProgress(sessions), ...finishedToday];
+}
+
 export function callDurationMs({ startedAt, endedAt }: AgentCall, now: Date): number {
 	const end: number = endedAt === undefined ? now.getTime() : Date.parse(endedAt);
 	return Math.max(0, end - Date.parse(startedAt));

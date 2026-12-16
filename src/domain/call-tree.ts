@@ -1,4 +1,10 @@
+import { callSequence, type SequenceCall, type SequenceItem } from './call-sequence';
 import { callsByStart, type AgentCall, type Session } from './session';
+
+export interface RequestTree {
+	request: SequenceItem;
+	tree: CallTree;
+}
 
 export interface TreeNode {
 	call: AgentCall;
@@ -25,6 +31,39 @@ export function callTree(session: Session): CallTree {
 		nodes.set(call.id, node);
 	}
 	return tree;
+}
+
+function idsOf(nodes: readonly TreeNode[]): string[] {
+	return nodes.flatMap(({ call, children }: TreeNode): string[] => [call.id, ...idsOf(children)]);
+}
+
+export function callTreeByRequest(session: Session): RequestTree[] {
+	const { orchestrated, unlinked }: CallTree = callTree(session);
+	const sequence: SequenceItem[] = callSequence(session);
+	const entries: Map<string, SequenceCall> = new Map<string, SequenceCall>(
+		sequence.flatMap(({ calls }: SequenceItem): [string, SequenceCall][] =>
+			calls.map((entry: SequenceCall): [string, SequenceCall] => [entry.call.id, entry]),
+		),
+	);
+	return sequence
+		.map((request: SequenceItem): RequestTree => {
+			const belongs = ({ call }: TreeNode): boolean => call.requestId === request.requestId;
+			const tree: CallTree = {
+				orchestrated: orchestrated.filter(belongs),
+				unlinked: unlinked.filter(belongs),
+			};
+			const calls: SequenceCall[] = idsOf([...tree.orchestrated, ...tree.unlinked]).flatMap(
+				(id: string): SequenceCall[] => {
+					const entry: SequenceCall | undefined = entries.get(id);
+					return entry ? [entry] : [];
+				},
+			);
+			return { request: { ...request, calls }, tree };
+		})
+		.filter(
+			({ request }: RequestTree): boolean =>
+				request.kind !== 'unknown' || request.calls.length > 0,
+		);
 }
 
 export function callerOf(session: Session, { callerId }: AgentCall): Caller {

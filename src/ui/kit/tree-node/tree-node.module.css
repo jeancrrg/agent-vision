@@ -1,13 +1,13 @@
 .row {
 	display: flex;
 	align-items: center;
-	height: 40px;
+	min-height: 40px;
 }
 
 .guide {
 	flex: none;
+	align-self: stretch;
 	width: 18px;
-	height: 40px;
 	border-left: var(--indicator-width) solid var(--border-strong);
 }
 
@@ -21,8 +21,8 @@
 	align-items: center;
 	gap: var(--space-8);
 	min-width: 0;
-	height: var(--size-control-md);
-	padding: 0 var(--space-8);
+	min-height: var(--size-control-md);
+	padding: 2px var(--space-8);
 	border: 0;
 	border-radius: var(--radius-md);
 	background: transparent;
@@ -55,10 +55,60 @@
 	cursor: not-allowed;
 }
 
-.name {
+.text {
+	display: flex;
 	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.meta {
+	overflow: hidden;
+	color: var(--text-muted);
+	font-family: var(--font-mono);
+	font-size: var(--fs-micro);
+	font-weight: var(--font-weight-medium);
+	line-height: var(--lh-micro);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.description {
+	overflow: hidden;
+	color: var(--text-2);
+	font-size: var(--fs-caption);
+	font-weight: var(--font-weight-medium);
+	line-height: var(--lh-caption);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.toggle {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--space-24);
+	height: var(--size-control-md);
+	border-radius: var(--radius-md);
+	color: var(--text-muted);
+	cursor: pointer;
+	transition: background-color var(--dur-fast) var(--ease);
+}
+
+.toggle:hover {
+	background: var(--surface-3);
+	color: var(--text);
+}
+
+.closed > * {
+	transform: rotate(-90deg);
+}
+
+.name {
 	min-width: 0;
 	overflow: hidden;
+	line-height: var(--lh-caption);
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }

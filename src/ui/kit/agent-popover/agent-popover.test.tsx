@@ -155,6 +155,42 @@ describe('AgentPopover', () => {
 		expect(screen.getAllByRole('term')).toHaveLength(5);
 	});
 
+	it('should display the note when one is given', () => {
+		render(
+			<AgentPopover
+				{...base}
+				state="done"
+				note="tokens indisponíveis"
+				triggerRef={createRef<HTMLElement>()}
+				onClose={vi.fn()}
+			/>,
+		);
+
+		expect(screen.getByText('tokens indisponíveis')).toBeVisible();
+	});
+
+	it.each<[BadgeState, boolean]>([
+		['noSignal', true],
+		['active', false],
+		['done', false],
+	])('should draw the avatar off according to the state %s', (state: BadgeState, off: boolean) => {
+		render(
+			<AgentPopover
+				{...base}
+				state={state}
+				triggerRef={createRef<HTMLElement>()}
+				onClose={vi.fn()}
+			/>,
+		);
+
+		expect(
+			screen
+				.getByRole('dialog')
+				.querySelector<SVGElement>('svg[data-agent-color]')
+				?.style.getPropertyValue('--sprite-base') === 'var(--robot-metal)',
+		).toBe(off);
+	});
+
 	it.each([null, undefined])(
 		'should display no token table nor description when they are %s',
 		(missing: null | undefined) => {

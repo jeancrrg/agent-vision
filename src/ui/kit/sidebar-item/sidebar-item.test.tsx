@@ -57,6 +57,25 @@ describe('SidebarItem', () => {
 		).toBe('var(--robot-metal)');
 	});
 
+	it('should render without a button or current mark when it is not interactive', () => {
+		const { container } = render(
+			<SidebarItem
+				agentType="alpha"
+				name="alpha"
+				action="Na área de descanso"
+				state="neverCalled"
+				selected
+				interactive={false}
+			/>,
+		);
+
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		expect(container.querySelector('[aria-current]')).not.toBeInTheDocument();
+		expect(container).toHaveTextContent('alpha');
+		expect(container).toHaveTextContent('Na área de descanso');
+		expect(container).toHaveTextContent('Nunca chamado');
+	});
+
 	it('should call onClick when clicked and stay silent when disabled', () => {
 		const onClick: Mock<() => void> = vi.fn();
 		const { rerender } = render(

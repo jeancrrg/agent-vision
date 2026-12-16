@@ -1,12 +1,10 @@
 import { useId } from 'react';
-import { agentLook } from '../../../domain/agent-look';
 import { callSequence, type SequenceCall, type SequenceItem } from '../../../domain/call-sequence';
 import { callDurationMs, type Session } from '../../../domain/session';
-import { callBadge, callerLabel, callTokensLabel, formatTime } from '../../format';
-import { AgentAvatar } from '../../kit/agent-avatar/agent-avatar';
-import { RepeatIcon } from '../../kit/icons/icons';
-import { StateBadge, type BadgeState } from '../../kit/state-badge/state-badge';
+import { callBadge, callerName, callTime, callTokensLabel } from '../../format';
+import { SequenceItem as Item } from '../../kit/sequence-item/sequence-item';
 import { texts } from '../../texts';
+import { RequestHeader } from '../request-header/request-header';
 import styles from './call-sequence.module.css';
 
 interface Selection {
@@ -16,70 +14,40 @@ interface Selection {
 	onSelect: (id: string) => void;
 }
 
-function titleOf({ kind, number, time }: SequenceItem): string {
-	const names: Record<SequenceItem['kind'], string> = {
-		user: texts.live.request(number ?? 0),
-		auto: texts.live.autoRequest,
-		unknown: texts.live.unknownRequest,
-	};
-	return `${names[kind]} · ${formatTime(time)}`;
+function tagsOf({ call, occurrence, parallelGroup }: SequenceCall): string[] {
+	const tokens: string | null = callTokensLabel(call);
+	return [
+		...(parallelGroup !== undefined ? [texts.live.parallel] : []),
+		...(occurrence > 1 ? [texts.live.occurrence(occurrence)] : []),
+		...(call.callerId ? [texts.live.nested] : []),
+		...(tokens ? [tokens] : []),
+	];
 }
 
 function CallItem({
-	entry: { call, position, occurrence, parallelGroup },
+	entry,
 	selection: { session, now, selectedId, onSelect },
 }: {
 	entry: SequenceCall;
 	selection: Selection;
 }): React.JSX.Element {
-	const badge: { state: BadgeState; label: string } = callBadge(
-		call.status,
-		callDurationMs(call, now),
-	);
-	const tokens: string | null = callTokensLabel(call);
+	const { call, position }: SequenceCall = entry;
+	const ms: number = callDurationMs(call, now);
+	const caller: string = callerName(session, call);
 
 	return (
-		<button
-			type="button"
-			aria-pressed={selectedId === call.id}
-			data-agent-color={agentLook(call.agentType).color}
+		<Item
+			agentType={call.agentType}
+			position={String(position)}
+			name={call.agentType}
+			state={callBadge(call.status, ms).state}
+			time={callTime(call.status, ms)}
+			description={call.description ? `${call.description} · ${caller}` : caller}
+			tags={tagsOf(entry)}
+			selected={selectedId === call.id}
 			data-call-id={call.id}
-			className={styles.call}
 			onClick={() => onSelect(call.id)}
-		>
-			<span className={styles.position}>{position}</span>
-			<span className={styles.body}>
-				<span className={styles.header}>
-					<span className={styles.agent}>
-						<AgentAvatar
-							agentType={call.agentType}
-							size="sm"
-							off={call.status === 'no_signal'}
-						/>
-						<span className={styles.name}>{call.agentType}</span>
-					</span>
-					<span className={styles.status}>
-						<StateBadge state={badge.state} label={badge.label} variant="plain" />
-					</span>
-				</span>
-				{call.description ? (
-					<span className={styles.description}>{call.description}</span>
-				) : null}
-				<span className={styles.detail}>{callerLabel(session, call)}</span>
-				{tokens ? <span className={styles.detail}>{tokens}</span> : null}
-				<span className={styles.chips}>
-					{parallelGroup !== undefined ? (
-						<span className={styles.chip}>{texts.live.parallel}</span>
-					) : null}
-					{occurrence > 1 ? (
-						<span className={styles.chip}>{texts.live.occurrence(occurrence)}</span>
-					) : null}
-					{call.callerId ? (
-						<span className={styles.chip}>{texts.live.nested}</span>
-					) : null}
-				</span>
-			</span>
-		</button>
+		/>
 	);
 }
 
@@ -93,11 +61,8 @@ function RequestGroup({
 	const titleId: string = useId();
 
 	return (
-		<li className={item.kind === 'auto' ? styles.auto : undefined}>
-			<h3 id={titleId} className={styles.request}>
-				{item.kind === 'auto' ? <RepeatIcon /> : null}
-				{titleOf(item)}
-			</h3>
+		<li className={styles.group}>
+			<RequestHeader id={titleId} request={item} />
 			{item.calls.length === 0 ? (
 				<p className={styles.empty}>{texts.live.noCallsInRequest}</p>
 			) : (
@@ -120,19 +85,15 @@ export function CallSequence({
 	selectedId,
 	onSelect,
 }: Selection & { ref: React.Ref<HTMLElement> }): React.JSX.Element {
-	const titleId: string = useId();
 	const items: SequenceItem[] = callSequence(session);
 	const selection: Selection = { session, now, selectedId, onSelect };
 
 	return (
-		<section ref={ref} tabIndex={-1} aria-labelledby={titleId} className={styles.panel}>
-			<h2 id={titleId} className={styles.title}>
-				{texts.live.sequence}
-			</h2>
+		<section ref={ref} tabIndex={-1} aria-label={texts.live.sequence} className={styles.panel}>
 			{session.calls.length === 0 ? (
 				<p className={styles.empty}>{texts.live.noCalls}</p>
 			) : null}
-			<ul className={styles.list}>
+			<ul className={styles.requests}>
 				{items.map((item: SequenceItem) => (
 					<RequestGroup
 						key={item.requestId ?? item.time}

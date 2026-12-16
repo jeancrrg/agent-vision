@@ -10,6 +10,7 @@ const DURATION_MS: number = 5000;
 type ToastProps = AgentIdentity & {
 	name: string;
 	reason: string;
+	silent?: boolean;
 	onDismiss: () => void;
 };
 
@@ -19,6 +20,7 @@ export function Toast({
 	variant,
 	name,
 	reason,
+	silent = false,
 	onDismiss,
 }: ToastProps): React.JSX.Element {
 	const [hovered, setHovered] = useState<boolean>(false);
@@ -44,6 +46,7 @@ export function Toast({
 	return (
 		<div
 			role="status"
+			aria-live={silent ? 'off' : undefined}
 			className={styles.toast}
 			onPointerEnter={() => setHovered(true)}
 			onPointerLeave={() => setHovered(false)}

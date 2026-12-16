@@ -112,7 +112,7 @@ describe('AgentAvatar', () => {
 	it.each([
 		['alpha', false, 'alpha'],
 		['alpha', true, 'alpha, sem sinal'],
-		[null, false, 'Orquestrador'],
+		[null, false, 'orquestrador'],
 	])(
 		'should be an image named for %s with off %s when labelled',
 		(agentType: string | null, off: boolean, name: string) => {

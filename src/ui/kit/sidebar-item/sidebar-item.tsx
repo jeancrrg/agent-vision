@@ -9,6 +9,7 @@ type SidebarItemProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'name
 		action: string;
 		state?: BadgeState | undefined;
 		selected?: boolean;
+		interactive?: boolean;
 	};
 
 export function SidebarItem({
@@ -19,17 +20,13 @@ export function SidebarItem({
 	action,
 	state,
 	selected = false,
+	interactive = true,
 	type = 'button',
 	className = '',
 	...props
 }: SidebarItemProps): React.JSX.Element {
-	return (
-		<button
-			{...props}
-			type={type}
-			aria-current={selected || undefined}
-			className={`${styles.item} ${className}`}
-		>
+	const content: React.JSX.Element = (
+		<>
 			<AgentAvatar
 				agentType={agentType}
 				color={color}
@@ -48,6 +45,21 @@ export function SidebarItem({
 					<StateBadge state={state} variant="icon" />
 				</span>
 			) : null}
+		</>
+	);
+
+	if (!interactive) {
+		return <div className={`${styles.item} ${styles.still} ${className}`}>{content}</div>;
+	}
+
+	return (
+		<button
+			{...props}
+			type={type}
+			aria-current={selected || undefined}
+			className={`${styles.item} ${className}`}
+		>
+			{content}
 		</button>
 	);
 }

@@ -97,8 +97,8 @@ describe('CallSequence', () => {
 		const item: HTMLElement = screen.getByRole('button');
 		expect(item).toHaveTextContent('alpha');
 		expect(item).toHaveTextContent('Mapear o fluxo');
-		expect(item).toHaveTextContent('Chamado por Orquestrador');
-		expect(item).toHaveTextContent('Concluído · 1m48s');
+		expect(item).toHaveTextContent('Mapear o fluxo · via orquestrador');
+		expect(item).toHaveTextContent(/Concluído\s+1m48s/);
 		expect(item).toHaveTextContent('38,6 mil tokens');
 	});
 
@@ -112,7 +112,7 @@ describe('CallSequence', () => {
 		show(session([call('a', 10)]));
 
 		const item: HTMLElement = screen.getByRole('button');
-		expect(item).toHaveTextContent('Ativo · 04:50');
+		expect(item).toHaveTextContent(/Ativo\s+04:50/);
 		expect(item).not.toHaveTextContent('tokens');
 	});
 
@@ -136,7 +136,7 @@ describe('CallSequence', () => {
 		const [first, second, nested] = callButtons();
 		expect(first).not.toHaveTextContent('chamada');
 		expect(second).toHaveTextContent('2ª chamada');
-		expect(nested).toHaveTextContent('Chamado por alpha');
+		expect(nested).toHaveTextContent('via alpha');
 		expect(nested).toHaveTextContent('aninhada');
 	});
 
@@ -144,7 +144,7 @@ describe('CallSequence', () => {
 		show(session([call('a', 10, { callerId: undefined })]));
 
 		expect(screen.getByRole('button')).toHaveTextContent('Chamador desconhecido');
-		expect(screen.getByRole('button')).not.toHaveTextContent('Orquestrador');
+		expect(screen.getByRole('button')).not.toHaveTextContent('orquestrador');
 	});
 
 	it('should stack parallel calls one per row when they start together', () => {
@@ -247,6 +247,20 @@ describe('CallSequence', () => {
 		).toBeVisible();
 	});
 
+	it('should show only the caller when the call has no description', () => {
+		show(session([call('a', 10)]));
+
+		expect(screen.getByTitle('via orquestrador')).toBeVisible();
+	});
+
+	it('should show the number of calls of each request in its header', () => {
+		show(session([call('a', 10), call('b', 11, { agentType: 'beta' })]));
+
+		expect(screen.getByRole('heading', { name: /^Pedido 1/ }).parentElement).toHaveTextContent(
+			'2 chamadas',
+		);
+	});
+
 	it('should report the chosen call and mark the selected one', () => {
 		const onSelect: Mock<(id: string) => void> = vi.fn<(id: string) => void>();
 		show(session([call('a', 10), call('b', 11, { agentType: 'beta' })]), onSelect, 'a');
@@ -255,7 +269,7 @@ describe('CallSequence', () => {
 		fireEvent.click(second!);
 
 		expect(onSelect).toHaveBeenCalledWith('b');
-		expect(first).toHaveAttribute('aria-pressed', 'true');
-		expect(second).toHaveAttribute('aria-pressed', 'false');
+		expect(first).toHaveAttribute('aria-current', 'true');
+		expect(second).not.toHaveAttribute('aria-current');
 	});
 });

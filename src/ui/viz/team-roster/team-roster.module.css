@@ -1,7 +1,6 @@
 .roster {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-4);
+	position: relative;
+	min-width: 0;
 	min-height: 0;
 	overflow-y: auto;
 	padding: var(--space-8);
@@ -9,55 +8,14 @@
 	background: var(--surface-1);
 }
 
-.group {
-	margin: 0;
-	padding: 0 var(--space-8);
+.roster:focus-visible {
+	outline-offset: calc(var(--focus-width) * -1);
+}
+
+.empty {
+	padding: var(--space-8);
 	color: var(--text-muted);
-	font-size: var(--fs-micro);
-	font-weight: var(--font-weight-semibold);
-	letter-spacing: var(--letter-spacing-caps);
-	line-height: var(--line-height-base);
-	text-transform: uppercase;
-}
-
-.list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-4);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.row {
-	display: flex;
-	align-items: center;
-	gap: var(--space-8);
-	min-height: var(--size-roster-row);
-	padding: 0 var(--space-8);
-}
-
-.text {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	min-width: 0;
-}
-
-.name {
-	overflow: hidden;
-	font-size: var(--fs-ui);
-	font-weight: var(--font-weight-semibold);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.subtitle {
-	overflow: hidden;
-	color: var(--text-2);
 	font-size: var(--fs-caption);
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 
 .hidden {
@@ -67,4 +25,10 @@
 	height: var(--border-width);
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+@media (max-height: 849px) {
+	.roster [role='group'] {
+		gap: 2px;
+	}
 }

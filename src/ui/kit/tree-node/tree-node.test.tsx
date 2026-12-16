@@ -95,6 +95,88 @@ describe('TreeNode', () => {
 		).toBe('var(--robot-metal)');
 	});
 
+	it('should render no state badge when there is no state', () => {
+		show(<TreeNode agentType={null} level={1} name="orquestrador" meta="Sessão principal" />);
+
+		const item: HTMLElement = screen.getByRole('treeitem');
+		expect(item).toHaveAccessibleName(/^orquestrador\s+Sessão principal$/);
+		expect(item).not.toHaveTextContent(/Ativo|Concluído|Sem sinal/);
+	});
+
+	it('should show name, description and meta in that order when all are given', () => {
+		show(
+			<TreeNode
+				agentType="alpha"
+				level={2}
+				name="alpha"
+				description="Montar a tela"
+				meta="950 tokens"
+				state="done"
+				time="42s"
+			/>,
+		);
+
+		expect(screen.getByRole('treeitem')).toHaveAccessibleName(
+			/^alpha\s+Montar a tela\s+950 tokens\s+Concluído\s+42s$/,
+		);
+		expect(screen.getByTitle('Montar a tela')).toHaveTextContent('Montar a tela');
+	});
+
+	it('should render no chevron when there is no toggle handler', () => {
+		const container: HTMLElement = show(
+			<TreeNode agentType="alpha" level={1} name="alpha" state="idle" expanded />,
+		);
+
+		expect(container.querySelector('[data-tree-toggle]')).not.toBeInTheDocument();
+	});
+
+	it.each([
+		[true, false],
+		[false, true],
+	])(
+		'should rotate the chevron according to expanded %s',
+		(expanded: boolean, closed: boolean) => {
+			const container: HTMLElement = show(
+				<TreeNode
+					agentType="alpha"
+					level={1}
+					name="alpha"
+					state="idle"
+					expanded={expanded}
+					onToggle={vi.fn()}
+				/>,
+			);
+
+			const chevron: Element | null = container.querySelector('[data-tree-toggle]');
+			expect(chevron).toHaveAttribute('aria-hidden', 'true');
+			expect(chevron?.classList.contains(styles.closed ?? '')).toBe(closed);
+		},
+	);
+
+	it('should toggle without activating the node or taking the focus on mouse down', () => {
+		const onToggle: Mock<() => void> = vi.fn();
+		const onClick: Mock<() => void> = vi.fn();
+		const container: HTMLElement = show(
+			<TreeNode
+				agentType="alpha"
+				level={1}
+				name="alpha"
+				state="idle"
+				expanded
+				onToggle={onToggle}
+				onClick={onClick}
+			/>,
+		);
+		const chevron: Element | null = container.querySelector('[data-tree-toggle]');
+		if (!chevron) throw new Error('chevron not rendered');
+
+		expect(fireEvent.mouseDown(chevron)).toBe(false);
+		fireEvent.click(chevron);
+
+		expect(onToggle).toHaveBeenCalledOnce();
+		expect(onClick).not.toHaveBeenCalled();
+	});
+
 	it('should forward key and click events to the owner of the tree', () => {
 		const onKeyDown: Mock<() => void> = vi.fn();
 		const onClick: Mock<() => void> = vi.fn();

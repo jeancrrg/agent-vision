@@ -2,7 +2,8 @@
 	display: flex;
 	align-items: center;
 	gap: calc(var(--space-8) + 2px);
-	width: 216px;
+	width: 100%;
+	min-width: 0;
 	height: 48px;
 	padding: 0 var(--space-8);
 	border: 0;
@@ -13,6 +14,10 @@
 	text-align: left;
 	cursor: pointer;
 	transition: background-color var(--dur-fast) var(--ease);
+}
+
+.still {
+	cursor: default;
 }
 
 .item:hover:enabled {

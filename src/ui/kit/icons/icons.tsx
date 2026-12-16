@@ -93,6 +93,12 @@ export const RepeatIcon = (): React.JSX.Element => (
 	</Icon>
 );
 
+export const BranchIcon = (): React.JSX.Element => (
+	<Icon>
+		<path d="M6 4v16M6 8h12M6 16h12" />
+	</Icon>
+);
+
 export const ChevronDownIcon = (): React.JSX.Element => (
 	<Icon size="chevron">
 		<path d="M6 9l6 6 6-6" />

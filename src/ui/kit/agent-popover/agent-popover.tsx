@@ -20,6 +20,7 @@ type AgentPopoverProps = AgentIdentity & {
 	state: BadgeState;
 	stateLabel?: string | undefined;
 	tokens?: Tokens | null | undefined;
+	note?: string | undefined;
 	onClose: () => void;
 };
 
@@ -59,6 +60,7 @@ function OpenPopover({
 	state,
 	stateLabel,
 	tokens,
+	note,
 	onClose,
 }: Omit<AgentPopoverProps, 'open'>): React.JSX.Element {
 	const panelRef: RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
@@ -97,7 +99,13 @@ function OpenPopover({
 			className={styles.popover}
 		>
 			<div className={styles.header}>
-				<AgentAvatar agentType={agentType} color={color} variant={variant} size="md" />
+				<AgentAvatar
+					agentType={agentType}
+					color={color}
+					variant={variant}
+					size="md"
+					off={state === 'noSignal'}
+				/>
 				<div className={styles.identity}>
 					<span className={styles.name} data-agent-color={agentColorOf(agentType, color)}>
 						{name}
@@ -113,6 +121,7 @@ function OpenPopover({
 				<StateBadge state={state} {...(stateLabel ? { label: stateLabel } : {})} />
 			</div>
 			{tokens ? <TokenRows tokens={tokens} /> : null}
+			{note ? <span className={styles.meta}>{note}</span> : null}
 		</div>
 	);
 }

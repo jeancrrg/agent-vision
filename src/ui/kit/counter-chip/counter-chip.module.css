@@ -16,6 +16,14 @@
 	transition: background-color var(--dur-fast) var(--ease);
 }
 
+.still {
+	cursor: default;
+}
+
+.neutral {
+	color: var(--text);
+}
+
 .chip:hover:enabled {
 	background: var(--surface-3);
 }

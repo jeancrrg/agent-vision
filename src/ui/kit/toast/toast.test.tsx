@@ -45,6 +45,18 @@ describe('Toast', () => {
 		expect(toast()).toHaveTextContent(/ding!\s+alpha\s*terminou a tarefa/);
 	});
 
+	it('should keep the default live behavior of a status when it is not silent', () => {
+		show();
+
+		expect(toast()).not.toHaveAttribute('aria-live');
+	});
+
+	it('should turn its live region off when it is silent', () => {
+		render(<Toast silent agentType="alpha" name="alpha" reason="r" onDismiss={vi.fn()} />);
+
+		expect(toast()).toHaveAttribute('aria-live', 'off');
+	});
+
 	it('should dismiss after exactly 5 seconds', () => {
 		const onDismiss: Mock<() => void> = show();
 

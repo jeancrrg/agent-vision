@@ -1,0 +1,78 @@
+.field {
+	position: relative;
+	flex: none;
+	height: var(--size-control-md);
+	margin: 0;
+	border-radius: var(--radius-md);
+}
+
+.sm {
+	width: 170px;
+}
+
+.md {
+	width: 180px;
+}
+
+.lg {
+	width: 220px;
+}
+
+.fixed {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8);
+	padding: 0 calc(var(--space-8) + 2px);
+	border: var(--border-width) solid var(--border-strong);
+	background: var(--surface-2);
+	color: var(--text);
+	font-size: var(--fs-ui);
+	font-weight: var(--font-weight-medium);
+}
+
+.label {
+	color: var(--text-muted);
+	font-size: var(--fs-caption);
+}
+
+.value {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.visual {
+	display: flex;
+	pointer-events: none;
+}
+
+.trigger {
+	flex: 1;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.field:has(.native:hover) .trigger {
+	background: var(--surface-3);
+}
+
+.field:has(.native:focus-visible) {
+	outline: var(--focus-width) solid var(--focus);
+	outline-offset: 2px;
+}
+
+.native {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	border: 0;
+	opacity: 0;
+	background: var(--surface-2);
+	color: var(--text);
+	font-family: var(--font-sans);
+	font-size: var(--fs-ui);
+	cursor: pointer;
+}

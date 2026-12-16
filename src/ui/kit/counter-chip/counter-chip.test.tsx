@@ -47,6 +47,24 @@ describe('CounterChip', () => {
 		},
 	);
 
+	it('should render plain text without a button when it is not interactive', () => {
+		render(<CounterChip interactive={false} count={8} label="chamadas" />);
+
+		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		expect(screen.getByText('8').parentElement).toHaveTextContent('8 chamadas');
+		expect(screen.getByText('8').parentElement).not.toHaveAttribute('aria-pressed');
+	});
+
+	it('should use the neutral color and no state color when no state is given', () => {
+		render(<CounterChip count="12,3 mil" label="tokens" />);
+
+		const chip: HTMLElement = screen.getByRole('button', { name: '12,3 mil tokens' });
+		expect(chip).toHaveClass(styles.neutral ?? '');
+		for (const state of ['active', 'done', 'noSignal', 'idle', 'neverCalled'] as const) {
+			expect(chip).not.toHaveClass(styles[state] ?? '');
+		}
+	});
+
 	it('should call onClick when clicked and stay silent when disabled', () => {
 		const onClick: Mock<() => void> = vi.fn();
 		const { rerender } = render(

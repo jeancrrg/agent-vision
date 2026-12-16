@@ -1,5 +1,6 @@
 import type { ComponentPropsWithRef } from 'react';
 import { AgentAvatar, type AgentIdentity } from '../agent-avatar/agent-avatar';
+import { ChevronDownIcon } from '../icons/icons';
 import { StateBadge, type BadgeState } from '../state-badge/state-badge';
 import styles from './tree-node.module.css';
 
@@ -10,10 +11,13 @@ type TreeNodeProps = Omit<
 	AgentIdentity & {
 		level: number;
 		name: string;
-		state: BadgeState;
+		state?: BadgeState | undefined;
 		time?: string | undefined;
+		description?: string | undefined;
+		meta?: string | undefined;
 		expanded?: boolean | undefined;
 		selected?: boolean;
+		onToggle?: (() => void) | undefined;
 	};
 
 export function TreeNode({
@@ -24,8 +28,11 @@ export function TreeNode({
 	name,
 	state,
 	time,
+	description,
+	meta,
 	expanded,
 	selected = false,
+	onToggle,
 	type = 'button',
 	className = '',
 	...props
@@ -56,11 +63,46 @@ export function TreeNode({
 					size="sm"
 					off={state === 'noSignal'}
 				/>
-				<span className={styles.name}>{name}</span>{' '}
-				<span className={styles.state}>
-					<StateBadge state={state} variant="mono" {...(time ? { label: time } : {})} />
-				</span>
+				<span className={styles.text}>
+					<span className={styles.name} title={name}>
+						{name}
+					</span>
+					{description ? (
+						<>
+							{' '}
+							<span className={styles.description} title={description}>
+								{description}
+							</span>
+						</>
+					) : null}
+					{meta ? (
+						<>
+							{' '}
+							<span className={styles.meta}>{meta}</span>
+						</>
+					) : null}
+				</span>{' '}
+				{state ? (
+					<span className={styles.state}>
+						<StateBadge
+							state={state}
+							variant="mono"
+							{...(time ? { label: time } : {})}
+						/>
+					</span>
+				) : null}
 			</button>
+			{onToggle ? (
+				<span
+					aria-hidden="true"
+					data-tree-toggle=""
+					className={`${styles.toggle} ${expanded === false ? styles.closed : ''}`}
+					onMouseDown={(event: React.MouseEvent) => event.preventDefault()}
+					onClick={onToggle}
+				>
+					<ChevronDownIcon />
+				</span>
+			) : null}
 		</div>
 	);
 }

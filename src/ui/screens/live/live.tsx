@@ -1,29 +1,42 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Link, useOutletContext, useSearchParams, type SetURLSearchParams } from 'react-router';
-import type { LiveFeed } from '../../../application/live-feed';
-import type { OpenedProject } from '../../../application/project-catalog';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import {
+	Link,
+	useNavigate,
+	useOutletContext,
+	useSearchParams,
+	type SetURLSearchParams,
+} from 'react-router';
+import type { LiveFeed } from '../../../application/live-feed';
+import type {
+	OpenedProject,
+	ProjectCatalog,
+	ProjectEntry,
+} from '../../../application/project-catalog';
+import {
+	selectableSessions,
 	sessionsInProgress,
-	tokenTotal,
 	type AgentCall,
 	type CallStatus,
 	type Session,
 } from '../../../domain/session';
-import { teamRoster } from '../../../domain/team-roster';
+import { teamRoster, type Roster } from '../../../domain/team-roster';
 import closedOffice from '../../assets/closed-office.svg';
-import { formatStart, formatTokens } from '../../format';
 import { Button } from '../../kit/button/button';
 import { Card } from '../../kit/card/card';
-import { PlayIcon, WarningIcon } from '../../kit/icons/icons';
+import type { SelectOption } from '../../kit/select-field/select-field';
 import { Tabs } from '../../kit/tabs/tabs';
 import { OfficeScene } from '../../scene/office-scene/office-scene';
+import { ProjectsContext } from '../../state/projects-context';
 import { type Announcement, type LiveState, useLiveSnapshot } from '../../state/use-live-snapshot';
 import { useNow } from '../../state/use-now';
 import { texts } from '../../texts';
-import { CallDetail } from '../../viz/call-detail/call-detail';
+import { ActivityFeed } from '../../viz/activity-feed/activity-feed';
+import { CallPopover } from '../../viz/call-popover/call-popover';
 import { CallSequence } from '../../viz/call-sequence/call-sequence';
 import { CallTree } from '../../viz/call-tree/call-tree';
-import { TeamRoster } from '../../viz/team-roster/team-roster';
+import { FilterBar } from '../../viz/filter-bar/filter-bar';
+import { FinishToast } from '../../viz/finish-toast/finish-toast';
+import { TeamRoster, type RosterFilter } from '../../viz/team-roster/team-roster';
 import { Screen } from '../screen/screen';
 import styles from './live.module.css';
 
@@ -60,41 +73,58 @@ function Notice({ title, text, art, alert, children }: NoticeProps): React.JSX.E
 	);
 }
 
-function Counter({
-	value,
-	label,
-	tone = '',
-	icon,
-}: {
-	value: string | number;
-	label: string;
-	tone?: string | undefined;
-	icon?: React.ReactNode;
-}): React.JSX.Element {
-	return (
-		<li className={`${styles.counter} ${tone}`}>
-			{icon}
-			<span className={styles.value}>{value}</span>{' '}
-			<span className={styles.label}>{label}</span>
-		</li>
+const filterParams: Record<RosterFilter, string> = {
+	active: 'ativos',
+	noSignal: 'sem-sinal',
+};
+
+function filterOf(value: string | null): RosterFilter | null {
+	if (value === filterParams.active) return 'active';
+	if (value === filterParams.noSignal) return 'noSignal';
+	return null;
+}
+
+function useProjectOptions(current: ProjectEntry): readonly SelectOption[] {
+	const { catalog, demo } = useContext(ProjectsContext);
+	const [listed, setListed] = useState<readonly ProjectEntry[]>([]);
+
+	useEffect(() => {
+		let mounted: boolean = true;
+		const source: ProjectCatalog | undefined = catalog;
+		source
+			?.list()
+			.then((entries: ProjectEntry[]): void => {
+				if (mounted) setListed(entries);
+			})
+			.catch((): undefined => undefined);
+		return (): void => {
+			mounted = false;
+		};
+	}, [catalog]);
+
+	const entries: readonly ProjectEntry[] = demo ? [...listed, demo] : listed;
+	const known: boolean = entries.some((entry: ProjectEntry): boolean => entry.id === current.id);
+	return (known ? entries : [current, ...entries]).map(
+		({ id, name }: ProjectEntry): SelectOption => ({ id, label: name }),
 	);
 }
 
 interface BoardProps {
-	projectName: string;
+	project: ProjectEntry;
 	team: readonly string[];
 	sessions: readonly Session[];
+	now: Date;
 }
 
-function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element | null {
+function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element | null {
 	const [params, setParams]: [URLSearchParams, SetURLSearchParams] = useSearchParams();
 	const [firstId] = useState<string | undefined>(sessions[0]?.id);
-	const now: Date = useNow(CLOCK_MS);
-	const sessionSelect: string = useId();
-	const detail: React.RefObject<HTMLElement | null> = useRef<HTMLElement>(null);
+	const navigate: ReturnType<typeof useNavigate> = useNavigate();
+	const projects: readonly SelectOption[] = useProjectOptions(project);
+	const stage: React.RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
 	const opener: React.RefObject<HTMLElement | null> = useRef<HTMLElement>(null);
-	const focusDetail: React.RefObject<boolean> = useRef<boolean>(false);
 	const board: React.RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
+	const panel: React.RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
 	const sequence: React.RefObject<HTMLElement | null> = useRef<HTMLElement>(null);
 	const find = (id: string | null | undefined): Session | undefined =>
 		sessions.find((item: Session): boolean => item.id === id);
@@ -104,12 +134,6 @@ function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element |
 	);
 	const selectedId: string | null = selected?.id ?? null;
 
-	useEffect(() => {
-		if (!focusDetail.current) return;
-		focusDetail.current = false;
-		detail.current?.focus();
-	}, [selectedId]);
-
 	if (!session) return null;
 
 	function update(change: (next: URLSearchParams) => void): void {
@@ -118,21 +142,26 @@ function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element |
 		setParams(next, { replace: true });
 	}
 
-	function buttonOfSelected(): HTMLElement | undefined {
+	function triggerOf(callId: string): HTMLElement | null {
 		const buttons: HTMLElement[] = Array.from(
 			board.current?.querySelectorAll<HTMLElement>('[data-call-id]') ?? [],
 		);
 		const matches: HTMLElement[] = buttons.filter(
-			(button: HTMLElement): boolean => button.dataset['callId'] === selectedId,
+			(button: HTMLElement): boolean => button.dataset['callId'] === callId,
 		);
 		return (
-			matches.find((button: HTMLElement): boolean => button === opener.current) ?? matches[0]
+			matches.find((button: HTMLElement): boolean => button === opener.current) ??
+			matches.find(
+				(button: HTMLElement): boolean => panel.current?.contains(button) === true,
+			) ??
+			matches[0] ??
+			sequence.current ??
+			stage.current
 		);
 	}
 
 	function close(): void {
 		update((next: URLSearchParams) => next.delete('chamada'));
-		(buttonOfSelected() ?? sequence.current)?.focus();
 	}
 
 	function select(id: string): void {
@@ -142,7 +171,6 @@ function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element |
 		}
 		opener.current =
 			document.activeElement instanceof HTMLElement ? document.activeElement : null;
-		focusDetail.current = true;
 		update((next: URLSearchParams) => next.set('chamada', id));
 	}
 
@@ -153,69 +181,52 @@ function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element |
 		});
 	}
 
-	const active: number = session.calls.filter(
-		(call: AgentCall): boolean => call.status === 'running',
-	).length;
-	const lost: number = session.calls.filter(
-		(call: AgentCall): boolean => call.status === 'no_signal',
-	).length;
+	const roster: Roster = teamRoster(session, team);
+	const filter: RosterFilter | null = filterOf(params.get('filtro'));
+
+	function applyFilter(next: RosterFilter | null): void {
+		update((changed: URLSearchParams) => {
+			if (next === null) changed.delete('filtro');
+			else changed.set('filtro', filterParams[next]);
+		});
+	}
+
+	function openProject(id: string): void {
+		void navigate(`/p/${id}/ao-vivo`);
+	}
 
 	return (
 		<div ref={board} className={styles.live}>
 			<h1 className={styles.hidden}>{texts.screens.live}</h1>
-			<section aria-label={texts.live.bar} className={styles.bar}>
-				<p className={styles.control}>
-					<span className={styles.caption}>{texts.live.project}</span>
-					<span className={styles.project}>{projectName}</span>
-				</p>
-				<div className={styles.control}>
-					<label htmlFor={sessionSelect} className={styles.caption}>
-						{texts.live.session}
-					</label>
-					<select
-						id={sessionSelect}
-						value={session.id}
-						className={styles.select}
-						onChange={(event: React.ChangeEvent<HTMLSelectElement>) =>
-							choose(event.target.value)
-						}
-					>
-						{sessions.map(({ id, startedAt }: Session) => (
-							<option key={id} value={id}>
-								{texts.live.sessionOption(formatStart(startedAt, now))}
-							</option>
-						))}
-					</select>
-				</div>
-				<ul className={styles.counters}>
-					<Counter
-						value={active}
-						label={texts.live.activeCount(active)}
-						tone={styles.active}
-						icon={<PlayIcon />}
-					/>
-					<Counter
-						value={session.calls.length}
-						label={texts.live.callCount(session.calls.length)}
-					/>
-					<Counter
-						value={formatTokens(tokenTotal(session.tokensTotal))}
-						label={texts.live.tokenCount}
-					/>
-					{lost > 0 ? (
-						<Counter
-							value={lost}
-							label={texts.live.noSignalCount}
-							tone={styles.lost}
-							icon={<WarningIcon />}
-						/>
-					) : null}
-				</ul>
-			</section>
+			<FilterBar
+				projectId={project.id}
+				projects={projects}
+				sessions={sessions}
+				session={session}
+				roster={roster}
+				now={now}
+				filter={filter}
+				onProject={openProject}
+				onSession={choose}
+				onFilter={applyFilter}
+			/>
 			<div className={styles.columns}>
-				<TeamRoster roster={teamRoster(session, team)} now={now} />
-				<OfficeScene session={session} team={team} />
-				<div className={styles.calls}>
+				<TeamRoster
+					roster={roster}
+					now={now}
+					lastEventAt={session.lastEventAt}
+					filter={filter}
+					selectedAgent={selected?.agentType ?? null}
+					onSelect={select}
+				/>
+				<div className={styles.center}>
+					<div ref={stage} tabIndex={-1} className={styles.stage}>
+						<OfficeScene session={session} team={team} />
+						<FinishToast session={session} onFocusLost={() => stage.current?.focus()} />
+					</div>
+					<ActivityFeed session={session} selectedId={selectedId} onSelect={select} />
+				</div>
+				<div ref={panel} className={styles.calls}>
 					<div className={styles.tabs}>
 						<Tabs
 							label={texts.live.calls}
@@ -226,6 +237,7 @@ function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element |
 									content: (
 										<CallTree
 											session={session}
+											roster={roster}
 											now={now}
 											selectedId={selectedId}
 											onSelect={select}
@@ -248,28 +260,30 @@ function Board({ projectName, team, sessions }: BoardProps): React.JSX.Element |
 							]}
 						/>
 					</div>
-					{selected ? (
-						<CallDetail
-							ref={detail}
-							session={session}
-							call={selected}
-							now={now}
-							onClose={close}
-						/>
-					) : null}
 				</div>
 			</div>
+			{selected ? (
+				<CallPopover
+					key={selected.id}
+					session={session}
+					call={selected}
+					now={now}
+					findTrigger={triggerOf}
+					onClose={close}
+				/>
+			) : null}
 		</div>
 	);
 }
 
 function LiveSessions({
 	feed,
-	projectName,
+	project,
 }: {
 	feed: LiveFeed;
-	projectName: string;
+	project: ProjectEntry;
 }): React.JSX.Element {
+	const now: Date = useNow(CLOCK_MS);
 	const { view, announcements: log, retry }: LiveState = useLiveSnapshot(feed);
 
 	useEffect(() => {
@@ -295,8 +309,7 @@ function LiveSessions({
 				</Notice>
 			);
 		}
-		const sessions: Session[] = sessionsInProgress(view.snapshot.sessions);
-		if (sessions.length === 0) {
+		if (sessionsInProgress(view.snapshot.sessions).length === 0) {
 			return (
 				<Notice title={texts.live.emptyTitle} text={texts.live.empty} art={closedOffice}>
 					<Link to="../historico" relative="path">
@@ -305,12 +318,19 @@ function LiveSessions({
 				</Notice>
 			);
 		}
-		return <Board projectName={projectName} team={view.snapshot.team} sessions={sessions} />;
+		return (
+			<Board
+				project={project}
+				team={view.snapshot.team}
+				sessions={selectableSessions(view.snapshot.sessions, now)}
+				now={now}
+			/>
+		);
 	}
 
 	return (
 		<>
-			<div role="log" className={styles.hidden}>
+			<div role="log" aria-live="polite" className={styles.hidden}>
 				{log.map(({ id, agentType, status }: Announcement) => (
 					<p key={id}>{announcements[status](agentType)}</p>
 				))}
@@ -333,5 +353,5 @@ export function Live(): React.JSX.Element {
 		);
 	}
 
-	return <LiveSessions key={project.id} feed={project.live} projectName={project.name} />;
+	return <LiveSessions key={project.id} feed={project.live} project={project} />;
 }

@@ -1,8 +1,9 @@
 .item {
 	display: flex;
 	gap: calc(var(--space-8) + 2px);
-	width: 300px;
-	height: 76px;
+	width: 100%;
+	min-width: 0;
+	min-height: 76px;
 	padding: var(--space-8);
 	border: 0;
 	border-radius: var(--radius-md);
@@ -90,7 +91,7 @@
 
 .tags {
 	display: flex;
+	flex-wrap: wrap;
 	gap: var(--space-4);
-	height: 18px;
-	overflow: hidden;
+	min-height: 18px;
 }
