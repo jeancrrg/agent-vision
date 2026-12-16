@@ -1,4 +1,5 @@
 import type { BrowserContext, Locator, Page, Route } from '@playwright/test';
+import { agentLook } from '../src/domain/agent-look';
 import { dark, light } from '../src/ui/tokens/tokens';
 import {
 	addProject,
@@ -49,22 +50,20 @@ for (const { width, height } of viewports) {
 			await page.goto(LIVE);
 			await applyTheme(page, theme);
 
-			const office: Locator = page.locator('section').filter({ has: page.locator('canvas') });
-			const orchestrator: Locator = office.locator('[data-robot][data-agent-color="gold"]');
+			const office: Locator = page.getByRole('region', { name: 'Escritório', exact: true });
+			const orchestrator: Locator = office.getByText('Orquestrador', { exact: true });
 			await expect(orchestrator).toHaveCSS('color', rgb(dark.orchestrator));
 			await expect(orchestrator).toHaveCSS('background-color', 'rgba(13, 20, 36, 0.86)');
 
-			const labels: { slot: string; color: string }[] = await office
-				.locator('[data-robot]:not([data-agent-color="gold"])')
-				.evaluateAll((elements: Element[]): { slot: string; color: string }[] =>
-					elements.map((element: Element): { slot: string; color: string } => ({
-						slot: element.getAttribute('data-agent-color') ?? '',
-						color: getComputedStyle(element).color,
-					})),
-				);
-			expect(labels.length).toBeGreaterThan(0);
 			const bases: Record<string, string> = dark;
-			for (const { slot, color } of labels) expect(color).toBe(rgb(bases[`a${slot}`]!));
+			for (const name of ['alpha', 'beta', 'gamma']) {
+				const label: Locator = office.getByText(name, { exact: true });
+				await expect(label).toHaveCSS(
+					'color',
+					rgb(bases[`a${agentLook(name).color}`] ?? ''),
+				);
+				await expect(label).toHaveCSS('background-color', 'rgba(13, 20, 36, 0.86)');
+			}
 
 			const avatars: { slot: string; off: boolean; base: string; fills: string[] }[] =
 				await page
@@ -141,18 +140,10 @@ for (const theme of themes) {
 			});
 		});
 		await page.goto(LIVE);
-		await applyTheme(page, theme);
-		await page.evaluate((): void => {
-			(Reflect.get(window, 'painted') as string[]).length = 0;
-		});
-		await page.setViewportSize({ width: 1600, height: 1400 });
 
 		const painted = (): Promise<string[]> =>
 			page.evaluate((): string[] => Reflect.get(window, 'painted') as string[]);
-		await expect.poll(painted).toContain(palette[theme]['scene-wall'].toLowerCase());
-		const colors: string[] = await painted();
-		expect(colors).not.toContain('');
-		expect(colors).toContain(theme === 'light' ? 'transparent' : '#0e162673');
+		await expect.poll(painted).toContain(dark['scene-wall'].toLowerCase());
 		for (const part of [
 			'robot-visor',
 			'robot-mouth',
@@ -160,9 +151,26 @@ for (const theme of themes) {
 			'robot-metal',
 			'robot-waist',
 		] as const) {
-			expect(colors).toContain(palette[theme][part].toLowerCase());
+			await expect.poll(painted).toContain(dark[part].toLowerCase());
 		}
-		expect(colors).toContain(dark.orchestrator.toLowerCase());
+		await expect.poll(painted).toContain('#f2b83d');
+
+		await applyTheme(page, theme === 'light' ? 'dark' : 'light');
+		await page.evaluate((): void => {
+			(Reflect.get(window, 'painted') as string[]).length = 0;
+		});
+		if (theme === 'light') {
+			await page.getByRole('button', { name: 'Usar tema claro' }).click();
+		} else {
+			await page.getByRole('button', { name: 'Usar tema escuro' }).click();
+		}
+		await page.mouse.move(0, 700);
+		await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+
+		await expect.poll(painted).toContain(palette[theme]['scene-shade']);
+		const colors: string[] = await painted();
+		expect(colors).not.toContain('');
+		expect(colors).not.toContain(palette[theme === 'light' ? 'dark' : 'light']['scene-shade']);
 	});
 
 	test(`should show a visible focus ring on the main content when the skip link is activated by keyboard and the theme is ${theme}`, async ({
