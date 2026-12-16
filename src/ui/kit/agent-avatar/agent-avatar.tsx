@@ -73,7 +73,7 @@ const HEADS: readonly (readonly HeadLayer[])[] = parseHeads(heads);
 const ANTENNA_ORDER: readonly AgentAntenna[] = ['single', 'double', 'box'];
 const VISOR_ORDER: readonly AgentVisor[] = ['screen', 'band', 'lenses'];
 
-function variantOf(look: AgentLook | null): number {
+export function variantOf(look: AgentLook | null): number {
 	if (!look) return 0;
 	return (
 		ANTENNA_ORDER.indexOf(look.antenna) * VISOR_ORDER.length + VISOR_ORDER.indexOf(look.visor)

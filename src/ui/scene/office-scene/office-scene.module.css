@@ -23,27 +23,3 @@
 	display: block;
 	image-rendering: pixelated;
 }
-
-.name {
-	position: absolute;
-	overflow: hidden;
-	padding: 0 var(--space-4);
-	border-radius: var(--radius-sm);
-	background: var(--scene-label);
-	color: var(--sprite-base);
-	font-family: var(--font-pixel);
-	font-size: var(--font-size-2xs);
-	font-weight: var(--font-weight-semibold);
-	line-height: var(--line-height-base);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	transform: translateX(-50%);
-}
-
-.tag {
-	position: absolute;
-	display: flex;
-	border-radius: var(--radius-pill);
-	background: var(--surface-1);
-	transform: translate(-50%, -100%);
-}

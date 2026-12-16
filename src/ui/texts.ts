@@ -118,6 +118,7 @@ interface Texts {
 		finishedIn: (duration: string) => string;
 		neverCalled: string;
 		office: string;
+		sceneStates: Record<'active' | 'done' | 'noSignal' | 'neverCalled', string>;
 		calls: string;
 		treeTab: string;
 		sequenceTab: string;
@@ -347,6 +348,12 @@ export const texts: Texts = {
 		finishedIn: (duration: string) => `Terminou em ${duration}`,
 		neverCalled: 'Não chamado nesta sessão',
 		office: 'Escritório',
+		sceneStates: {
+			active: 'ativo',
+			done: 'concluído',
+			noSignal: 'sem sinal',
+			neverCalled: 'nunca',
+		},
 		calls: 'Chamadas',
 		treeTab: 'Árvore',
 		sequenceTab: 'Sequência',
