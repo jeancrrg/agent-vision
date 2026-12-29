@@ -173,23 +173,26 @@ describe('AgentPopover', () => {
 		['noSignal', true],
 		['active', false],
 		['done', false],
-	])('should draw the avatar off according to the state %s', (state: BadgeState, off: boolean) => {
-		render(
-			<AgentPopover
-				{...base}
-				state={state}
-				triggerRef={createRef<HTMLElement>()}
-				onClose={vi.fn()}
-			/>,
-		);
+	])(
+		'should draw the avatar off according to the state %s',
+		(state: BadgeState, off: boolean) => {
+			render(
+				<AgentPopover
+					{...base}
+					state={state}
+					triggerRef={createRef<HTMLElement>()}
+					onClose={vi.fn()}
+				/>,
+			);
 
-		expect(
-			screen
-				.getByRole('dialog')
-				.querySelector<SVGElement>('svg[data-agent-color]')
-				?.style.getPropertyValue('--sprite-base') === 'var(--robot-metal)',
-		).toBe(off);
-	});
+			expect(
+				screen
+					.getByRole('dialog')
+					.querySelector<SVGElement>('svg[data-agent-color]')
+					?.style.getPropertyValue('--sprite-base') === 'var(--robot-metal)',
+			).toBe(off);
+		},
+	);
 
 	it.each([null, undefined])(
 		'should display no token table nor description when they are %s',

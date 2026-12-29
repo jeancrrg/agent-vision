@@ -151,9 +151,9 @@ export async function goToLive(page: Page): Promise<void> {
 export async function leaveLive(page: Page): Promise<void> {
 	await page
 		.getByRole('navigation', { name: 'Seções' })
-		.getByRole('link', { name: 'Monitoramento', exact: true })
+		.getByRole('link', { name: 'Time', exact: true })
 		.click();
-	await expect(page.getByRole('heading', { level: 1, name: 'Monitoramento' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 1, name: 'Time' })).toBeVisible();
 }
 
 export async function setVisibility(page: Page, state: 'hidden' | 'visible'): Promise<void> {

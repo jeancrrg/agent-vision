@@ -80,8 +80,6 @@ describe('App hash routes', () => {
 		['#/', 'Escolha um escritório', 'Projetos'],
 		['#/p/abc/time', 'Time', 'Time'],
 		['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
-		['#/p/abc/historico', 'Histórico', 'Histórico'],
-		['#/p/abc/sessao/s1', 'Sessão', 'Sessão'],
 		['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
 		['#/p/abc/monitoramento', 'Monitoramento', 'Monitoramento'],
 		['#/nao-existe', 'Página não encontrada', 'Página não encontrada'],
@@ -117,15 +115,6 @@ describe('App hash routes', () => {
 		expect(screen.getByRole('main')).toHaveFocus();
 	});
 
-	it('should keep history marked when on the session detail', () => {
-		open('#/p/abc/sessao/s1');
-
-		expect(screen.getByRole('link', { name: 'Histórico' })).toHaveAttribute(
-			'aria-current',
-			'page',
-		);
-	});
-
 	it('should focus the content without changing the route when the skip link is used', () => {
 		open('#/p/abc/time');
 
@@ -134,6 +123,70 @@ describe('App hash routes', () => {
 		expect(screen.getByRole('main')).toHaveFocus();
 		expect(window.location.hash).toBe('#/p/abc/time');
 	});
+
+	it.each([
+		['#/p/abc/ao-vivo', 'Ao vivo'],
+		['#/p/abc/time', 'Time'],
+		['#/p/abc/resumo', 'Resumo'],
+	])(
+		'should offer three sections and mark only the open one when on route %s',
+		(hash: string, current: string) => {
+			open(hash);
+
+			const links: HTMLElement[] = within(
+				screen.getByRole('navigation', { name: 'Seções' }),
+			).getAllByRole('link');
+
+			expect(links.map((link: HTMLElement): string | null => link.textContent)).toEqual([
+				'Ao vivo',
+				'Time',
+				'Resumo',
+			]);
+			expect(
+				links
+					.filter((link: HTMLElement): boolean => link.hasAttribute('aria-current'))
+					.map((link: HTMLElement): (string | null)[] => [
+						link.textContent,
+						link.getAttribute('aria-current'),
+					]),
+			).toEqual([[current, 'page']]);
+		},
+	);
+
+	it('should mark no section when on the monitoring screen', () => {
+		open('#/p/abc/monitoramento');
+
+		const links: HTMLElement[] = within(
+			screen.getByRole('navigation', { name: 'Seções' }),
+		).getAllByRole('link');
+
+		expect(screen.getByRole('heading', { level: 1, name: 'Monitoramento' })).toBeVisible();
+		expect(links.map((link: HTMLElement): string | null => link.textContent)).toEqual([
+			'Ao vivo',
+			'Time',
+			'Resumo',
+		]);
+		links.forEach((link: HTMLElement): void => {
+			expect(link).not.toHaveAttribute('aria-current');
+		});
+	});
+
+	it.each(['#/p/abc/historico', '#/p/abc/sessao/s1'])(
+		'should show page not found without sections when on the removed route %s',
+		(hash: string) => {
+			open(hash);
+
+			expect(
+				screen.getByRole('heading', { level: 1, name: 'Página não encontrada' }),
+			).toBeVisible();
+			expect(document.title).toBe('Página não encontrada · agent-vision');
+			expect(screen.getByRole('link', { name: 'Voltar para Projetos' })).toHaveAttribute(
+				'href',
+				'#/',
+			);
+			expect(screen.queryByRole('navigation', { name: 'Seções' })).not.toBeInTheDocument();
+		},
+	);
 });
 
 describe('App theme toggle', () => {

@@ -312,9 +312,7 @@ function LiveSessions({
 		if (sessionsInProgress(view.snapshot.sessions).length === 0) {
 			return (
 				<Notice title={texts.live.emptyTitle} text={texts.live.empty} art={closedOffice}>
-					<Link to="../historico" relative="path">
-						{texts.live.seeHistory}
-					</Link>
+					<Link to="/">{texts.live.changeProject}</Link>
 				</Notice>
 			);
 		}

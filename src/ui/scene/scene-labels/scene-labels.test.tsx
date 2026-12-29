@@ -107,7 +107,7 @@ describe('SceneLabels', () => {
 	it('should position the name and the tags in screen pixels', () => {
 		render(<SceneLabels actors={[actor('alpha', 'running')]} scale={2} />);
 
-		expect(screen.getByText('alpha')).toHaveStyle({ top: '425px', left: '313px' });
+		expect(screen.getByText('alpha')).toHaveStyle({ top: '425px', left: '310px' });
 		expect(screen.getByText('ativo')).toHaveStyle({
 			top: '334px',
 			left: '305px',

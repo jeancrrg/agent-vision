@@ -84,13 +84,18 @@ describe('lastFinishedCall', () => {
 	it.each<CallStatus>(['running', 'no_signal'])(
 		'should return null when the only change is a call that is %s',
 		(status: CallStatus) => {
-			expect(lastFinishedCall(session('s1', []), session('s1', [call('1', status)]))).toBeNull();
+			expect(
+				lastFinishedCall(session('s1', []), session('s1', [call('1', status)])),
+			).toBeNull();
 		},
 	);
 
 	it('should return null when the sessions are different', () => {
 		expect(
-			lastFinishedCall(session('s1', []), session('s2', [done('1', '2026-01-01T10:01:00.000Z')])),
+			lastFinishedCall(
+				session('s1', []),
+				session('s2', [done('1', '2026-01-01T10:01:00.000Z')]),
+			),
 		).toBeNull();
 	});
 
@@ -118,6 +123,8 @@ describe('lastFinishedCall', () => {
 			startedAt: '2026-01-01T08:59:00.000Z',
 		};
 
-		expect(lastFinishedCall(session('s1', []), session('s1', [bare, earlier]))?.id).toBe('bare');
+		expect(lastFinishedCall(session('s1', []), session('s1', [bare, earlier]))?.id).toBe(
+			'bare',
+		);
 	});
 });

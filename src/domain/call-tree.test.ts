@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { callerOf, callTree, callTreeByRequest, type RequestTree, type TreeNode } from './call-tree';
+import {
+	callerOf,
+	callTree,
+	callTreeByRequest,
+	type RequestTree,
+	type TreeNode,
+} from './call-tree';
 import type { AgentCall, Session } from './session';
 
 function call(
@@ -107,8 +113,8 @@ describe('callTreeByRequest', () => {
 		trees.map(({ request, tree }: RequestTree) => ({
 			id: request.requestId,
 			kind: request.kind,
-			calls: request.calls.map((entry: RequestTree['request']['calls'][number]): string =>
-				entry.call.id,
+			calls: request.calls.map(
+				(entry: RequestTree['request']['calls'][number]): string => entry.call.id,
 			),
 			orchestrated: ids(tree.orchestrated),
 			unlinked: ids(tree.unlinked),
@@ -163,7 +169,9 @@ describe('callTreeByRequest', () => {
 	});
 
 	it('should keep an unknown request group when it has a root call of its own', () => {
-		const trees: RequestTree[] = callTreeByRequest(session([inRequest('a', 1, null, undefined)]));
+		const trees: RequestTree[] = callTreeByRequest(
+			session([inRequest('a', 1, null, undefined)]),
+		);
 
 		expect(shape(trees)).toEqual([
 			{ id: undefined, kind: 'unknown', calls: ['a'], orchestrated: ['a'], unlinked: [] },

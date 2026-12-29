@@ -6,8 +6,8 @@ const routes: readonly (readonly [string, string, string])[] = [
 	['#/', 'Escolha um escritório', 'Projetos'],
 	['#/p/abc/time', 'Time', 'Time'],
 	['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
-	['#/p/abc/historico', 'Histórico', 'Histórico'],
-	['#/p/abc/sessao/s1', 'Sessão', 'Sessão'],
+	['#/p/abc/historico', 'Página não encontrada', 'Página não encontrada'],
+	['#/p/abc/sessao/s1', 'Página não encontrada', 'Página não encontrada'],
 	['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
 	['#/p/abc/monitoramento', 'Monitoramento', 'Monitoramento'],
 	['#/?apresentacao=1', 'Escolha um escritório', 'Projetos'],
@@ -18,9 +18,7 @@ const routes: readonly (readonly [string, string, string])[] = [
 const sections: readonly (readonly [string, string, string])[] = [
 	['Ao vivo', 'ao-vivo', 'Ao vivo'],
 	['Time', 'time', 'Time'],
-	['Histórico', 'historico', 'Histórico'],
 	['Resumo', 'resumo', 'Resumo do time'],
-	['Monitoramento', 'monitoramento', 'Monitoramento'],
 ];
 
 const PROJECTS: string = 'Escolha um escritório';
@@ -177,6 +175,38 @@ test('should return to Projects when the back link is activated by keyboard on a
 	await expect(heading(page, PROJECTS)).toBeVisible();
 	await expect(page.getByRole('main')).toBeFocused();
 });
+
+for (const address of ['/#/p/abc/monitoramento', '/?demo=1#/p/demo/monitoramento']) {
+	test(`should show the three sections with none marked when ${address} is opened`, async ({
+		page,
+	}: {
+		page: Page;
+	}): Promise<void> => {
+		await page.goto(address);
+		await expect(heading(page, 'Monitoramento')).toBeVisible();
+		const nav: Locator = page.getByRole('navigation', { name: 'Seções' });
+
+		await expect(nav.getByRole('link')).toHaveText(['Ao vivo', 'Time', 'Resumo']);
+		await expect(nav.locator('[aria-current]')).toHaveCount(0);
+	});
+}
+
+for (const hash of ['#/p/abc/historico', '#/p/abc/sessao/s1']) {
+	test(`should show no sections and lead back to Projects when the removed route ${hash} is opened`, async ({
+		page,
+	}: {
+		page: Page;
+	}): Promise<void> => {
+		await page.goto(`/${hash}`);
+		await expect(heading(page, 'Página não encontrada')).toBeVisible();
+		await expect(page.getByRole('navigation', { name: 'Seções' })).toHaveCount(0);
+
+		await page.getByRole('link', { name: 'Voltar para Projetos' }).click();
+
+		await expect(heading(page, PROJECTS)).toBeVisible();
+		expect(new URL(page.url()).hash).toBe('#/');
+	});
+}
 
 test('should make no external request and no CSP violation when browsing the app', async ({
 	page,

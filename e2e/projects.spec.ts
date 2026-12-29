@@ -282,6 +282,8 @@ test('should add nothing and show no message when the name dialog is cancelled',
 }): Promise<void> => {
 	await choose(page, 'loja/.claude');
 	await openOffice(page).click();
+	await expect(nameDialog(page)).toBeVisible();
+	await expect(nameField(page)).toBeFocused();
 
 	await page.keyboard.press('Escape');
 
