@@ -517,6 +517,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 		await expect(page.getByRole('heading', { level: 2, name: 'Luzes apagadas' })).toBeVisible();
 		await expect(sessionSelect(page)).toHaveCount(0);
+		await expect(page.getByText('Ver histórico')).toHaveCount(0);
 		await expectNoSeriousViolations(page);
 
 		await page.getByRole('link', { name: 'Trocar de projeto' }).click();
@@ -526,3 +527,24 @@ for (const theme of ['light', 'dark'] as const) {
 		).toBeVisible();
 	});
 }
+
+test('should go to Projects and focus the content when changing project by keyboard', async ({
+	page,
+}: {
+	page: Page;
+}): Promise<void> => {
+	await open(page);
+	await page.clock.fastForward('31:00');
+	await expect(page.getByRole('heading', { level: 2, name: 'Luzes apagadas' })).toBeVisible();
+	const change: Locator = page.getByRole('link', { name: 'Trocar de projeto' });
+
+	await change.focus();
+	await expect(change).toBeFocused();
+	await page.keyboard.press('Enter');
+
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Escolha um escritório' }),
+	).toBeVisible();
+	expect(hash(page)).toBe('#/');
+	await expect(page.getByRole('main')).toBeFocused();
+});
