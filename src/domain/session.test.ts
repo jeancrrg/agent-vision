@@ -98,7 +98,10 @@ describe('selectableSessions', () => {
 
 	it('should list sessions in progress before the ones finished today', () => {
 		expect(
-			idsOf([session('ended', 'ended', local(2, 14)), session('live', 'active', local(2, 9))]),
+			idsOf([
+				session('ended', 'ended', local(2, 14)),
+				session('live', 'active', local(2, 9)),
+			]),
 		).toEqual(['live', 'ended']);
 	});
 
