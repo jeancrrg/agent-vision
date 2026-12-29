@@ -116,9 +116,9 @@ describe('TreeNode', () => {
 			/>,
 		);
 
-		expect(screen.getByRole('treeitem')).toHaveAccessibleName(
-			/^alpha\s+Montar a tela\s+950 tokens\s+Concluído\s+42s$/,
-		);
+		const item: HTMLElement = screen.getByRole('treeitem');
+		expect(item).toHaveAccessibleName(/^alpha\s+Montar a tela\s+950 tokens\s+Concluído/);
+		expect(item.textContent).toBe('alpha Montar a tela 950 tokens Concluído 42s');
 		expect(screen.getByTitle('Montar a tela')).toHaveTextContent('Montar a tela');
 	});
 

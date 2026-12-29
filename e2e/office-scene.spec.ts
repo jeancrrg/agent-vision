@@ -52,7 +52,7 @@ for (const { width, height } of viewports) {
 			await open(page);
 			await applyTheme(page, theme);
 
-			await expect(office(page).getByText('Orquestrador', { exact: true })).toBeVisible();
+			await expect(office(page).getByText('orquestrador', { exact: true })).toBeVisible();
 			await expectStates(page, 'alpha', ['ativo']);
 			await expectStates(page, 'beta', ['ativo', 'sem sinal']);
 			await expectStates(page, 'gamma', ['nunca']);
@@ -150,10 +150,12 @@ test('should hide the canvas and its labels from assistive technology and keep t
 	expect(await office(page).ariaSnapshot()).not.toMatch(/ativo|sem sinal|nunca|alpha/);
 
 	const team: Locator = page.getByRole('region', { name: 'Time', exact: true });
-	await expect(team.getByRole('listitem').filter({ hasText: 'alpha' }).first()).toBeVisible();
-	await expect(team.getByRole('listitem').filter({ hasText: 'beta' })).toContainText('Sem sinal');
-	await expect(team.getByRole('listitem').filter({ hasText: 'gamma' })).toContainText(
-		'Não chamado nesta sessão',
+	await expect(team.getByRole('button', { name: /^alpha/ })).toBeVisible();
+	await expect(team.getByRole('button', { name: /^beta/ })).toContainText(
+		'teve chamada sem sinal',
+	);
+	await expect(team.getByRole('group', { name: 'Nunca chamados · 1' })).toContainText(
+		/gamma\s*Na área de descanso/,
 	);
 });
 

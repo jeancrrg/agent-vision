@@ -51,7 +51,7 @@ for (const { width, height } of viewports) {
 			await applyTheme(page, theme);
 
 			const office: Locator = page.getByRole('region', { name: 'Escritório', exact: true });
-			const orchestrator: Locator = office.getByText('Orquestrador', { exact: true });
+			const orchestrator: Locator = office.getByText('orquestrador', { exact: true });
 			await expect(orchestrator).toHaveCSS('color', rgb(dark.orchestrator));
 			await expect(orchestrator).toHaveCSS('background-color', 'rgba(13, 20, 36, 0.86)');
 

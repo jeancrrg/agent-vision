@@ -199,7 +199,7 @@ export async function useDarkTheme(page: Page): Promise<void> {
 }
 
 export const tree = (page: Page): Locator =>
-	page.getByRole('group', { name: 'Árvore de chamadas' });
+	page.getByRole('region', { name: 'Árvore de chamadas' });
 export const sequence = (page: Page): Locator =>
 	page.getByRole('region', { name: 'Sequência de chamadas' });
 export async function showTab(page: Page, name: 'Árvore' | 'Sequência'): Promise<void> {
@@ -212,7 +212,7 @@ export const team = (page: Page): Locator =>
 export const counters = (page: Page): Locator =>
 	page.getByRole('region', { name: 'Resumo ao vivo' }).getByRole('listitem');
 export const node = (page: Page, description: string): Locator =>
-	tree(page).getByRole('button').filter({ hasText: description });
+	tree(page).getByRole('treeitem').filter({ hasText: description });
 export const emptyTitle = (page: Page): Locator =>
 	page.getByRole('heading', { level: 2, name: 'Luzes apagadas' });
 export const errorTitle = (page: Page): Locator =>

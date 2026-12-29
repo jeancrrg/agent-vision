@@ -101,21 +101,26 @@ test('should show the team, tree and sequence from the real folder when the work
 	const worker: PageWorker = await created;
 	expect(worker.url()).toMatch(/live\.worker/);
 	await expect(tree(page)).toBeVisible();
-	await expect(counters(page)).toHaveText(['2 chamadas ativas', '3 chamadas', '4,0 mil tokens']);
-	await expect(tree(page).getByRole('button')).toHaveCount(3);
+	await expect(counters(page)).toHaveText(['2 ativos', '3 chamadas', '4,0 mil tokens']);
+	await expect(tree(page).getByRole('treeitem')).toHaveText([
+		/^orquestrador/,
+		/^alpha.*Mapear o fluxo real/,
+		/^alpha.*Revisar a entrega real/,
+		/^beta.*Conferir o resultado real/,
+	]);
 	await expect(node(page, 'Mapear o fluxo real')).toContainText('Concluído');
 	await expect(node(page, 'Mapear o fluxo real')).toContainText('4,0 mil tokens');
 	await expect(node(page, 'Revisar a entrega real')).toContainText('Ativo');
 	await showTab(page, 'Sequência');
 	await expect(sequence(page).getByRole('button')).toHaveText([
-		/^1alpha.*Mapear o fluxo real/,
-		/^2alpha.*Revisar a entrega real/,
-		/^3beta.*Conferir o resultado real.*Chamado por alpha.*aninhada/,
+		/^1\s*alpha.*Mapear o fluxo real/,
+		/^2\s*alpha.*Revisar a entrega real/,
+		/^3\s*beta.*Conferir o resultado real.*via alpha.*aninhada/,
 	]);
-	await expect(team(page).getByRole('listitem').filter({ hasText: 'gamma' })).toContainText(
-		'Não chamado nesta sessão',
+	await expect(team(page).getByRole('group', { name: 'Nunca chamados · 1' })).toContainText(
+		/gamma\s*Na área de descanso/,
 	);
-	await expect(team(page).getByRole('listitem').filter({ hasText: 'beta' })).toContainText(
+	await expect(team(page).getByRole('button', { name: /^beta/ })).toContainText(
 		'Conferir o resultado real',
 	);
 	expect(page.workers()).toHaveLength(1);
@@ -146,7 +151,7 @@ test('should show new events within three seconds when they are appended while t
 	});
 	await goToLive(page);
 	await expect(node(page, 'Primeira tarefa')).toContainText('Ativo');
-	await expect(counters(page)).toHaveText(['1 chamada ativa', '1 chamada', '0 tokens']);
+	await expect(counters(page)).toHaveText(['1 ativo', '1 chamada', '0 tokens']);
 	const log: Locator = page.getByRole('log');
 
 	await appendText(page, file, callStopLine(session, 'a1', 0, TOKENS));
@@ -155,6 +160,14 @@ test('should show new events within three seconds when they are appended while t
 	});
 	await expect(counters(page).nth(2)).toHaveText('4,0 mil tokens');
 	await expect(log).toContainText('alpha concluiu');
+	const toast: Locator = page.getByRole('status').filter({ hasText: 'ding!' });
+	await expect(toast).toContainText(/alpha.*Terminou em/);
+	await expect(toast).toHaveAttribute('aria-live', 'off');
+	await expect(
+		page.locator('[aria-live="polite"]').filter({ hasText: 'alpha concluiu' }),
+	).toHaveCount(1);
+	await toast.getByRole('button', { name: 'Dispensar aviso' }).click();
+	await expect(toast).toHaveCount(0);
 
 	await appendText(
 		page,
@@ -191,7 +204,7 @@ test('should show new events within three seconds when they are appended while t
 	await expect(
 		sequence(page).getByRole('button').filter({ hasText: 'Primeira tarefa' }),
 	).not.toContainText('em paralelo');
-	await expect(counters(page).first()).toHaveText('2 chamadas ativas');
+	await expect(counters(page).first()).toHaveText('2 ativos');
 	await expect(log).toContainText('beta começou');
 
 	await appendText(
@@ -209,7 +222,7 @@ test('should show new events within three seconds when they are appended while t
 	);
 	await expect(
 		sequence(page).getByRole('button').filter({ hasText: 'Subagente aninhado' }),
-	).toContainText('Chamado por beta', { timeout: REALTIME_MS });
+	).toContainText('via beta', { timeout: REALTIME_MS });
 	await expect(
 		sequence(page).getByRole('button').filter({ hasText: 'Subagente aninhado' }),
 	).toContainText('aninhada');
@@ -251,10 +264,12 @@ test('should mark the call without signal with icon and text when the session is
 	const lost: Locator = counters(page).filter({ hasText: 'sem sinal' });
 	await expect(lost).toHaveText('1 sem sinal');
 	await expect(lost.locator('svg')).toHaveCount(1);
-	await expect(counters(page).first()).toHaveText('0 chamadas ativas');
-	await expect(team(page).getByRole('listitem').filter({ hasText: 'alpha' })).toContainText(
-		'Sem sinal',
-	);
+	await expect(counters(page).first()).toHaveText('0 ativos');
+	await expect(
+		team(page)
+			.getByRole('group', { name: 'Sem sinal · 1' })
+			.getByRole('button', { name: /^alpha/ }),
+	).toContainText(/Último evento há/);
 	await expectNoSeriousViolations(page);
 });
 
@@ -306,6 +321,7 @@ for (const theme of ['light', 'dark'] as const) {
 		await expectNoSeriousViolations(page);
 
 		await node(page, 'Mapear o fluxo real').click();
+		await expect(page.getByRole('dialog', { name: 'Detalhes de alpha' })).toBeVisible();
 		await expectNoSeriousViolations(page);
 	});
 
@@ -429,7 +445,7 @@ test('should keep the screen working when files have invalid names or invalid li
 
 	await goToLive(page);
 
-	await expect(counters(page)).toHaveText(['2 chamadas ativas', '3 chamadas', '4,0 mil tokens']);
+	await expect(counters(page)).toHaveText(['2 ativos', '3 chamadas', '4,0 mil tokens']);
 	await expect(page.getByRole('alert')).toHaveCount(0);
 
 	await appendText(page, EVENTS_FILE, '{"cortada":\n');
@@ -503,7 +519,7 @@ test('should show the error state and read again when the worker fails and the u
 	await page.getByRole('button', { name: 'Tentar de novo' }).click();
 
 	await expect(tree(page)).toBeVisible();
-	await expect(counters(page).first()).toHaveText('2 chamadas ativas');
+	await expect(counters(page).first()).toHaveText('2 ativos');
 	await expect(errorTitle(page)).toHaveCount(0);
 });
 
