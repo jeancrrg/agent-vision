@@ -21,6 +21,7 @@ export default defineConfig(
 		'docs/',
 		'fixtures/',
 		'sandbox/',
+		'src/ui/tokens/',
 	]),
 	js.configs.recommended,
 	{

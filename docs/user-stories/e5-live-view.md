@@ -18,7 +18,7 @@ Prioridade: M · Tamanho: G · RF18, RF19 · RN-01, RN-02, RN-06 · RNF07
 Prioridade: M · Tamanho: M · RF20 · RN-03
 
 - **Dado** uma sessão, **então** vejo uma lista numerada das chamadas em ordem de início, agrupada pelo pedido que as originou ("Pedido 1, 14:02"), com agente (cor e ícone), descrição, chamador, estado e duração.
-- **Dado** chamadas que começaram juntas (paralelas), **então** aparecem lado a lado com a marca "em paralelo".
+- **Dado** chamadas que começaram juntas (paralelas), **então** aparecem empilhadas na lista, uma por linha, cada uma com a tag "em paralelo", sem grade lado a lado nem contêiner de grupo.
 - **Dado** o mesmo agente chamado mais de uma vez, **então** cada chamada aparece na sua posição, com o número da vez ("2ª chamada").
 - **Dado** um pedido automático, **então** o grupo aparece discreto com o rótulo "automático".
 - Ao lado da sequência há a lista dos agentes do time ainda não chamados na sessão, para o usuário notar ausências.

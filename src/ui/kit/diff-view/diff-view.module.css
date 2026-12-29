@@ -1,31 +1,31 @@
 .diff {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
+	gap: var(--space-8);
 }
 
 .summary {
-	color: var(--color-text-muted);
-	font-size: var(--font-size-sm);
+	color: var(--text-muted);
+	font-size: var(--fs-caption);
 }
 
 .scroll {
 	position: relative;
 	max-height: var(--size-diff-max);
 	overflow: auto;
-	border: var(--border-width) solid var(--color-border);
+	border: var(--border-width) solid var(--border);
 	border-radius: var(--radius-md);
-	background: var(--color-bg);
+	background: var(--bg);
 }
 
 .lines {
 	width: max-content;
 	min-width: 100%;
 	margin: 0;
-	padding: var(--space-2) 0;
+	padding: var(--space-8) 0;
 	list-style: none;
 	font-family: var(--font-mono);
-	font-size: var(--font-size-sm);
+	font-size: var(--fs-caption);
 	line-height: var(--line-height-base);
 	tab-size: 4;
 	white-space: pre;
@@ -33,31 +33,31 @@
 
 .lines li {
 	display: flex;
-	gap: var(--space-2);
-	padding: 0 var(--space-3);
+	gap: var(--space-8);
+	padding: 0 var(--space-12);
 }
 
 .added,
 .removed {
-	background: var(--color-surface-3);
+	background: var(--surface-3);
 	font-weight: var(--font-weight-bold);
 }
 
 .context {
-	color: var(--color-text-2);
+	color: var(--text-2);
 }
 
 .sign {
 	flex: none;
-	width: var(--space-2);
+	width: var(--space-8);
 }
 
 .added .sign {
-	color: var(--color-done);
+	color: var(--state-done);
 }
 
 .removed .sign {
-	color: var(--color-danger);
+	color: var(--danger);
 }
 
 .hidden {

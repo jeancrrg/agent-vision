@@ -4,6 +4,7 @@ interface Texts {
 		title: (screen: string) => string;
 		skipToContent: string;
 		sections: string;
+		rootMissing: string;
 		useLightTheme: string;
 		useDarkTheme: string;
 	};
@@ -22,6 +23,18 @@ interface Texts {
 	>;
 	nav: Record<'live' | 'team' | 'history' | 'summary' | 'monitoring', string>;
 	states: Record<'active' | 'done' | 'noSignal' | 'idle' | 'neverCalled', string>;
+	kit: {
+		selectLabel: (label: string, value: string) => string;
+		loading: string;
+		avatarNoSignal: (name: string) => string;
+		agentModel: (model: string) => string;
+		agentTools: (count: number) => string;
+		invalidAgent: string;
+		copyPath: string;
+		popoverLabel: (name: string) => string;
+		toastDing: string;
+		toastDismiss: string;
+	};
 	demo: {
 		label: string;
 		notice: string;
@@ -90,6 +103,9 @@ interface Texts {
 		project: string;
 		session: string;
 		sessionOption: (start: string) => string;
+		endedSessionOption: (start: string) => string;
+		inactiveSessionOption: (start: string) => string;
+		teamName: string;
 		today: (time: string) => string;
 		activeCount: (count: number) => string;
 		callCount: (count: number) => string;
@@ -101,9 +117,19 @@ interface Texts {
 		waitingFor: (count: number) => string;
 		groups: Record<'running' | 'waiting' | 'no_signal' | 'done' | 'never_called', string>;
 		running: string;
-		noEnd: string;
+		lastEventAgo: (elapsed: string) => string;
+		lostBefore: (action: string) => string;
+		noneInFilter: string;
+		uncalled: string;
+		treeOf: (request: string) => string;
+		via: (caller: string) => string;
 		finishedIn: (duration: string) => string;
 		neverCalled: string;
+		office: string;
+		sceneStates: Record<'active' | 'done' | 'noSignal' | 'neverCalled', string>;
+		calls: string;
+		treeTab: string;
+		sequenceTab: string;
 		tree: string;
 		unknownCaller: string;
 		sequence: string;
@@ -121,6 +147,12 @@ interface Texts {
 		detailsOf: string;
 		closeDetails: string;
 		tokenParts: Record<'input' | 'output' | 'cacheRead' | 'cacheWrite' | 'total', string>;
+		activity: string;
+		activityFeed: string;
+		collapse: string;
+		expand: string;
+		noActivity: string;
+		calledWith: (caller: string, description: string | undefined) => string;
 		started: (agent: string) => string;
 		finished: (agent: string) => string;
 		lostSignal: (agent: string) => string;
@@ -186,6 +218,7 @@ export const texts: Texts = {
 		title: (screen: string) => `${screen} · agent-vision`,
 		skipToContent: 'Pular para o conteúdo',
 		sections: 'Seções',
+		rootMissing: 'Elemento #root não encontrado',
 		useLightTheme: 'Usar tema claro',
 		useDarkTheme: 'Usar tema escuro',
 	},
@@ -214,6 +247,18 @@ export const texts: Texts = {
 		noSignal: 'Sem sinal',
 		idle: 'Aguardando',
 		neverCalled: 'Nunca chamado',
+	},
+	kit: {
+		selectLabel: (label: string, value: string) => `${label}: ${value}`,
+		loading: 'Carregando',
+		avatarNoSignal: (name: string) => `${name}, sem sinal`,
+		agentModel: (model: string) => `modelo ${model}`,
+		agentTools: (count: number) => (count === 1 ? '1 ferramenta' : `${count} ferramentas`),
+		invalidAgent: 'Agente inválido',
+		copyPath: 'Copiar caminho',
+		popoverLabel: (name: string) => `Detalhes de ${name}`,
+		toastDing: 'ding!',
+		toastDismiss: 'Dispensar aviso',
 	},
 	demo: {
 		label: 'Demonstração',
@@ -295,13 +340,16 @@ export const texts: Texts = {
 		project: 'Projeto',
 		session: 'Sessão',
 		sessionOption: (start: string) => `${start} · ao vivo`,
+		endedSessionOption: (start: string) => `${start} · encerrada`,
+		inactiveSessionOption: (start: string) => `${start} · sem atividade`,
+		teamName: 'principal',
 		today: (time: string) => `hoje ${time}`,
-		activeCount: (count: number) => (count === 1 ? 'chamada ativa' : 'chamadas ativas'),
+		activeCount: (count: number) => (count === 1 ? 'ativo' : 'ativos'),
 		callCount: (count: number) => (count === 1 ? 'chamada' : 'chamadas'),
 		tokenCount: 'tokens',
 		noSignalCount: 'sem sinal',
 		team: 'Time',
-		orchestrator: 'Orquestrador',
+		orchestrator: 'orquestrador',
 		mainSession: 'Sessão principal',
 		waitingFor: (count: number) =>
 			count === 1 ? 'Esperando 1 chamada' : `Esperando ${count} chamadas`,
@@ -313,9 +361,24 @@ export const texts: Texts = {
 			never_called: 'Nunca chamados',
 		},
 		running: 'Em execução',
-		noEnd: 'Término não recebido',
+		lastEventAgo: (elapsed: string) => `Último evento há ${elapsed}`,
+		lostBefore: (action: string) => `${action} · teve chamada sem sinal`,
+		noneInFilter: 'Nenhum agente neste filtro.',
+		uncalled: 'Ainda não chamados',
+		treeOf: (request: string) => `Árvore de chamadas, ${request}`,
+		via: (caller: string) => `via ${caller}`,
 		finishedIn: (duration: string) => `Terminou em ${duration}`,
-		neverCalled: 'Não chamado nesta sessão',
+		neverCalled: 'Na área de descanso',
+		office: 'Escritório',
+		sceneStates: {
+			active: 'ativo',
+			done: 'concluído',
+			noSignal: 'sem sinal',
+			neverCalled: 'nunca',
+		},
+		calls: 'Chamadas',
+		treeTab: 'Árvore',
+		sequenceTab: 'Sequência',
 		tree: 'Árvore de chamadas',
 		unknownCaller: 'Chamador desconhecido',
 		sequence: 'Sequência de chamadas',
@@ -330,6 +393,13 @@ export const texts: Texts = {
 		calledBy: (caller: string) => `Chamado por ${caller}`,
 		tokens: (total: string) => `${total} tokens`,
 		tokensUnavailable: 'tokens indisponíveis',
+		activity: 'Atividade',
+		activityFeed: 'Feed de atividade',
+		collapse: 'Recolher',
+		expand: 'Expandir',
+		noActivity: 'Nenhuma atividade nesta sessão.',
+		calledWith: (caller: string, description: string | undefined) =>
+			description ? `${caller} · ${description}` : caller,
 		detailsOf: 'Detalhes de ',
 		closeDetails: 'Fechar detalhes',
 		tokenParts: {

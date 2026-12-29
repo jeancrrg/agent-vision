@@ -37,6 +37,22 @@ describe('StateBadge', () => {
 		expect(container.querySelector('svg')).toBeInTheDocument();
 	});
 
+	it('should keep the state text available beside the time when the variant is mono', () => {
+		const { container } = render(<StateBadge state="active" variant="mono" label="1m 12s" />);
+
+		expect(container.firstChild).toHaveAttribute('title', 'Ativo');
+		expect(container).toHaveTextContent('Ativo 1m 12s');
+		expect(screen.getByText('1m 12s')).toBeVisible();
+		expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+	});
+
+	it('should show the state text once when the variant is mono without a label', () => {
+		const { container } = render(<StateBadge state="done" variant="mono" />);
+
+		expect(container).toHaveTextContent(/^Concluído$/);
+		expect(screen.getByText('Concluído')).toBeVisible();
+	});
+
 	it('should keep the icon when a custom label is given', () => {
 		const { container } = render(<StateBadge state="done" label="Concluída" />);
 

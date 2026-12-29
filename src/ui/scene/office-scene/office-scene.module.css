@@ -1,0 +1,25 @@
+.viewport {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	background: var(--bg);
+}
+
+.viewport:focus-visible {
+	outline-offset: calc(var(--focus-width) * -1);
+}
+
+.stage {
+	position: relative;
+	flex: none;
+	overflow: hidden;
+	margin: auto;
+	border-radius: var(--radius-lg);
+	background: var(--scene-bg);
+}
+
+.canvas {
+	display: block;
+	image-rendering: pixelated;
+}

@@ -1,0 +1,131 @@
+import type { RosterEntry, RosterState } from '../../domain/team-roster';
+
+export type Pose = 'seated' | 'standing' | 'off';
+
+export interface Point {
+	x: number;
+	y: number;
+}
+
+export interface Area extends Point {
+	width: number;
+	height: number;
+}
+
+export interface Actor extends Point {
+	agentType: string;
+	pose: Pose;
+	state: RosterState;
+	lost: boolean;
+}
+
+export const MAP_WIDTH: number = 550;
+export const MAP_HEIGHT: number = 350;
+
+export const ORCHESTRATOR_SEAT: Point = { x: 427, y: 46 };
+
+const SCALES: readonly number[] = [2, 1.5, 1.25, 1];
+const MIN_SCALE: number = 1;
+
+const BAY_COLUMNS: readonly number[] = [14, 120, 226];
+const BAY_ROWS: readonly number[] = [46, 146, 246];
+const BAYS: readonly Point[] = BAY_ROWS.flatMap((y: number): Point[] =>
+	BAY_COLUMNS.map((x: number): Point => ({ x, y })),
+);
+const SEAT_OFFSET: Point = { x: 37, y: 30 };
+const CHAIR_OFFSET: Area = { x: 0, y: 5, width: 21, height: 22 };
+const FLOOR_OFFSET: Point = { x: 0, y: 22 };
+
+const REST_SEATS: readonly Point[] = [
+	{ x: 420, y: 200 },
+	{ x: 398, y: 252 },
+	{ x: 364, y: 240 },
+	{ x: 396, y: 206 },
+	{ x: 432, y: 270 },
+	{ x: 340, y: 226 },
+	{ x: 440, y: 228 },
+	{ x: 468, y: 280 },
+	{ x: 498, y: 280 },
+	{ x: 390, y: 302 },
+];
+
+const CHARGING_SEATS: readonly (readonly Point[])[] = [
+	[{ x: 352, y: 297 }],
+	[
+		{ x: 342, y: 297 },
+		{ x: 363, y: 297 },
+	],
+];
+
+const poses: Readonly<Record<RosterState, Pose>> = {
+	running: 'seated',
+	no_signal: 'off',
+	done: 'standing',
+	never_called: 'standing',
+};
+
+export function fitScale(width: number, height: number): number {
+	return (
+		SCALES.find(
+			(scale: number): boolean => MAP_WIDTH * scale <= width && MAP_HEIGHT * scale <= height,
+		) ?? MIN_SCALE
+	);
+}
+
+export function chairArea({ x, y }: Point): Area {
+	return { ...CHAIR_OFFSET, x: x + CHAIR_OFFSET.x, y: y + CHAIR_OFFSET.y };
+}
+
+export function floorBesideChair(chair: Area): Point {
+	return { x: chair.x + FLOOR_OFFSET.x, y: chair.y + FLOOR_OFFSET.y };
+}
+
+function bayAssignment(agents: readonly RosterEntry[]): Map<string, Point> {
+	const free: Map<number, Point> = new Map<number, Point>(BAYS.entries());
+	const assigned: Map<string, Point> = new Map<string, Point>();
+	const working: RosterEntry[] = agents.filter(
+		({ state }: RosterEntry): boolean => poses[state] === 'seated',
+	);
+	for (const { agentType } of working) {
+		const home: number = agents.findIndex(
+			(entry: RosterEntry): boolean => entry.agentType === agentType,
+		);
+		const bay: Point | undefined = free.get(home);
+		if (!bay) continue;
+		assigned.set(agentType, bay);
+		free.delete(home);
+	}
+	const spare: Point[] = [...free.values()];
+	for (const { agentType } of working) {
+		if (assigned.has(agentType)) continue;
+		const bay: Point | undefined = spare.shift();
+		if (bay) assigned.set(agentType, bay);
+	}
+	return assigned;
+}
+
+export function placeActors(agents: readonly RosterEntry[]): Actor[] {
+	const bays: Map<string, Point> = bayAssignment(agents);
+	const lost: number = agents.filter(
+		({ state }: RosterEntry): boolean => poses[state] === 'off',
+	).length;
+	const charging: Point[] = [
+		...(CHARGING_SEATS[Math.min(lost, CHARGING_SEATS.length) - 1] ?? []),
+	];
+	const rest: Point[] = [...REST_SEATS];
+
+	function seatOf(agentType: string, pose: Pose): Point | undefined {
+		if (pose === 'off') return charging.shift();
+		if (pose === 'standing') return rest.shift();
+		const bay: Point | undefined = bays.get(agentType);
+		return bay && { x: bay.x + SEAT_OFFSET.x, y: bay.y + SEAT_OFFSET.y };
+	}
+
+	return agents
+		.flatMap(({ agentType, state, lost }: RosterEntry): Actor[] => {
+			const pose: Pose = poses[state];
+			const seat: Point | undefined = seatOf(agentType, pose);
+			return seat ? [{ agentType, pose, state, lost, ...seat }] : [];
+		})
+		.sort((first: Actor, second: Actor): number => first.y - second.y);
+}

@@ -4,6 +4,7 @@ import {
 	type MemoryProjectFolder,
 } from '../adapters/fs-memory/memory-project-folder';
 import { FolderMissingError, type FolderGrant, type FolderPicker } from '../ports/folder-picker';
+import type { LiveFeed } from '../ports/live-feed';
 import type { ProjectFolder } from '../ports/project-folder';
 import type { Storage } from '../ports/storage';
 import type { ChangePlan, PlanResult } from './install/types';
@@ -155,7 +156,7 @@ interface Harness {
 	handles: Handle[];
 }
 
-function harness(initial?: unknown): Harness {
+function harness(initial?: unknown, createLiveFeed?: (grant: FolderGrant) => LiveFeed): Harness {
 	const values: Map<string, unknown> = new Map<string, unknown>();
 	if (initial !== undefined) values.set('projects', initial);
 	const get: Harness['get'] = vi.fn((key: string) => Promise.resolve(values.get(key)));
@@ -184,7 +185,7 @@ function harness(initial?: unknown): Harness {
 				: null,
 	};
 	return {
-		catalog: createProjectCatalog({ picker, storage, collector: COLLECTOR }),
+		catalog: createProjectCatalog({ picker, storage, collector: COLLECTOR, createLiveFeed }),
 		values,
 		get,
 		set,
@@ -928,4 +929,105 @@ describe('createProjectCatalog last opened project', () => {
 			await expect(context.catalog.lastOpened()).resolves.toBeNull();
 		},
 	);
+});
+
+describe('createProjectCatalog live feed', () => {
+	interface LiveContext {
+		context: Harness;
+		fake: FakeFolder;
+		id: string;
+		feed: LiveFeed;
+		create: Mock<(grant: FolderGrant) => LiveFeed>;
+	}
+
+	async function liveContext(): Promise<LiveContext> {
+		const feed: LiveFeed = { subscribe: (): (() => void) => (): void => undefined };
+		const create: Mock<(grant: FolderGrant) => LiveFeed> = vi.fn<
+			(grant: FolderGrant) => LiveFeed
+		>((): LiveFeed => feed);
+		const context: Harness = harness(undefined, create);
+		const fake: FakeFolder = fakeFolder();
+		const id: string = await addProject(context, fake, 'loja');
+		return { context, fake, id, feed, create };
+	}
+
+	it('should create the live feed with the restored grant and expose it when the project opens', async () => {
+		const { context, id, feed, create }: LiveContext = await liveContext();
+
+		const project: OpenedProject = await openReady(context.catalog, id);
+
+		expect(create).toHaveBeenCalledTimes(1);
+		const grant: FolderGrant | undefined = create.mock.calls[0]?.[0];
+		expect(grant?.handle).toBe(context.handles[0]);
+		expect(grant?.name).toBe('.claude');
+		expect(project.live).toBe(feed);
+	});
+
+	it('should create a new live feed when the project opens again', async () => {
+		const { context, id, create }: LiveContext = await liveContext();
+
+		await openReady(context.catalog, id);
+		await openReady(context.catalog, id);
+
+		expect(create).toHaveBeenCalledTimes(2);
+	});
+
+	it('should leave the live feed undefined when the dependency is not given', async () => {
+		const context: Harness = harness();
+		const id: string = await addProject(context, fakeFolder(), 'loja');
+
+		const project: OpenedProject = await openReady(context.catalog, id);
+
+		expect(project.live).toBeUndefined();
+	});
+
+	it('should not create the live feed when access expired', async () => {
+		const { context, fake, id, create }: LiveContext = await liveContext();
+		fake.granted = false;
+
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
+			status: 'access_required',
+		});
+
+		expect(create).not.toHaveBeenCalled();
+	});
+
+	it('should not create the live feed when the folder is no longer available', async () => {
+		const { context, fake, id, create }: LiveContext = await liveContext();
+		fake.available = false;
+
+		await expect(context.catalog.open(id)).resolves.toMatchObject({ status: 'folder_missing' });
+
+		expect(create).not.toHaveBeenCalled();
+	});
+
+	it('should not create the live feed when querying the permission finds no folder', async () => {
+		const { context, fake, id, create }: LiveContext = await liveContext();
+		fake.queryError = new FolderMissingError();
+
+		await expect(context.catalog.open(id)).resolves.toMatchObject({ status: 'folder_missing' });
+
+		expect(create).not.toHaveBeenCalled();
+	});
+
+	it('should not create the live feed when the project is not found', async () => {
+		const { context, create }: LiveContext = await liveContext();
+
+		await expect(context.catalog.open('nada')).resolves.toEqual({ status: 'not_found' });
+
+		expect(create).not.toHaveBeenCalled();
+	});
+
+	it('should not create the live feed when the saved handle cannot be restored', async () => {
+		const create: Mock<(grant: FolderGrant) => LiveFeed> =
+			vi.fn<(grant: FolderGrant) => LiveFeed>();
+		const context: Harness = harness(
+			[{ id: 'velho', name: 'velho', handle: 'perdido' }],
+			create,
+		);
+
+		await expect(context.catalog.open('velho')).resolves.toEqual({ status: 'not_found' });
+
+		expect(create).not.toHaveBeenCalled();
+	});
 });

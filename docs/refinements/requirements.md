@@ -1,6 +1,7 @@
 # agent-vision: especificação de requisitos
 
-> Versão 2.10 · 2026-12-11 · Status: **aprovado**
+> Versão 2.11 · 2026-12-15 · Status: **aprovado**
+> 2.11: o design system definitivo (`docs/design/`) passa a definir as telas do MVP (plano 3.1). Descartados RF23, RF24, RF26 e RF28 (sem prancha); RF18 inclui as sessões encerradas do dia; RF27 segue a prancha de apresentação; novos RF32 (cor do agente) e RF33 (instruções do agente); RNF04 e RN-14 passam a permitir a gravação das instruções em `.claude/agents/<nome>.md` (ADR-021).
 > 2.10: RN-05 mantém "sem sinal" quando a sessão encerrada reabre; RNF07 ganha exceção para sessão inativa que volta a escrever.
 > 2.9: RN-05 passa a cobrir a sessão encerrada com chamada aberta.
 > Arquitetura em [`architecture.md`](architecture.md), plano em [`implementation-plan.md`](implementation-plan.md), decisões em [`adr/`](../adr/), histórias em [`user-stories/`](../user-stories/).
@@ -37,9 +38,9 @@ O agent-vision é uma aplicação web que roda no navegador e lê uma pasta de p
 | OBJ-5 | Adoção simples | Do primeiro acesso ao monitoramento instalado em até 2 minutos, sem terminal |
 
 ### 1.4 Escopo do MVP
-**Dentro:** usuário único; Claude Code como única fonte de eventos; vários projetos salvos, um aberto por vez; time, ao vivo, histórico, resumo, modo apresentação, diagnóstico.
+**Dentro:** usuário único; Claude Code como única fonte de eventos; vários projetos salvos, um aberto por vez; as telas do design system (`docs/design/`): projetos, instalação, ao vivo, time, resumo, modo apresentação, navegador sem suporte e estados vazios e de erro.
 
-**Fora (pós-MVP):** fluxo esperado e avaliação automática de aderência (veredito); login e times de pessoas; acesso por outro dispositivo; outras ferramentas (Copilot, Codex, Cursor); importar sessões anteriores à instalação; custo em moeda; IA dentro do app; aplicativo mobile; Firefox e Safari (sem File System Access API).
+**Fora (pós-MVP):** toda tela sem prancha no design system (histórico de sessões e detalhe, limpeza de histórico, diagnóstico); fluxo esperado e avaliação automática de aderência (veredito); login e times de pessoas; acesso por outro dispositivo; outras ferramentas (Copilot, Codex, Cursor); importar sessões anteriores à instalação; custo em moeda; IA dentro do app; aplicativo mobile; Firefox e Safari (sem File System Access API).
 
 ## 2. Personas
 
@@ -84,6 +85,8 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | RF07 | Atualizar o time sozinho ao criar, editar ou apagar um agente | M | US-06 |
 | RF08 | Mostrar arquivo de agente inválido com o motivo, sem escondê-lo | S | US-07 |
 | RF09 | Definir o nome de exibição do orquestrador do projeto (padrão: "Orquestrador") | S | US-08 |
+| RF32 | Escolher a cor de cada agente entre as 12 do design system, por projeto, sem cor repetida no time; a escolha fica no navegador e não altera o arquivo do agente | S | US-25 |
+| RF33 | Ver e editar as instruções de um agente; gravar em `.claude/agents/<nome>.md` só ao salvar, sem sobrescrever mudança feita no disco (ADR-021) | S | US-26 |
 
 ### 4.3 Monitoramento (instalação)
 | ID | Requisito | Prior. | História |
@@ -104,7 +107,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 ### 4.5 Ao vivo
 | ID | Requisito | Prior. | História |
 |---|---|---|---|
-| RF18 | Listar sessões em andamento | M | US-14 |
+| RF18 | Listar sessões em andamento e as encerradas do dia | M | US-14 |
 | RF19 | Mostrar a árvore de chamadas (quem chamou quem) com agentes ativos, duração em curso e descrição da tarefa | M | US-14 |
 | RF20 | Mostrar a sequência de chamadas do orquestrador em ordem de início, agrupada por pedido, com o agente chamado, a descrição e o estado | M | US-15 |
 | RF21 | Mostrar tokens de cada chamada assim que ela termina, e o total da sessão | M | US-16 |
@@ -120,16 +123,16 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 ### 4.6 Histórico e análise
 | ID | Requisito | Prior. | História |
 |---|---|---|---|
-| RF23 | Listar sessões com filtros por período e por agente chamado | M | US-18 |
-| RF24 | Detalhe da sessão: linha do tempo, árvore e sequência de chamadas, tokens | M | US-18 |
+| RF23 | ~~Listar sessões com filtros por período e por agente chamado~~ **Descartado em 2.11: sem prancha no design system.** | M | US-18 |
+| RF24 | ~~Detalhe da sessão: linha do tempo, árvore e sequência de chamadas, tokens~~ **Descartado em 2.11: sem prancha no design system.** | M | US-18 |
 | RF25 | Resumo do time por período: chamadas e tokens por agente, agentes mais e menos usados, agentes nunca chamados | S | US-19 |
-| RF26 | Apagar o histórico anterior a uma data | C | US-20 |
+| RF26 | ~~Apagar o histórico anterior a uma data~~ **Descartado em 2.11: sem prancha no design system.** | C | US-20 |
 
 ### 4.7 Apresentação e diagnóstico
 | ID | Requisito | Prior. | História |
 |---|---|---|---|
-| RF27 | Modo apresentação: tela cheia, sem detalhes técnicos, fonte grande | C | US-21 |
-| RF28 | Painel de diagnóstico: versão do coletor, último evento recebido, linhas descartadas, erros do coletor | S | US-22 |
+| RF27 | Modo apresentação em 1920×1080, aberto por `?apresentacao=1`: só o escritório e o quadro de pedidos, fonte grande, sem detalhes técnicos; `Esc` sai | C | US-21 |
+| RF28 | ~~Painel de diagnóstico: versão do coletor, último evento recebido, linhas descartadas, erros do coletor~~ **Descartado em 2.11: sem prancha no design system.** | S | US-22 |
 
 ## 5. Requisitos não funcionais
 
@@ -139,7 +142,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | RNF01 | O coletor grava só os campos da lista permitida (RN-07). Prompts, respostas, código e entradas de ferramentas nunca são gravados | Teste do coletor com payload real: nenhum campo fora da lista |
 | RNF02 | Depois de carregado, o site não faz nenhuma requisição de rede: CSP com `connect-src 'none'`, sem fontes, imagens ou scripts externos | Teste E2E inspecionando a rede; auditoria da CSP |
 | RNF03 | Sem telemetria, analytics, cookies ou armazenamento remoto | Revisão de dependências e de código |
-| RNF04 | O app só escreve em `.claude/settings.json` e `.claude/agent-vision/`, sempre depois de confirmação explícita do usuário | Teste do adaptador de arquivos com lista de caminhos permitidos |
+| RNF04 | O app só escreve em `.claude/settings.json`, `.claude/agent-vision/` e, pela edição de instruções (RF33, ADR-021), no `.claude/agents/<nome>.md` aberto, sempre depois de confirmação explícita do usuário. Nas instruções, a confirmação é o clique em *Salvar* ou `Ctrl+S`, sem diálogo; a quebra de linha original (CRLF ou LF) é preservada | Teste do adaptador de arquivos com lista de caminhos permitidos |
 | RNF05 | Dependências com versão fixa (lockfile) e auditoria automática no CI | CI falha com vulnerabilidade alta ou crítica |
 | RNF31 | O app obtém do navegador acesso somente à pasta `.claude` do projeto (ADR-017) | Teste de recusa de outra pasta e de caminho com `..` ou absoluto |
 
@@ -209,7 +212,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | **RN-11** Compatibilidade de eventos | Eventos de versão maior desconhecida são ignorados e contados no diagnóstico; o app avisa que precisa ser atualizado |
 | **RN-12** Agente inválido | Agente sem `name` no frontmatter usa o nome do arquivo. Frontmatter que não pode ser lido marca o agente como inválido, mas ele continua listado |
 | **RN-13** Retenção | O histórico fica até o usuário apagá-lo. O app nunca apaga eventos sozinho |
-| **RN-14** Acesso restrito | App e coletor não leem, listam nem escrevem fora da `.claude` do projeto. A leitura do transcript pelo coletor, para somar tokens, é a única exceção, autorizada pelo usuário: só o caminho recebido do hook, sob `~/.claude/projects/`, sem gravar conteúdo (ADR-017) |
+| **RN-14** Acesso restrito | App e coletor não leem, listam nem escrevem fora da `.claude` do projeto. Dentro dela, o app só escreve em `settings.json`, `agent-vision/` e no arquivo de agente que o usuário salva (RNF04). A leitura do transcript pelo coletor, para somar tokens, é a única exceção, autorizada pelo usuário: só o caminho recebido do hook, sob `~/.claude/projects/`, sem gravar conteúdo (ADR-017) |
 
 ## 7. Restrições
 - Sem backend: o app é um site estático e todo o processamento acontece no navegador (ADR-001).

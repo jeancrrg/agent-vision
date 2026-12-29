@@ -221,6 +221,7 @@ function MissingPanel({ id, name, catalog, onRestored }: MissingPanelProps): Rea
 				</div>
 			</StatePanel>
 			<Dialog
+				role="alertdialog"
 				open={relinking}
 				title={texts.projects.relinkTitle}
 				onClose={() => {
@@ -247,6 +248,7 @@ function MissingPanel({ id, name, catalog, onRestored }: MissingPanelProps): Rea
 				<p>{texts.projects.relinkQuestion(name)}</p>
 			</Dialog>
 			<Dialog
+				role="alertdialog"
 				open={removing}
 				title={texts.projects.remove}
 				onClose={() => {
@@ -332,7 +334,7 @@ function Gate({ id }: { id: string }): React.JSX.Element {
 	}, [attempt]);
 
 	return (
-		<div ref={container} tabIndex={-1} className={styles.gate}>
+		<div ref={container} tabIndex={-1}>
 			{view.status === 'ready' ? (
 				<Outlet context={view.project} />
 			) : (

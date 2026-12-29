@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import type { LiveFeed, LiveUpdate } from '../../../application/live-feed';
 import type { OpenedProject } from '../../../application/project-catalog';
 import type { AgentCall, Session } from '../../../domain/session';
+import { ProjectsContext, type ProjectsValue } from '../../state/projects-context';
 import { Live } from './live';
 
 const NOW: Date = new Date(2026, 0, 2, 15, 0, 0);
@@ -66,7 +67,11 @@ function fakeFeed(): FakeFeed {
 	};
 }
 
-function show(live: LiveFeed | undefined, search: string = ''): Router {
+function show(
+	live: LiveFeed | undefined,
+	search: string = '',
+	projects: ProjectsValue = {},
+): Router {
 	const project: OpenedProject = {
 		id: 'p1',
 		name: 'loja',
@@ -84,7 +89,11 @@ function show(live: LiveFeed | undefined, search: string = ''): Router {
 		],
 		{ initialEntries: [`/p/p1/ao-vivo${search}`] },
 	);
-	render(<RouterProvider router={router} />);
+	render(
+		<ProjectsContext value={projects}>
+			<RouterProvider router={router} />
+		</ProjectsContext>,
+	);
 	return router;
 }
 
@@ -97,9 +106,17 @@ const counters = (): (string | null)[] =>
 		.map((item: HTMLElement): string | null => item.textContent);
 
 const sequence = (): HTMLElement => screen.getByRole('region', { name: 'Sequência de chamadas' });
-const tree = (): HTMLElement => screen.getByRole('group', { name: 'Árvore de chamadas' });
+const tree = (): HTMLElement => screen.getByRole('region', { name: 'Árvore de chamadas' });
 const inSequence = (name: RegExp): HTMLElement => within(sequence()).getByRole('button', { name });
-const inTree = (name: RegExp): HTMLElement => within(tree()).getByRole('button', { name });
+const inTree = (name: RegExp): HTMLElement => within(tree()).getByRole('treeitem', { name });
+const team = (): HTMLElement => screen.getByRole('region', { name: 'Time' });
+const inTeam = (name: RegExp): HTMLElement => within(team()).getByRole('button', { name });
+const feedRegion = (): HTMLElement => screen.getByRole('region', { name: 'Feed de atividade' });
+const inFeed = (name: RegExp): HTMLElement => within(feedRegion()).getByRole('button', { name });
+const details = (): HTMLElement => screen.getByRole('dialog', { name: 'Detalhes de alpha' });
+const openTab = (name: 'Árvore' | 'Sequência'): void => {
+	fireEvent.click(screen.getByRole('tab', { name }));
+};
 const select = (): HTMLSelectElement => screen.getByRole('combobox', { name: 'Sessão' });
 
 const announced = (): (string | null)[] =>
@@ -166,6 +183,7 @@ describe('Live', () => {
 		expect(feed.subscribe).toHaveBeenCalledTimes(2);
 		feed.emit(ready(session('s1', [call('a', 10)])));
 		expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+		openTab('Sequência');
 		expect(inSequence(/alpha/)).toBeVisible();
 	});
 
@@ -178,7 +196,7 @@ describe('Live', () => {
 		expect(feed.stopped).toHaveBeenCalledOnce();
 	});
 
-	it('should summarize project, session, active calls, calls and tokens', () => {
+	it('should summarize project, session, active agents, calls and tokens', () => {
 		const feed: FakeFeed = fakeFeed();
 		show(feed);
 
@@ -194,34 +212,30 @@ describe('Live', () => {
 		);
 
 		expect(screen.getByRole('region', { name: 'Resumo ao vivo' })).toHaveTextContent('loja');
-		expect(counters()).toEqual(['3 chamadas ativas', '4 chamadas', '12,3 mil tokens']);
+		expect(counters()).toEqual(['2 ativos', '4 chamadas', '12,3 mil tokens']);
 		expect(select()).toHaveTextContent(/hoje .* · ao vivo/);
 	});
 
-	it('should use the singular and count lost calls apart from active ones', () => {
+	it('should use the singular and count agents with a lost call apart', () => {
 		const feed: FakeFeed = fakeFeed();
 		show(feed);
 
 		feed.emit(ready(session('s1', [call('a', 30, { status: 'no_signal' }), call('b', 20)])));
 
-		expect(counters()).toEqual([
-			'1 chamada ativa',
-			'2 chamadas',
-			'12,3 mil tokens',
-			'1 sem sinal',
-		]);
+		expect(counters()).toEqual(['1 ativo', '2 chamadas', '12,3 mil tokens', '1 sem sinal']);
 	});
 
 	it('should keep the running time ticking while a call is active', () => {
 		const feed: FakeFeed = fakeFeed();
 		show(feed);
 		feed.emit(ready(session('s1', [call('a', 10)])));
-		expect(inTree(/alpha/)).toHaveTextContent('Ativo · 00:10');
+		expect(inTree(/alpha/)).toHaveTextContent('Ativo 00:10');
 
 		act(() => void vi.advanceTimersByTime(5000));
 
-		expect(inTree(/alpha/)).toHaveTextContent('Ativo · 00:15');
-		expect(inSequence(/alpha/)).toHaveTextContent('Ativo · 00:15');
+		expect(inTree(/alpha/)).toHaveTextContent('Ativo 00:15');
+		openTab('Sequência');
+		expect(inSequence(/alpha/)).toHaveTextContent('Ativo 00:15');
 	});
 
 	it('should update tree, sequence and total when a call finishes', () => {
@@ -245,12 +259,13 @@ describe('Live', () => {
 			),
 		);
 
-		for (const item of [inTree(/alpha/), inSequence(/alpha/)]) {
-			expect(item).toHaveTextContent('Concluído · 1m30s');
-			expect(item).toHaveTextContent('2,0 mil tokens');
-		}
+		expect(inTree(/alpha/)).toHaveTextContent('Concluído 1m30s');
+		expect(inTree(/alpha/)).toHaveTextContent('2,0 mil tokens');
+		openTab('Sequência');
+		expect(inSequence(/alpha/)).toHaveTextContent('Concluído 1m30s');
+		expect(inSequence(/alpha/)).toHaveTextContent('2,0 mil tokens');
 		expect(counters()).toContain('14,3 mil tokens');
-		expect(counters()[0]).toBe('0 chamadas ativas');
+		expect(counters()[0]).toBe('0 ativos');
 	});
 
 	it('should return a lost call to done when its end arrives late', () => {
@@ -262,6 +277,7 @@ describe('Live', () => {
 		feed.emit(ready(session('s1', [call('a', 1000, { status: 'done', endedAt: ago(0) })])));
 
 		expect(inTree(/alpha/)).toHaveTextContent('Concluído');
+		openTab('Sequência');
 		expect(inSequence(/alpha/)).not.toHaveTextContent('Sem sinal');
 		expect(counters()).not.toContain('1 sem sinal');
 	});
@@ -280,6 +296,7 @@ describe('Live', () => {
 		fireEvent.change(select(), { target: { value: 's2' } });
 
 		expect(param(router, 'sessao')).toBe('s2');
+		openTab('Sequência');
 		expect(inSequence(/beta/)).toBeVisible();
 		expect(within(sequence()).queryByRole('button', { name: /alpha/ })).not.toBeInTheDocument();
 	});
@@ -315,19 +332,22 @@ describe('Live', () => {
 		fireEvent.change(select(), { target: { value: 's2' } });
 
 		expect(param(router, 'chamada')).toBeNull();
-		expect(screen.queryByRole('region', { name: /Detalhes de/ })).not.toBeInTheDocument();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
-	it('should open the details from the address without taking the focus', () => {
+	it('should open the details from the address with the focus inside the dialog', () => {
 		const feed: FakeFeed = fakeFeed();
 		show(feed, '?chamada=a');
 
 		feed.emit(ready(session('s1', [call('a', 30)])));
 
-		expect(screen.getByRole('region', { name: /^Detalhes de ?alpha$/ })).toBeVisible();
-		expect(document.body).toHaveFocus();
-		expect(inTree(/alpha/)).toHaveAttribute('aria-pressed', 'true');
-		expect(inSequence(/alpha/)).toHaveAttribute('aria-pressed', 'true');
+		expect(details()).toBeVisible();
+		expect(within(details()).getByRole('button', { name: 'Fechar' })).toHaveFocus();
+		expect(inTree(/alpha/)).toHaveAttribute('aria-selected', 'true');
+		expect(inTeam(/alpha/)).toHaveAttribute('aria-current', 'true');
+		expect(inFeed(/alpha/)).toHaveAttribute('aria-current', 'true');
+		openTab('Sequência');
+		expect(inSequence(/alpha/)).toHaveAttribute('aria-current', 'true');
 	});
 
 	it('should show no details when the address names a missing call', () => {
@@ -336,30 +356,32 @@ describe('Live', () => {
 
 		feed.emit(ready(session('s1', [call('a', 30)])));
 
-		expect(screen.queryByRole('region', { name: /Detalhes de/ })).not.toBeInTheDocument();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
 	it.each([
-		['tree', inTree],
-		['sequence', inSequence],
+		['tree', 'Árvore', inTree],
+		['sequence', 'Sequência', inSequence],
+		['team list', 'Árvore', inTeam],
+		['activity feed', 'Árvore', inFeed],
 	] as const)(
 		'should focus the details and return the focus to the %s when Escape is pressed',
-		(_: string, find: (name: RegExp) => HTMLElement) => {
+		(_: string, tab: 'Árvore' | 'Sequência', find: (name: RegExp) => HTMLElement) => {
 			const feed: FakeFeed = fakeFeed();
 			const router: Router = show(feed);
 			feed.emit(ready(session('s1', [call('a', 30)])));
+			openTab(tab);
 			const opener: HTMLElement = find(/alpha/);
 			opener.focus();
 
 			fireEvent.click(opener);
 
-			const detail: HTMLElement = screen.getByRole('region', {
-				name: /^Detalhes de ?alpha$/,
-			});
-			expect(detail).toHaveFocus();
+			expect(within(details()).getByRole('button', { name: 'Fechar' })).toHaveFocus();
 			expect(param(router, 'chamada')).toBe('a');
 
-			fireEvent.keyDown(detail, { key: 'Escape' });
+			fireEvent.keyDown(details(), { key: 'Escape' });
+
+			expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
 			expect(param(router, 'chamada')).toBeNull();
 			expect(find(/alpha/)).toHaveFocus();
@@ -375,7 +397,7 @@ describe('Live', () => {
 		fireEvent.click(inTree(/alpha/));
 
 		expect(param(router, 'chamada')).toBeNull();
-		expect(screen.queryByRole('region', { name: /Detalhes de/ })).not.toBeInTheDocument();
+		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
 	it('should return the focus to a call button when details opened by address are closed', () => {
@@ -383,7 +405,7 @@ describe('Live', () => {
 		show(feed, '?chamada=a');
 		feed.emit(ready(session('s1', [call('a', 30)])));
 
-		fireEvent.click(screen.getByRole('button', { name: 'Fechar detalhes' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
 
 		expect(inTree(/alpha/)).toHaveFocus();
 	});
@@ -397,9 +419,132 @@ describe('Live', () => {
 		fireEvent.click(opener);
 		feed.emit(ready(session('s1', [call('a', 30)])));
 
-		fireEvent.click(screen.getByRole('button', { name: 'Fechar detalhes' }));
+		fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
 
 		expect(inTree(/alpha/)).toHaveFocus();
+	});
+
+	it('should filter the team and keep the filter in the address when a counter is clicked', () => {
+		const feed: FakeFeed = fakeFeed();
+		const router: Router = show(feed);
+		feed.emit(
+			ready(
+				session('s1', [
+					call('a', 30),
+					call('b', 20, { agentType: 'beta', status: 'no_signal' }),
+				]),
+			),
+		);
+
+		fireEvent.click(screen.getByRole('button', { name: '1 sem sinal' }));
+
+		expect(param(router, 'filtro')).toBe('sem-sinal');
+		expect(inTeam(/beta/)).toBeVisible();
+		expect(within(team()).queryByRole('button', { name: /alpha/ })).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole('button', { name: '1 ativo' }));
+
+		expect(param(router, 'filtro')).toBe('ativos');
+		expect(inTeam(/alpha/)).toBeVisible();
+		expect(within(team()).queryByRole('button', { name: /beta/ })).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole('button', { name: '1 ativo' }));
+
+		expect(param(router, 'filtro')).toBeNull();
+		expect(within(team()).getAllByRole('button')).toHaveLength(2);
+	});
+
+	it.each([
+		['ativos', '1 ativo'],
+		['sem-sinal', '1 sem sinal'],
+	])('should apply the %s filter when the address names it', (value: string, name: string) => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed, `?filtro=${value}`);
+
+		feed.emit(
+			ready(
+				session('s1', [
+					call('a', 30),
+					call('b', 20, { agentType: 'beta', status: 'no_signal' }),
+				]),
+			),
+		);
+
+		expect(screen.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'true');
+		expect(within(team()).getAllByRole('button')).toHaveLength(1);
+	});
+
+	it('should ignore a filter the address cannot name', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed, '?filtro=outro');
+
+		feed.emit(ready(session('s1', [call('a', 30), call('b', 20, { agentType: 'beta' })])));
+
+		expect(within(team()).getAllByRole('button')).toHaveLength(2);
+	});
+
+	it('should open the screen of the other project only after Enter when browsing by keyboard', () => {
+		const feed: FakeFeed = fakeFeed();
+		const demo: OpenedProject = {
+			id: 'p2',
+			name: 'blog',
+			agentCount: 0,
+			installer: {} as OpenedProject['installer'],
+			live: undefined,
+		};
+		const router: Router = show(feed, '', { demo });
+		feed.emit(ready(session('s1', [])));
+		const project: HTMLElement = screen.getByRole('combobox', { name: 'Projeto' });
+
+		fireEvent.keyDown(project, { key: 'ArrowDown' });
+		fireEvent.change(project, { target: { value: 'p2' } });
+
+		expect(router.state.location.pathname).toBe('/p/p1/ao-vivo');
+
+		fireEvent.keyDown(project, { key: 'Enter' });
+
+		expect(router.state.location.pathname).toBe('/p/p2/ao-vivo');
+	});
+
+	it('should show the finish toast only for a call that ends while the screen is open', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		const old: AgentCall = call('z', 300, { status: 'done', endedAt: ago(200) });
+		feed.emit(ready(session('s1', [old, call('a', 90)])));
+		expect(screen.queryByText('ding!')).not.toBeInTheDocument();
+
+		feed.emit(ready(session('s1', [old, call('a', 90, { status: 'done', endedAt: ago(0) })])));
+
+		expect(screen.getByText('ding!')).toBeVisible();
+	});
+
+	it('should show no toast when the session is switched to one with finished calls', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		feed.emit(
+			ready(
+				session('s1', [call('a', 90)]),
+				session('s2', [call('b', 90, { status: 'done', endedAt: ago(5) })], {
+					lastEventAt: ago(60),
+				}),
+			),
+		);
+
+		fireEvent.change(select(), { target: { value: 's2' } });
+
+		expect(screen.queryByText('ding!')).not.toBeInTheDocument();
+	});
+
+	it('should announce a finish in a single polite region when the toast also appears', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		feed.emit(ready(session('s1', [call('a', 90)])));
+
+		feed.emit(ready(session('s1', [call('a', 90, { status: 'done', endedAt: ago(0) })])));
+
+		expect(announced()).toEqual(['alpha concluiu']);
+		expect(document.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
+		expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'off');
 	});
 
 	it('should announce nothing on the first reading', () => {

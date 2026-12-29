@@ -1,6 +1,11 @@
 # agent-vision: arquitetura
 
-> Versão 2.17 · 2026-12-11 · Status: **aprovado**
+> Versão 2.22 · 2026-12-15 · Status: **aprovado**
+> 2.22: chamadas em paralelo empilhadas na aba Sequência, uma por linha e cada uma com a tag "em paralelo", como na prancha; substitui o "lado a lado" da 2.17 (§4.5, US-15, decisão do usuário). `parallelGroup` e o domínio não mudam.
+> 2.21: ADR-021 aceito (escrita das instruções do agente em `agents/`, §1.3, §4.10, §5.2, §7): *Salvar* ou `Ctrl+S` basta, sem diálogo de diff; CRLF regravado como CRLF. RNF04 e RN-14 ainda precisam de texto novo do usuário.
+> 2.20: telas e rotas conforme o design system definitivo (§4.5, §4.6): sem Histórico, detalhe de sessão e Diagnóstico; select Sessão com sessões em andamento e encerradas do dia (D6); tokens em `src/ui/tokens/`; escrita das instruções do agente em `agents/` (§1.3, §4.10, §5.2, §7), como proposta (ADR-021).
+> 2.19: §4.9 descreve, como **proposta** (ADR-020, não aceito), o desempenho da tela Ao vivo: relógio compartilhado, janela de renderização, opções e tetos do leitor, campo `oversized` e patches condicionais. Nada de §4.1 a §4.4 muda até a aceitação.
+> 2.18: fonte real da tela Ao vivo (§4.1, §4.3, ADR-019, aceito): motor `application/live/`, protocolo em `ports/`, adaptador `live-worker`.
 > 2.17: porta `LiveFeed` (§4.1), formatos de `callSequence`, `callTree`, `callerOf` e `teamRoster` e "em paralelo" sem chamada "sem sinal" (§4.2), paralelos lado a lado na sequência (§4.5).
 > 2.16: chamada aberta antes de um `session_end` segue "sem sinal" e `agent_start` tardio reabre a chamada (§4.2, RN-05); parâmetro `limits` de `projectSession` (§4.2) e módulo `domain/event-lines.ts` (§4.1).
 > 2.15: decisões da Fase 5: modelo e reconstrução da sessão (§4.2), ciclo de leitura (§4.3, ADR-005), estado derivado (§4.4) e tela Ao vivo (§4.5).
@@ -50,7 +55,7 @@ flowchart LR
 O app só tem acesso à pasta `.claude` (ADR-017).
 ```
 <projeto>/.claude/                       # raiz do acesso do app
-├── agents/*.md                          # time (do usuário, só leitura)
+├── agents/*.md                          # time (do usuário; leitura, e escrita só das instruções do agente aberto, ADR-021 aceito)
 ├── settings.json                        # app acrescenta hooks (com confirmação)
 └── agent-vision/
     ├── .gitignore                       # ignora os arquivos locais abaixo
@@ -134,14 +139,16 @@ O schema fica em `src/contract` (TypeScript + Zod para o app; JSON Schema gerado
 src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
-│   └── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
+│   ├── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
+│   └── live/          # motor de leitura incremental (`createLiveReader`) e nomes do time; sem timer (ADR-019)
 ├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, LiveFeed, Storage, Clock
 ├── adapters/
 │   ├── fs-access/     # File System Access API (produção)
 │   ├── fs-memory/     # pasta em memória (testes e demonstração)
 │   ├── claude-code/   # leitura de agentes .md e mapeamento de eventos da fonte
+│   ├── live-worker/   # `LiveFeed` na thread principal: cria o worker e fala o protocolo (ADR-019)
 │   └── indexeddb/     # handles, preferências, cache
-├── worker/            # entrada do Web Worker e protocolo de mensagens
+├── worker/            # entrada do Web Worker e ciclo de leitura (2 s / 10 s); o protocolo fica em ports/live-worker-protocol.ts
 ├── ui/
 │   ├── kit/           # componentes base do design system
 │   ├── theme/         # tokens de design em CSS: cores, tipografia e base, temas claro e escuro
@@ -314,6 +321,7 @@ sequenceDiagram
 - O cache invalida sozinho se o arquivo encolher (apagado ou truncado).
 - Arquivo ativo é o de sessão `active`; os demais são inativos (ADR-005).
 - "Sem sinal" e "inativa" dependem só do tempo: o ciclo reavalia o estado mesmo sem bytes novos, e o cache não congela estados.
+- Fonte real da tela Ao vivo (ADR-019, aceito): o motor `createLiveReader` roda no worker, que recebe o handle em `open` e encadeia `poll` a cada 2 s (inativos a cada 10 s), pausado com a aba oculta. Entrega snapshots completos, só quando mudam. Arquivo nunca visto com `lastModified` anterior a `now - limits.inactiveMs` (30 min por padrão, RN-02) não é lido, mesmo em `full`, até mudar. O cache IndexedDB deste diagrama fica para a Fase 6.
 
 ### 4.4 Estado na interface
 - **Zustand** com um store por área: `projects`, `team`, `sessions`, `ui`. Cada store é criado quando houver estado compartilhado entre componentes.
@@ -322,23 +330,28 @@ sequenceDiagram
 - A duração em curso é calculada na interface, a partir de `startedAt` e do relógio; não entra no snapshot nem no store.
 
 ### 4.5 Telas
-| Rota | Tela | RFs |
+Só existe tela com prancha em `docs/design/reference/` (`.claude/rules/design-system.md`).
+| Rota | Tela (prancha) | RFs |
 |---|---|---|
-| `#/` | Projetos (lista, adicionar, reautorizar) | RF01–RF04 |
-| `#/p/:id/time` | Time (cartões, detalhe do agente, nome do orquestrador) | RF05–RF09 |
-| `#/p/:id/ao-vivo` | Sessões ativas: escritório, árvore e sequência de chamadas | RF18–RF22, RF29–RF31 |
-| `#/p/:id/historico` | Lista de sessões com filtros | RF23, RF26 |
-| `#/p/:id/sessao/:sid` | Linha do tempo, árvore, sequência, tokens | RF24 |
-| `#/p/:id/resumo` | Resumo do time | RF25 |
-| `#/p/:id/monitoramento` | Instalar, atualizar, remover, diagnóstico | RF10–RF13, RF28 |
-| `?apresentacao=1` | Modo apresentação em qualquer rota | RF27 |
+| `#/` | Projetos (`Projetos`): lista, adicionar, reautorizar | RF01–RF04 |
+| `#/p/:id/time` | Time (`Time`): lista, cor do agente, instruções (leitura, edição, sem permissão, conflito) | RF05–RF08, RF32, RF33 |
+| `#/p/:id/ao-vivo` | Ao vivo (`Main`, `AoVivoEscuro`): escritório, árvore e sequência de chamadas, select Sessão | RF18–RF22, RF29–RF31 |
+| `#/p/:id/resumo` | Resumo do time (`Resumo`) | RF25 |
+| `#/p/:id/monitoramento` | Instalação (`Instalacao`): instalar, atualizar, remover | RF10–RF13 |
+| `?apresentacao=1` | Apresentação (`Apresentacao`), 1920×1080, em qualquer rota | RF27 |
+| (sem rota) | Navegador sem suporte (`Navegador`), no lugar do app | RF28 |
+| (em cada tela) | Estados vazios e de erro (`Estados`): sem projeto, sem sessão ativa, permissão expirada, erro de leitura, instruções mudaram no disco, carregando | RF02 |
+
+Fora do MVP, sem rota: Histórico, detalhe de sessão e Diagnóstico (RF23, RF24, RF26 e o diagnóstico de RF28 descartados). O nome de exibição do orquestrador (RF09) e o apelido e a remoção da US-03 ficam suspensos (D2); não há tela para eles.
+
+O select **Sessão** da tela Ao vivo lista as sessões em andamento e as encerradas do dia (D6, RF18). O dia é o local do navegador, calculado na interface a partir de `endedAt`; `projectSession` e o contrato não mudam. A sessão escolhida vai no hash, como o resto da seleção (§4.4).
 
 Ao vivo na Fase 5: árvore e sequência ocupam o centro da tela até a cena entrar, na Fase 5b (ADR-016). A lista lateral do time entra; o feed "Atividade" não.
 
-Na sequência, a ordem de início prevalece: chamadas do mesmo `parallelGroup` ficam lado a lado só quando são consecutivas. Separadas por outra chamada, ficam cada uma no seu lugar, ainda com a marca "em paralelo".
+Na sequência, a ordem de início prevalece: as chamadas ficam empilhadas na lista, uma por linha, e cada chamada com `parallelGroup` leva a tag "em paralelo", sejam ou não consecutivas as do mesmo grupo. Não há grade lado a lado nem contêiner de grupo (pranchas `Main` e `AoVivoEscuro`; decisão do usuário).
 
 ### 4.6 Interface visual
-Design system próprio (ADR-011): tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`design-plan.md`](../design/design-plan.md).
+Design system próprio (ADR-011): a fonte visual é `docs/design/` (pranchas em `reference/`, regras em `telas/`, `componentes.md`, `cena.md`, `robos.md`). Os tokens são exportados e ficam em `src/ui/tokens/` (`tokens.css`, `tokens.ts`, `agents.ts`), e a arte em `src/ui/assets/pixel/`; nenhum dos dois se edita à mão. Tokens CSS (cor, espaço, tipografia, raio), tema claro e escuro, componentes base em `ui/kit/`. Linha do tempo e árvore de chamadas desenhadas em SVG próprio. Fontes do sistema ou empacotadas no build, sem carregamento externo. A cena do escritório usa Canvas 2D (ADR-016); o conceito visual está em [`cena.md`](../design/cena.md).
 
 ### 4.7 Projetos
 A porta `FolderPicker` isola o seletor e a permissão; nenhum tipo do navegador sai de `adapters/`:
@@ -428,6 +441,31 @@ export function decodeUtf8(bytes: Uint8Array, path: string): string;
 ```
 A interface não vê o erro: `application/` o converte em estado.
 
+### 4.9 Desempenho da tela Ao vivo (proposta, ADR-020)
+Motivo: a medição da fonte real cumpre o RNF07 e falha o RNF10 a partir de 500 chamadas numa sessão. Esta seção só vale depois que o usuário aceitar o ADR-020; até lá, §4.1 a §4.4 descrevem o que existe.
+
+Ordem das fatias, com a medição antes e depois de cada uma:
+| Fatia | Alvo | Contrato |
+|---|---|---|
+| F6.0 | Perfil de CPU e heap do worker no script do QA | nenhum |
+| F6.1 | Relógio compartilhado só nas chamadas sem `endedAt`; `useMemo` das visões; `memo` dos itens; árvore sem custo quadrático | nenhum |
+| F6.2 | `createLiveReader(folder, limits, { onlyActive })`; impressão digital por sessão no `live-loop`; `callChanges` sem `JSON.stringify` | nenhum (padrão `onlyActive: false`) |
+| F6.3 | `domain/call-window.ts`: `windowSession(session, { limit, keepIds }) → { session, hidden }` e aviso na tela | nenhum |
+| F6.4 | Tetos do leitor e `LiveSnapshot.oversized?: readonly string[]` | campo opcional na porta |
+| F6.5 | Patches por chamada, condicionados a nova medição | `LiveWorkerResponse` ganha `patch`; `LiveWorkerRequest` ganha `resync` |
+
+- `LiveFeed`, `LiveUpdate` e `subscribe` não mudam; o adaptador `live-worker` continua entregando `LiveSnapshot` à interface, e o `demo-live-feed` segue válido.
+- Tetos provisórios do leitor (`application/live/`): 8 MiB por ciclo para arquivos nunca vistos, em ordem de `lastModified` decrescente (o primeiro novo é lido inteiro; leitura incremental nunca é limitada); 64 MiB de bytes retidos em sessões ativas; acima disso o arquivo entra em `oversized`. Sem chunking e sem mudança em `ProjectFolder`.
+- Janela: só árvore e sequência a usam; contadores, tokens, lista do time e, na Fase 5b, a cena leem a sessão completa.
+- Quando aceito, §4.4 troca "a duração em curso é calculada na interface" por "calculada por um relógio compartilhado, assinado só pelas chamadas sem término".
+
+### 4.10 Instruções do agente (ADR-021, aceito)
+A tela Time lê e grava o `.md` do agente aberto por uma porta própria, `AgentInstructionsStore` (`ports/agent-instructions.ts`), com `read(fileName)` e `save(fileName, text, base)`; `base` é a versão (`lastModified`, `size`) lida antes da edição. Resultados de `save`: `saved`, `conflict` (arquivo mudou no disco: não grava; estado "Instruções mudaram no disco"), `no_permission` (estado "Sem permissão de escrita" com *Reautorizar*, §4.7), `not_found`, `invalid_name` e `invalid_encoding`.
+- Implementação única em `adapters/claude-code/`, sobre `ProjectFolder`; `application/agents/` é o único chamador de `save`. `application/` e `ports/` não citam a File System Access API (ADR-006).
+- Nome validado em `domain/` (RNF31): só nome-base terminado em `.md`, sem separador, `..` nem caminho absoluto; o caminho `agents/<nome>` é montado pelo adaptador.
+- Grava só o texto digitado, por *Salvar* ou `Ctrl+S`, sem diálogo de diff (ADR-021, decisão 1); nunca conteúdo de sessão (RN-07). Quebra de linha original preservada: CRLF regravado como CRLF (ADR-021, decisão 2).
+- A cor do agente não é gravada no arquivo; fica no app, por projeto.
+
 ## 5. Instalação do monitoramento
 ```mermaid
 sequenceDiagram
@@ -474,6 +512,8 @@ O BOM do `settings.json` permanece no arquivo editado e no backup. Arquivo só c
 - O `settings.json` é editado como texto: entradas próprias inseridas no início de cada objeto ou lista e removidas pelo seu trecho, sem reformatar o restante (RN-09). O leitor de JSON com posições e o diff de linhas são próprios, sem dependência.
 - Entrada própria: `command` ou `args` contém `.claude/agent-vision/collector.mjs` (RN-09). Uma entrada própria fora do formato registrado é substituída ao instalar, e a prévia mostra a linha removida.
 
+- ADR-021 (aceito): um segundo serviço, `application/agents/`, grava somente `agents/<nome>.md` do agente aberto, por ação explícita (§4.10). Cada serviço tem a sua lista exata; o instalador não grava em `agents/`.
+
 ### 5.3 Coletor no app e versão
 - `main.tsx` importa `generated/collector.mjs?raw` e entrega o texto ao instalador. É só uma cadeia no bundle: sem requisição e sem mudança na CSP. `build:collector` precede `dev` e `build`.
 - A versão instalada vem da primeira linha do arquivo (`// agent-vision collector X.Y.Z`) e é comparada com `COLLECTOR_VERSION`. Toda mudança no coletor incrementa essa constante.
@@ -509,7 +549,7 @@ Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 
 ## 7. Segurança
 - CSP via `<meta>` (e via cabeçalho, se a hospedagem permitir): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
 - O acesso concedido pelo navegador é só à pasta `.claude`; os caminhos das portas são relativos a ela, e `..` ou caminho absoluto são recusados (ADR-017, RNF31).
-- Toda escrita passa por um único serviço com lista de caminhos permitidos (RNF04).
+- Toda escrita passa por um serviço com lista de caminhos permitidos (RNF04): `application/install/` e `application/agents/` (ADR-021, aceito; só o `.md` do agente aberto, por *Salvar* ou `Ctrl+S`).
 - Conteúdo lido dos arquivos é sempre exibido como texto (sem `dangerouslySetInnerHTML`; instruções em Markdown renderizadas com sanitização).
 
 ## 8. Repositório

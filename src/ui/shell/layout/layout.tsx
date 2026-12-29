@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Link, Outlet, useLocation, useMatch, useParams } from 'react-router';
 import { texts } from '../../texts';
-import { Button, IconButton } from '../../kit/button/button';
+import { Button } from '../../kit/button/button';
+import { IconButton } from '../../kit/icon-button/icon-button';
 import { MoonIcon, SunIcon } from '../../kit/icons/icons';
 import { type Theme, type UiState, useUiStore } from '../../state/ui-store';
 import { Brand } from '../brand/brand';
@@ -72,6 +73,7 @@ export function Layout(): React.JSX.Element {
 				</Link>
 				{id ? <ProjectNav projectId={id} /> : null}
 				<IconButton
+					size="sm"
 					variant={pathname === '/' ? 'ghost' : 'secondary'}
 					label={theme === 'dark' ? texts.app.useLightTheme : texts.app.useDarkTheme}
 					onClick={toggleTheme}

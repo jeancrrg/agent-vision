@@ -21,16 +21,20 @@ export function StateBadge({
 }: {
 	state: BadgeState;
 	label?: string;
-	variant?: 'pill' | 'plain' | 'icon';
+	variant?: 'pill' | 'plain' | 'icon' | 'mono';
 }): React.JSX.Element {
 	const Icon: BadgeIcon = icons[state];
-	const text: string = label ?? texts.states[state];
+	const stateText: string = texts.states[state];
+	const text: string = label ?? stateText;
 	return (
 		<span
-			className={`${styles.badge} ${styles[state]} ${variant === 'pill' ? '' : styles.plain}`}
-			title={variant === 'icon' ? text : undefined}
+			className={`${styles.badge} ${styles[state]} ${variant === 'pill' ? '' : styles.plain} ${variant === 'mono' ? styles.mono : ''}`}
+			title={variant === 'icon' ? text : variant === 'mono' ? stateText : undefined}
 		>
 			<Icon />
+			{variant === 'mono' && text !== stateText ? (
+				<span className={styles.hidden}>{stateText} </span>
+			) : null}
 			<span className={variant === 'icon' ? styles.hidden : undefined}>{text}</span>
 		</span>
 	);

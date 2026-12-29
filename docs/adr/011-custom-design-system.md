@@ -13,6 +13,8 @@ O produto é visual (time, árvore, sequência de chamadas, linha do tempo) e pr
 - As telas do design system (`docs/design/`) são a referência visual; substituem o protótipo de baixa fidelidade.
 - A cena do escritório é a exceção ao SVG: usa Canvas 2D (ADR-016).
 
+Atualização 2026-12-15 (sem mudar a decisão): os tokens passam a ser exportados do design system e ficam em `src/ui/tokens/` (`tokens.css`, `tokens.ts`, `agents.ts`), não se editam à mão; a cor do agente vem de `agents.ts`.
+
 ## Alternativas consideradas
 | Alternativa | Por que não |
 |---|---|

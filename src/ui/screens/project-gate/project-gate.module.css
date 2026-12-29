@@ -1,7 +1,3 @@
-.gate:focus:not(:focus-visible) {
-	outline: none;
-}
-
 article.panel {
 	display: flex;
 	flex-direction: column;
@@ -28,13 +24,13 @@ article.panel {
 }
 
 .text {
-	color: var(--color-text-2);
-	font-size: var(--font-size-md);
+	color: var(--text-2);
+	font-size: var(--fs-ui);
 }
 
 .alert {
-	color: var(--color-danger);
-	font-size: var(--font-size-md);
+	color: var(--danger);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-semibold);
 }
 
@@ -42,19 +38,19 @@ article.panel {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: center;
-	gap: var(--space-2);
+	gap: var(--space-8);
 }
 
 .primaryLink {
 	display: inline-flex;
 	align-items: center;
 	height: var(--size-control-md);
-	padding: 0 var(--space-4);
-	border: var(--border-width) solid var(--color-accent);
+	padding: 0 var(--space-16);
+	border: var(--border-width) solid var(--accent);
 	border-radius: var(--radius-md);
-	background: var(--color-accent);
-	color: var(--color-on-accent);
-	font-size: var(--font-size-md);
+	background: var(--accent);
+	color: var(--on-accent);
+	font-size: var(--fs-ui);
 	font-weight: var(--font-weight-semibold);
 	text-decoration: none;
 }
@@ -83,20 +79,20 @@ article.panel {
 .row {
 	display: flex;
 	align-items: center;
-	gap: var(--space-3);
+	gap: var(--space-12);
 }
 
 .lines {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
+	gap: var(--space-8);
 }
 
 .block {
 	display: block;
 	flex: none;
 	border-radius: var(--radius-tab);
-	background: var(--color-surface-3);
+	background: var(--surface-3);
 }
 
 .avatar {

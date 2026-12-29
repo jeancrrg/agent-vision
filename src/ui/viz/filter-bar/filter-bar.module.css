@@ -1,0 +1,21 @@
+.bar {
+	display: flex;
+	align-items: center;
+	gap: var(--space-8);
+	height: var(--size-live-bar);
+	padding: 0 var(--space-16);
+	border-bottom: var(--border-width) solid var(--border);
+	background: var(--surface-1);
+}
+
+.counters {
+	display: flex;
+	gap: var(--space-8);
+	margin: 0 0 0 auto;
+	padding: 0;
+	list-style: none;
+}
+
+.counters li {
+	display: flex;
+}
