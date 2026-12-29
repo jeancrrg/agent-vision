@@ -141,7 +141,7 @@ describe('placeLabels', () => {
 	);
 
 	it('should size the name from the length of the agent name', () => {
-		expect(labelOf(placeLabels([actor('alpha', 'done')], 2), 'alpha').name.width).toBe(43);
+		expect(labelOf(placeLabels([actor('alpha', 'done')], 2), 'alpha').name.width).toBe(48);
 	});
 
 	it('should cap the name width when the agent name is very long', () => {

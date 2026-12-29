@@ -44,7 +44,7 @@ const BODY_WIDTH: number = 20;
 const ORCHESTRATOR_BODY: Area = { ...ORCHESTRATOR_SEAT, width: 22, height: 36 };
 
 const CHAR_WIDTH: number = 6;
-const NAME_CHAR_WIDTH: number = 7;
+const NAME_CHAR_WIDTH: number = 8;
 const NAME_HEIGHT: number = 12;
 const NAME_PADDING: number = 8;
 const NAME_MAX_WIDTH: number = 116;
