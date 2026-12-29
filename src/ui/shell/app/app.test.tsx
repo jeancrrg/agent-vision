@@ -80,8 +80,6 @@ describe('App hash routes', () => {
 		['#/', 'Escolha um escritório', 'Projetos'],
 		['#/p/abc/time', 'Time', 'Time'],
 		['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
-		['#/p/abc/historico', 'Histórico', 'Histórico'],
-		['#/p/abc/sessao/s1', 'Sessão', 'Sessão'],
 		['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
 		['#/p/abc/monitoramento', 'Monitoramento', 'Monitoramento'],
 		['#/nao-existe', 'Página não encontrada', 'Página não encontrada'],
@@ -115,15 +113,6 @@ describe('App hash routes', () => {
 		expect(link('Time')).toHaveAttribute('aria-current', 'page');
 		expect(link('Ao vivo')).not.toHaveAttribute('aria-current');
 		expect(screen.getByRole('main')).toHaveFocus();
-	});
-
-	it('should keep history marked when on the session detail', () => {
-		open('#/p/abc/sessao/s1');
-
-		expect(screen.getByRole('link', { name: 'Histórico' })).toHaveAttribute(
-			'aria-current',
-			'page',
-		);
 	});
 
 	it('should focus the content without changing the route when the skip link is used', () => {

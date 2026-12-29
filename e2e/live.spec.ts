@@ -519,8 +519,10 @@ for (const theme of ['light', 'dark'] as const) {
 		await expect(sessionSelect(page)).toHaveCount(0);
 		await expectNoSeriousViolations(page);
 
-		await page.getByRole('link', { name: 'Ver histórico' }).click();
+		await page.getByRole('link', { name: 'Trocar de projeto' }).click();
 
-		await expect(page.getByRole('heading', { level: 1, name: 'Histórico' })).toBeVisible();
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Escolha um escritório' }),
+		).toBeVisible();
 	});
 }

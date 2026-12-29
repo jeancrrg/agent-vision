@@ -12,8 +12,6 @@ interface Texts {
 		| 'projects'
 		| 'live'
 		| 'team'
-		| 'history'
-		| 'session'
 		| 'summary'
 		| 'monitoring'
 		| 'notFound'
@@ -21,7 +19,7 @@ interface Texts {
 		| 'backToProjects',
 		string
 	>;
-	nav: Record<'live' | 'team' | 'history' | 'summary' | 'monitoring', string>;
+	nav: Record<'live' | 'team' | 'summary', string>;
 	states: Record<'active' | 'done' | 'noSignal' | 'idle' | 'neverCalled', string>;
 	kit: {
 		selectLabel: (label: string, value: string) => string;
@@ -95,7 +93,7 @@ interface Texts {
 		unavailable: string;
 		emptyTitle: string;
 		empty: string;
-		seeHistory: string;
+		changeProject: string;
 		errorTitle: string;
 		error: string;
 		retry: string;
@@ -226,8 +224,6 @@ export const texts: Texts = {
 		projects: 'Projetos',
 		live: 'Ao vivo',
 		team: 'Time',
-		history: 'Histórico',
-		session: 'Sessão',
 		summary: 'Resumo do time',
 		monitoring: 'Monitoramento',
 		notFound: 'Página não encontrada',
@@ -237,9 +233,7 @@ export const texts: Texts = {
 	nav: {
 		live: 'Ao vivo',
 		team: 'Time',
-		history: 'Histórico',
 		summary: 'Resumo',
-		monitoring: 'Monitoramento',
 	},
 	states: {
 		active: 'Ativo',
@@ -332,7 +326,7 @@ export const texts: Texts = {
 			'Esta versão ainda não lê os eventos gravados pelo coletor. Nenhuma sessão aparece aqui, mesmo com o monitoramento instalado e o Claude Code trabalhando.',
 		emptyTitle: 'Luzes apagadas',
 		empty: 'Nenhuma sessão agora. Ela aparece sozinha quando o Claude Code começar.',
-		seeHistory: 'Ver histórico',
+		changeProject: 'Trocar de projeto',
 		errorTitle: 'Não foi possível ler os eventos',
 		error: 'Os eventos do projeto sumiram ou estão bloqueados.',
 		retry: 'Tentar de novo',

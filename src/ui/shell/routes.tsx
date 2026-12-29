@@ -32,8 +32,6 @@ export const routes: RouteObject[] = [
 				children: [
 					screen('time', texts.screens.team),
 					{ path: 'ao-vivo', handle: texts.screens.live, element: <Live /> },
-					screen('historico', texts.screens.history),
-					screen('sessao/:sid', texts.screens.session),
 					screen('resumo', texts.screens.summary),
 					{
 						path: 'monitoramento',

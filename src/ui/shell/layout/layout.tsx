@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Link, Outlet, useLocation, useMatch, useParams } from 'react-router';
+import { Link, Outlet, useLocation, useParams } from 'react-router';
 import { texts } from '../../texts';
 import { Button } from '../../kit/button/button';
 import { IconButton } from '../../kit/icon-button/icon-button';
@@ -16,22 +16,18 @@ interface Section {
 const sections: Section[] = [
 	{ path: 'ao-vivo', label: texts.nav.live },
 	{ path: 'time', label: texts.nav.team },
-	{ path: 'historico', label: texts.nav.history },
 	{ path: 'resumo', label: texts.nav.summary },
-	{ path: 'monitoramento', label: texts.nav.monitoring },
 ];
 
 function ProjectNav({ projectId }: { projectId: string }): React.JSX.Element {
 	const { pathname } = useLocation();
-	const inSession: boolean = useMatch('/p/:id/sessao/:sid') !== null;
 	const base: string = `/p/${encodeURIComponent(projectId)}`;
 
 	return (
 		<nav aria-label={texts.app.sections} className={styles.nav}>
 			<ul>
 				{sections.map(({ path, label }: Section) => {
-					const current: boolean =
-						pathname.endsWith(`/${path}`) || (inSession && path === 'historico');
+					const current: boolean = pathname.endsWith(`/${path}`);
 					return (
 						<li key={path}>
 							<Link

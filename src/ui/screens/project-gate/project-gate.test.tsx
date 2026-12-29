@@ -131,8 +131,6 @@ describe('ProjectGate', () => {
 	it.each([
 		['time', 'Time'],
 		['ao-vivo', 'Ao vivo'],
-		['historico', 'Histórico'],
-		['sessao/s1', 'Sessão'],
 		['resumo', 'Resumo do time'],
 		['monitoramento', 'Monitoramento'],
 	])(

@@ -155,16 +155,16 @@ describe('Live', () => {
 		expect(document.title).toBe('Ao vivo · agent-vision');
 	});
 
-	it('should show the lights off state with a link to the history when no session is active', () => {
+	it('should show the lights off state with a link to change the project when no session is active', () => {
 		const feed: FakeFeed = fakeFeed();
 		show(feed);
 
 		feed.emit(ready(session('s1', [], { status: 'ended' })));
 
 		expect(screen.getByRole('heading', { level: 2, name: 'Luzes apagadas' })).toBeVisible();
-		expect(screen.getByRole('link', { name: 'Ver histórico' })).toHaveAttribute(
+		expect(screen.getByRole('link', { name: 'Trocar de projeto' })).toHaveAttribute(
 			'href',
-			'/p/p1/historico',
+			'/',
 		);
 		expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 	});

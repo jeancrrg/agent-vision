@@ -6,8 +6,8 @@ const routes: readonly (readonly [string, string, string])[] = [
 	['#/', 'Escolha um escritório', 'Projetos'],
 	['#/p/abc/time', 'Time', 'Time'],
 	['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
-	['#/p/abc/historico', 'Histórico', 'Histórico'],
-	['#/p/abc/sessao/s1', 'Sessão', 'Sessão'],
+	['#/p/abc/historico', 'Página não encontrada', 'Página não encontrada'],
+	['#/p/abc/sessao/s1', 'Página não encontrada', 'Página não encontrada'],
 	['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
 	['#/p/abc/monitoramento', 'Monitoramento', 'Monitoramento'],
 	['#/?apresentacao=1', 'Escolha um escritório', 'Projetos'],
@@ -18,9 +18,7 @@ const routes: readonly (readonly [string, string, string])[] = [
 const sections: readonly (readonly [string, string, string])[] = [
 	['Ao vivo', 'ao-vivo', 'Ao vivo'],
 	['Time', 'time', 'Time'],
-	['Histórico', 'historico', 'Histórico'],
 	['Resumo', 'resumo', 'Resumo do time'],
-	['Monitoramento', 'monitoramento', 'Monitoramento'],
 ];
 
 const PROJECTS: string = 'Escolha um escritório';
