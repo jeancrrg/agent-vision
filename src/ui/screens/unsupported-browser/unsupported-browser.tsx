@@ -1,19 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import closedOffice from '../../assets/closed-office.svg';
 import { texts } from '../../texts';
 import { Button } from '../../kit/button/button';
 import { CopyIcon } from '../../kit/icons/icons';
 import { StateBadge } from '../../kit/state-badge/state-badge';
 import { Brand } from '../../shell/brand/brand';
+import { useDocumentTitle } from '../../state/use-document-title';
 import styles from './unsupported-browser.module.css';
 
 export function UnsupportedBrowser(): React.JSX.Element {
 	const [feedback, setFeedback] = useState('');
 	const canCopy: boolean = typeof navigator.clipboard?.writeText === 'function';
 
-	useEffect(() => {
-		document.title = texts.app.title(texts.unsupported.badge);
-	}, []);
+	useDocumentTitle(texts.unsupported.badge);
 
 	function copyAddress(): void {
 		navigator.clipboard.writeText(window.location.href).then(

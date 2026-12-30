@@ -17,6 +17,13 @@ function lineage(path: string): string[] {
 	return parts.map((_: string, i: number) => parts.slice(0, i + 1).join('/'));
 }
 
+function hasSameBytes(bytes: Uint8Array, expected: Uint8Array): boolean {
+	return (
+		bytes.length === expected.length &&
+		bytes.every((byte: number, i: number) => byte === expected[i])
+	);
+}
+
 const defer = <T>(operation: () => T): Promise<T> =>
 	new Promise((resolve: (value: T | PromiseLike<T>) => void) => resolve(operation()));
 
@@ -46,6 +53,11 @@ export function createMemoryProjectFolder(
 		save(path, typeof content === 'string' ? encoder.encode(content) : content.slice());
 	}
 
+	const entryKind = (path: string): DirectoryEntry['kind'] | null => {
+		if (find(path)) return 'file';
+		return isDirectory(path) ? 'directory' : null;
+	};
+
 	return {
 		name,
 
@@ -74,8 +86,9 @@ export function createMemoryProjectFolder(
 					.sort((a: DirectoryEntry, b: DirectoryEntry) => a.name.localeCompare(b.name));
 			}),
 
-		exists: (path: string) =>
-			defer(() => files.has(assertFolderPath(path)) || isDirectory(path)),
+		exists: (path: string) => defer(() => entryKind(path) !== null),
+
+		entryKind: (path: string) => defer(() => entryKind(path)),
 
 		stat: (path: string) =>
 			defer(() => {
@@ -98,6 +111,18 @@ export function createMemoryProjectFolder(
 		writeText: (path: string, content: string) =>
 			defer(() => save(path, encoder.encode(content))),
 
+		replaceText: (path: string, expected: string | null, content: string) =>
+			defer(() => {
+				const file: MemoryFile | undefined = find(path);
+				const isUnchanged: boolean =
+					expected === null
+						? entryKind(path) === null
+						: file !== undefined && hasSameBytes(file.bytes, encoder.encode(expected));
+				if (!isUnchanged) return false;
+				save(path, encoder.encode(content));
+				return true;
+			}),
+
 		createDirectory: (path: string) =>
 			defer(() => {
 				const paths: string[] = lineage(path);
@@ -110,14 +135,12 @@ export function createMemoryProjectFolder(
 		remove: (path: string) =>
 			defer(() => {
 				assertFolderPath(path);
-				const isTarget = (key: string): boolean =>
-					key === path || key.startsWith(`${path}/`);
-				for (const key of files.keys()) {
-					if (isTarget(key)) files.delete(key);
-				}
-				for (const key of directories) {
-					if (isTarget(key)) directories.delete(key);
-				}
+				const hasContent: boolean = [...files.keys(), ...directories].some((key: string) =>
+					key.startsWith(`${path}/`),
+				);
+				if (hasContent) throw new Error(`A pasta "${path}" não está vazia`);
+				files.delete(path);
+				directories.delete(path);
 			}),
 
 		appendText(path: string, content: string) {

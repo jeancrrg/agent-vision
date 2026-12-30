@@ -1,12 +1,14 @@
+import { colorOfAppearance } from './agent-look';
 import { callsByStart, type AgentCall, type CallStatus, type Session } from './session';
 
-export type RosterState = CallStatus | 'never_called';
+export type RosterState = CallStatus;
 
 export interface RosterEntry {
 	agentType: string;
 	state: RosterState;
 	lost: boolean;
-	call?: AgentCall | undefined;
+	call: AgentCall;
+	color?: number | undefined;
 }
 
 export interface Roster {
@@ -14,24 +16,25 @@ export interface Roster {
 	waitingFor: number;
 }
 
-function entryOf(agentType: string, calls: readonly AgentCall[]): RosterEntry {
-	const own: AgentCall[] = calls.filter(
-		(call: AgentCall): boolean => call.agentType === agentType,
-	);
-	const call: AgentCall | undefined =
-		own.findLast((item: AgentCall): boolean => item.status === 'running') ?? own.at(-1);
-	const lost: boolean = own.some((item: AgentCall): boolean => item.status === 'no_signal');
-	return { agentType, state: call?.status ?? 'never_called', lost, call };
-}
-
-export function teamRoster(session: Session, team: readonly string[]): Roster {
+export function teamRoster(session: Session): Roster {
 	const calls: AgentCall[] = callsByStart(session.calls);
-	const names: Set<string> = new Set<string>([
-		...team,
-		...calls.map((call: AgentCall): string => call.agentType),
-	]);
+	// The entry shows the latest call still running or, without one, the latest call.
+	const shown: Map<string, AgentCall> = new Map<string, AgentCall>();
+	const lost: Set<string> = new Set<string>();
+	for (const call of calls) {
+		if (call.status === 'running' || shown.get(call.agentType)?.status !== 'running') {
+			shown.set(call.agentType, call);
+		}
+		if (call.status === 'no_signal') lost.add(call.agentType);
+	}
 	return {
-		agents: [...names].map((agentType: string): RosterEntry => entryOf(agentType, calls)),
+		agents: [...shown].map(([agentType, call]: [string, AgentCall], index: number) => ({
+			agentType,
+			state: call.status,
+			lost: lost.has(agentType),
+			call,
+			color: colorOfAppearance(index),
+		})),
 		waitingFor: calls.filter(
 			(call: AgentCall): boolean => call.callerId === null && call.status === 'running',
 		).length,

@@ -17,6 +17,7 @@ export interface Actor extends Point {
 	pose: Pose;
 	state: RosterState;
 	lost: boolean;
+	color?: number | undefined;
 }
 
 export const MAP_WIDTH: number = 550;
@@ -61,7 +62,6 @@ const poses: Readonly<Record<RosterState, Pose>> = {
 	running: 'seated',
 	no_signal: 'off',
 	done: 'standing',
-	never_called: 'standing',
 };
 
 export function fitScale(width: number, height: number): number {
@@ -122,10 +122,10 @@ export function placeActors(agents: readonly RosterEntry[]): Actor[] {
 	}
 
 	return agents
-		.flatMap(({ agentType, state, lost }: RosterEntry): Actor[] => {
+		.flatMap(({ agentType, state, lost, color }: RosterEntry): Actor[] => {
 			const pose: Pose = poses[state];
 			const seat: Point | undefined = seatOf(agentType, pose);
-			return seat ? [{ agentType, pose, state, lost, ...seat }] : [];
+			return seat ? [{ agentType, pose, state, lost, color, ...seat }] : [];
 		})
 		.sort((first: Actor, second: Actor): number => first.y - second.y);
 }

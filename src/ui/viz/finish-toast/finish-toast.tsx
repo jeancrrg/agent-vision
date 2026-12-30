@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { lastFinishedCall } from '../../../domain/call-changes';
 import { callDurationMs, type AgentCall, type Session } from '../../../domain/session';
-import { formatDuration } from '../../format';
+import { agentColors, formatDuration } from '../../format';
 import { Toast } from '../../kit/toast/toast';
 import { texts } from '../../texts';
 import styles from './finish-toast.module.css';
@@ -62,6 +62,7 @@ export function FinishToast({ session, onFocusLost }: FinishToastProps): React.J
 				key={finished.id}
 				silent
 				agentType={finished.agentType}
+				color={agentColors(session).get(finished.agentType)}
 				name={finished.agentType}
 				reason={texts.live.finishedIn(
 					formatDuration(

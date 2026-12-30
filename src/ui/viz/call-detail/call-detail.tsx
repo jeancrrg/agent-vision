@@ -1,8 +1,7 @@
 import { useId, type KeyboardEvent } from 'react';
-import { agentLook } from '../../../domain/agent-look';
 import { callDurationMs, tokenTotal, type AgentCall, type Session } from '../../../domain/session';
-import { callBadge, callerLabel, formatTokens } from '../../format';
-import { AgentAvatar } from '../../kit/agent-avatar/agent-avatar';
+import { agentColors, callBadge, callerLabel, formatTokens } from '../../format';
+import { AgentAvatar, agentColorOf, type AgentColor } from '../../kit/agent-avatar/agent-avatar';
 import { IconButton } from '../../kit/icon-button/icon-button';
 import { CloseIcon } from '../../kit/icons/icons';
 import { StateBadge, type BadgeState } from '../../kit/state-badge/state-badge';
@@ -53,6 +52,8 @@ export function CallDetail({
 		callDurationMs(call, now),
 	);
 
+	const color: AgentColor | undefined = agentColors(session).get(call.agentType);
+
 	function onKeyDown(event: KeyboardEvent): void {
 		if (event.key === 'Escape') onClose();
 	}
@@ -62,13 +63,14 @@ export function CallDetail({
 			ref={ref}
 			tabIndex={-1}
 			aria-labelledby={titleId}
-			data-agent-color={agentLook(call.agentType).color}
+			data-agent-color={agentColorOf(call.agentType, color)}
 			className={styles.detail}
 			onKeyDown={onKeyDown}
 		>
 			<div className={styles.header}>
 				<AgentAvatar
 					agentType={call.agentType}
+					color={color}
 					size="md"
 					off={call.status === 'no_signal'}
 				/>

@@ -1,3 +1,4 @@
+import { LINE_LIMIT_BYTES } from '../contract/constants';
 import { eventSchema, type AgentVisionEvent } from '../contract/event';
 import { CONTRACT_VERSION } from '../contract/version';
 import { decodeUtf8 } from './utf8-text';
@@ -32,6 +33,10 @@ export function readEventLines(bytes: Uint8Array): EventLines {
 		const line: Uint8Array = bytes.subarray(start, end);
 		start = end + 1;
 		end = bytes.indexOf(LINE_FEED, start);
+		if (line.length + 1 >= LINE_LIMIT_BYTES) {
+			invalidLines += 1;
+			continue;
+		}
 		let value: unknown;
 		try {
 			const text: string = decodeUtf8(line, '');
@@ -50,5 +55,6 @@ export function readEventLines(bytes: Uint8Array): EventLines {
 		else invalidLines += 1;
 	}
 
-	return { events, rest: bytes.slice(start), invalidLines, newerVersionLines };
+	const rest: Uint8Array = bytes.slice(start, start + LINE_LIMIT_BYTES - 1);
+	return { events, rest, invalidLines, newerVersionLines };
 }

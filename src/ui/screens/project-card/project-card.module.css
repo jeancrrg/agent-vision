@@ -1,10 +1,10 @@
 article.card {
-	position: relative;
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-16);
-	height: var(--size-project-card);
-	padding: 0 var(--space-16);
+	gap: var(--space-8) var(--space-16);
+	min-height: var(--size-project-card);
+	padding: var(--space-12) var(--space-16);
 }
 
 article.card:hover,
@@ -24,15 +24,15 @@ article.card:focus-within {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
+	align-items: flex-start;
 	min-width: 0;
 }
 
 .name,
 .detail {
-	overflow: hidden;
+	max-width: 100%;
 	line-height: var(--line-height-base);
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
 }
 
 .name {
@@ -58,17 +58,25 @@ article.card:focus-within {
 	white-space: nowrap;
 }
 
-.link {
-	position: absolute;
-	inset: 0;
-	border-radius: var(--radius-lg);
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-8);
 }
 
-.linkLabel {
-	position: absolute;
-	overflow: hidden;
-	width: var(--border-width);
-	height: var(--border-width);
-	clip-path: inset(50%);
-	white-space: nowrap;
+.link {
+	display: inline-flex;
+	align-items: center;
+	min-height: var(--size-control-sm);
+	padding: 0 var(--space-12);
+	border: var(--border-width) solid var(--border-strong);
+	border-radius: var(--radius-md);
+	background: var(--surface-2);
+	font-size: var(--fs-ui);
+	font-weight: var(--font-weight-semibold);
+	text-decoration: none;
+}
+
+.link:hover {
+	background: var(--surface-3);
 }

@@ -15,7 +15,6 @@ interface Section {
 
 const sections: Section[] = [
 	{ path: 'ao-vivo', label: texts.nav.live },
-	{ path: 'time', label: texts.nav.team },
 	{ path: 'resumo', label: texts.nav.summary },
 ];
 

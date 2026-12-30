@@ -1,5 +1,6 @@
 import { appendFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { LINE_LIMIT_BYTES } from '../contract/constants';
 import type { AgentVisionEvent, Tokens } from '../contract/event';
 import { CollectorError, logError } from './log';
 import { isHookName, normalize, type Draft } from './normalize';
@@ -18,7 +19,6 @@ export interface CollectorOptions {
 }
 
 const TOKEN_TIMEOUT_MS: number = 3000;
-const LINE_LIMIT_BYTES: number = 4096;
 
 async function complete(
 	draft: Draft,

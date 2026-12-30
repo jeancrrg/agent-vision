@@ -13,14 +13,15 @@ import type {
 	ProjectEntry,
 } from '../../../application/project-catalog';
 import {
+	currentSession,
 	selectableSessions,
 	sessionsInProgress,
 	type AgentCall,
 	type CallStatus,
 	type Session,
+	type SessionChoice,
 } from '../../../domain/session';
 import { teamRoster, type Roster } from '../../../domain/team-roster';
-import closedOffice from '../../assets/closed-office.svg';
 import { Button } from '../../kit/button/button';
 import { Card } from '../../kit/card/card';
 import type { SelectOption } from '../../kit/select-field/select-field';
@@ -29,6 +30,8 @@ import { OfficeScene } from '../../scene/office-scene/office-scene';
 import { ProjectsContext } from '../../state/projects-context';
 import { type Announcement, type LiveState, useLiveSnapshot } from '../../state/use-live-snapshot';
 import { useNow } from '../../state/use-now';
+import { useDocumentTitle } from '../../state/use-document-title';
+import { formatTime, orchestratorName } from '../../format';
 import { texts } from '../../texts';
 import { ActivityFeed } from '../../viz/activity-feed/activity-feed';
 import { CallPopover } from '../../viz/call-popover/call-popover';
@@ -37,6 +40,7 @@ import { CallTree } from '../../viz/call-tree/call-tree';
 import { FilterBar } from '../../viz/filter-bar/filter-bar';
 import { FinishToast } from '../../viz/finish-toast/finish-toast';
 import { TeamRoster, type RosterFilter } from '../../viz/team-roster/team-roster';
+import { CollectorNotices } from '../collector-notices/collector-notices';
 import { Screen } from '../screen/screen';
 import styles from './live.module.css';
 
@@ -51,18 +55,16 @@ const announcements: Record<CallStatus, (agent: string) => string> = {
 interface NoticeProps {
 	title: string;
 	text: string;
-	art?: string;
 	alert?: boolean;
 	children?: React.ReactNode;
 }
 
-function Notice({ title, text, art, alert, children }: NoticeProps): React.JSX.Element {
+function Notice({ title, text, alert, children }: NoticeProps): React.JSX.Element {
 	const titleId: string = useId();
 
 	return (
 		<Screen title={texts.screens.live}>
 			<Card aria-labelledby={titleId} className={styles.notice}>
-				{art ? <img src={art} alt="" className={styles.art} /> : null}
 				<h2 id={titleId}>{title}</h2>
 				<p role={alert ? 'alert' : undefined} className={styles.muted}>
 					{text}
@@ -109,16 +111,65 @@ function useProjectOptions(current: ProjectEntry): readonly SelectOption[] {
 	);
 }
 
-interface BoardProps {
-	project: ProjectEntry;
-	team: readonly string[];
-	sessions: readonly Session[];
-	now: Date;
+type AutoChoice = SessionChoice & { startedAt: string };
+
+/**
+ * The session on screen: the one the user picked or, without it, an automatic one that is only
+ * replaced after it leaves progress. The team in the address narrows the automatic pick.
+ */
+function useShownSession(
+	sessions: readonly Session[],
+	sessionId: string | null,
+	team: string | null,
+): { session: Session | undefined; announcement: string } {
+	const [auto, setAuto] = useState<AutoChoice | null>(null);
+	const [announcement, setAnnouncement] = useState<string>('');
+	const picked: Session | undefined = sessions.find(
+		(item: Session): boolean => item.id === sessionId,
+	);
+	if (picked) {
+		if (auto) setAuto(null);
+		return { session: picked, announcement };
+	}
+	const ofTeam: Session[] = sessions.filter(
+		(item: Session): boolean => orchestratorName(item) === team,
+	);
+	const pool: readonly Session[] = ofTeam.length > 0 ? ofTeam : sessions;
+	const next: SessionChoice | null = currentSession(pool, auto);
+	const session: Session | undefined = pool.find(
+		(item: Session): boolean => item.id === next?.id,
+	);
+	if (session && session.id !== auto?.id) {
+		setAuto({ id: session.id, byUser: false, startedAt: session.startedAt });
+		if (auto && session.status === 'active') {
+			setAnnouncement(
+				texts.live.sessionSwitched(
+					formatTime(auto.startedAt),
+					formatTime(session.startedAt),
+					orchestratorName(session),
+				),
+			);
+		}
+	}
+	return { session, announcement };
 }
 
-function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element | null {
+interface BoardProps {
+	project: ProjectEntry;
+	sessions: readonly Session[];
+	now: Date;
+	notices: React.ReactNode;
+	onSwitched: (announcement: string) => void;
+}
+
+function Board({
+	project,
+	sessions,
+	now,
+	notices,
+	onSwitched,
+}: BoardProps): React.JSX.Element | null {
 	const [params, setParams]: [URLSearchParams, SetURLSearchParams] = useSearchParams();
-	const [firstId] = useState<string | undefined>(sessions[0]?.id);
 	const navigate: ReturnType<typeof useNavigate> = useNavigate();
 	const projects: readonly SelectOption[] = useProjectOptions(project);
 	const stage: React.RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
@@ -126,9 +177,14 @@ function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element 
 	const board: React.RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
 	const panel: React.RefObject<HTMLDivElement | null> = useRef<HTMLDivElement>(null);
 	const sequence: React.RefObject<HTMLElement | null> = useRef<HTMLElement>(null);
-	const find = (id: string | null | undefined): Session | undefined =>
-		sessions.find((item: Session): boolean => item.id === id);
-	const session: Session | undefined = find(params.get('sessao')) ?? find(firstId) ?? sessions[0];
+	const { session, announcement } = useShownSession(
+		sessions,
+		params.get('sessao'),
+		params.get('time'),
+	);
+	useEffect(() => {
+		if (announcement) onSwitched(announcement);
+	}, [announcement, onSwitched]);
 	const selected: AgentCall | undefined = session?.calls.find(
 		(call: AgentCall): boolean => call.id === params.get('chamada'),
 	);
@@ -175,13 +231,27 @@ function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element 
 	}
 
 	function choose(id: string): void {
+		const chosen: Session | undefined = sessions.find(
+			(item: Session): boolean => item.id === id,
+		);
+		if (!chosen) return;
 		update((next: URLSearchParams) => {
-			next.set('sessao', id);
+			next.set('time', orchestratorName(chosen));
+			next.set('sessao', chosen.id);
 			next.delete('chamada');
 		});
 	}
 
-	const roster: Roster = teamRoster(session, team);
+	function chooseTeam(team: string): void {
+		const ofTeam: Session[] = sessions.filter(
+			(item: Session): boolean => orchestratorName(item) === team,
+		);
+		const latest: SessionChoice | null = currentSession(ofTeam, null);
+		if (latest) choose(latest.id);
+	}
+
+	const roster: Roster = teamRoster(session);
+	const idle: boolean = sessionsInProgress(sessions).length === 0;
 	const filter: RosterFilter | null = filterOf(params.get('filtro'));
 
 	function applyFilter(next: RosterFilter | null): void {
@@ -198,6 +268,7 @@ function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element 
 	return (
 		<div ref={board} className={styles.live}>
 			<h1 className={styles.hidden}>{texts.screens.live}</h1>
+			{notices}
 			<FilterBar
 				projectId={project.id}
 				projects={projects}
@@ -207,6 +278,7 @@ function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element 
 				now={now}
 				filter={filter}
 				onProject={openProject}
+				onTeam={chooseTeam}
 				onSession={choose}
 				onFilter={applyFilter}
 			/>
@@ -214,6 +286,7 @@ function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element 
 				<TeamRoster
 					roster={roster}
 					now={now}
+					orchestratorName={orchestratorName(session)}
 					lastEventAt={session.lastEventAt}
 					filter={filter}
 					selectedAgent={selected?.agentType ?? null}
@@ -221,7 +294,9 @@ function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element 
 				/>
 				<div className={styles.center}>
 					<div ref={stage} tabIndex={-1} className={styles.stage}>
-						<OfficeScene session={session} team={team} />
+						<OfficeScene session={session} lightsOff={idle}>
+							<Link to="/">{texts.live.changeProject}</Link>
+						</OfficeScene>
 						<FinishToast session={session} onFocusLost={() => stage.current?.focus()} />
 					</div>
 					<ActivityFeed session={session} selectedId={selectedId} onSelect={select} />
@@ -237,7 +312,6 @@ function Board({ project, team, sessions, now }: BoardProps): React.JSX.Element 
 									content: (
 										<CallTree
 											session={session}
-											roster={roster}
 											now={now}
 											selectedId={selectedId}
 											onSelect={select}
@@ -281,14 +355,25 @@ function LiveSessions({
 	project,
 }: {
 	feed: LiveFeed;
-	project: ProjectEntry;
+	project: OpenedProject;
 }): React.JSX.Element {
 	const now: Date = useNow(CLOCK_MS);
 	const { view, announcements: log, retry }: LiveState = useLiveSnapshot(feed);
 
-	useEffect(() => {
-		document.title = texts.app.title(texts.screens.live);
-	}, []);
+	useDocumentTitle(texts.screens.live);
+	const [switched, setSwitched] = useState<string>('');
+
+	const skipped: boolean = view.status === 'ready' && view.snapshot.skippedFiles > 0;
+	const notices: React.JSX.Element = (
+		<div className={styles.banners}>
+			<CollectorNotices project={project} showUnconfigured />
+			{skipped ? (
+				<p role="status" className={styles.skipped}>
+					{texts.live.skippedFiles}
+				</p>
+			) : null}
+		</div>
+	);
 
 	function content(): React.JSX.Element {
 		if (view.status === 'loading') {
@@ -309,19 +394,28 @@ function LiveSessions({
 				</Notice>
 			);
 		}
-		if (sessionsInProgress(view.snapshot.sessions).length === 0) {
+		const sessions: Session[] = selectableSessions(view.snapshot.sessions, now);
+		if (sessions.length === 0) {
 			return (
-				<Notice title={texts.live.emptyTitle} text={texts.live.empty} art={closedOffice}>
-					<Link to="/">{texts.live.changeProject}</Link>
-				</Notice>
+				<div className={styles.live}>
+					<h1 className={styles.hidden}>{texts.screens.live}</h1>
+					{notices}
+					<div className={styles.stage}>
+						<OfficeScene session={null}>
+							<p>{texts.live.notShowingUp}</p>
+							<Link to="/">{texts.live.changeProject}</Link>
+						</OfficeScene>
+					</div>
+				</div>
 			);
 		}
 		return (
 			<Board
 				project={project}
-				team={view.snapshot.team}
-				sessions={selectableSessions(view.snapshot.sessions, now)}
+				sessions={sessions}
 				now={now}
+				notices={notices}
+				onSwitched={setSwitched}
 			/>
 		);
 	}
@@ -332,6 +426,7 @@ function LiveSessions({
 				{log.map(({ id, agentType, status }: Announcement) => (
 					<p key={id}>{announcements[status](agentType)}</p>
 				))}
+				{switched ? <p key="switched">{switched}</p> : null}
 			</div>
 			{content()}
 		</>
@@ -345,7 +440,7 @@ export function Live(): React.JSX.Element {
 		return (
 			<Notice title={texts.live.unavailableTitle} text={texts.live.unavailable}>
 				<Link to="../monitoramento" relative="path">
-					{texts.monitoring.openMonitoring}
+					{texts.projects.settings}
 				</Link>
 			</Notice>
 		);

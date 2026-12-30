@@ -9,17 +9,10 @@ interface Texts {
 		useDarkTheme: string;
 	};
 	screens: Record<
-		| 'projects'
-		| 'live'
-		| 'team'
-		| 'summary'
-		| 'monitoring'
-		| 'notFound'
-		| 'empty'
-		| 'backToProjects',
+		'projects' | 'live' | 'summary' | 'monitoring' | 'notFound' | 'empty' | 'backToProjects',
 		string
 	>;
-	nav: Record<'live' | 'team' | 'summary', string>;
+	nav: Record<'live' | 'summary', string>;
 	states: Record<'active' | 'done' | 'noSignal' | 'idle' | 'neverCalled', string>;
 	kit: {
 		selectLabel: (label: string, value: string) => string;
@@ -41,48 +34,110 @@ interface Texts {
 		title: string;
 		subtitle: string;
 		building: string;
-		openOffice: string;
-		openHint: string;
 		floor: (floor: number) => string;
-		agentCount: (count: number) => string;
-		checkingFolder: string;
-		accessExpired: string;
-		unreadableFolder: string;
 		add: string;
-		nameLabel: string;
-		confirm: string;
-		cancel: string;
+		addHint: string;
 		list: string;
 		loading: string;
-		opening: string;
 		empty: string;
-		wrongFolder: (folderName: string) => string;
-		globalFolder: string;
-		noAgents: (name: string) => string;
-		missingFolder: string;
+		loadError: string;
+		added: (name: string) => string;
+		removed: string;
+		openLive: string;
+		openLiveOf: (name: string) => string;
+		settings: string;
+		settingsOf: (name: string) => string;
+		statuses: Record<
+			| 'configured'
+			| 'collectorOutdated'
+			| 'collectorChanged'
+			| 'collectorMissing'
+			| 'notConfigured'
+			| 'setupAgain'
+			| 'accessExpired'
+			| 'folderMissing'
+			| 'reload'
+			| 'checking'
+			| 'readError',
+			string
+		>;
+		opening: string;
 		reauthorize: string;
-		expiredBadge: string;
 		expiredTitle: string;
 		expiredText: (name: string) => string;
-		missingBadge: string;
 		missingTitle: string;
 		missingText: (name: string) => string;
-		chooseAgain: string;
-		relinkTitle: string;
-		relinkQuestion: (name: string) => string;
-		otherProject: (name: string) => string;
-		remove: string;
-		removeQuestion: (name: string) => string;
-		confirmRemove: string;
-		errorBadge: string;
+		oldAccessTitle: string;
+		oldAccessText: (name: string) => string;
+		unconfiguredTitle: string;
+		configure: string;
+		configureAgain: string;
+		unlist: string;
+		unlistText: (name: string) => string;
+		cancel: string;
 		errorTitle: string;
 		retry: string;
 		notFoundTitle: string;
 		notFound: string;
-		accessTitle: string;
-		accessQuestion: (name: string) => string;
-		allowAccess: string;
 		genericError: string;
+	};
+	setup: {
+		previewTitle: string;
+		removalTitle: string;
+		chosenFolder: (name: string) => string;
+		nameLabel: string;
+		nameRequired: string;
+		noSettings: string;
+		fileTitles: Record<'create' | 'update' | 'delete', string>;
+		fileActions: Record<'create' | 'update' | 'delete', string>;
+		addedLines: string;
+		removedLines: string;
+		hooksNote: string;
+		denyNote: string;
+		backupNote: string;
+		gitNote: string;
+		descriptionNote: string;
+		windowsNote: string;
+		permissionNote: string;
+		configure: string;
+		cancel: string;
+		preparing: string;
+		configuring: string;
+		removing: string;
+		nothingToDo: string;
+		addToList: string;
+		doneTitle: string;
+		doneText: string;
+		backToProjects: string;
+		closeSessions: string;
+		keepHistory: string;
+		eraseWarning: string;
+		remove: string;
+		removedKeepingHistory: string;
+		claudeFolder: string;
+		globalFolder: string;
+		ownFolder: string;
+		foreignContent: (names: string) => string;
+		otherProject: (name: string) => string;
+		otherFolder: (name: string) => string;
+		checkFailed: string;
+		chooseOther: string;
+		invalidSettings: (line: number, message: string) => string;
+		invalidEncoding: string;
+		settingsChanged: string;
+		incompleteInstall: string;
+		incompleteRemoval: string;
+		unverifiedTitle: string;
+		unverified: (path: string) => string;
+		backupKept: string;
+		backupTitle: string;
+		backupExists: string;
+		copied: string;
+		copyFailed: string;
+		staleTitle: string;
+		stale: string;
+		reload: string;
+		retry: string;
 	};
 	dialog: {
 		close: string;
@@ -93,6 +148,7 @@ interface Texts {
 		unavailable: string;
 		emptyTitle: string;
 		empty: string;
+		notShowingUp: string;
 		changeProject: string;
 		errorTitle: string;
 		error: string;
@@ -103,7 +159,8 @@ interface Texts {
 		sessionOption: (start: string) => string;
 		endedSessionOption: (start: string) => string;
 		inactiveSessionOption: (start: string) => string;
-		teamName: string;
+		sessionSwitched: (previous: string, next: string, team: string) => string;
+		skippedFiles: string;
 		today: (time: string) => string;
 		activeCount: (count: number) => string;
 		callCount: (count: number) => string;
@@ -113,18 +170,19 @@ interface Texts {
 		orchestrator: string;
 		mainSession: string;
 		waitingFor: (count: number) => string;
-		groups: Record<'running' | 'waiting' | 'no_signal' | 'done' | 'never_called', string>;
+		groups: Record<'running' | 'waiting' | 'no_signal' | 'done', string>;
 		running: string;
 		lastEventAgo: (elapsed: string) => string;
 		lostBefore: (action: string) => string;
 		noneInFilter: string;
-		uncalled: string;
 		treeOf: (request: string) => string;
 		via: (caller: string) => string;
 		finishedIn: (duration: string) => string;
-		neverCalled: string;
 		office: string;
-		sceneStates: Record<'active' | 'done' | 'noSignal' | 'neverCalled', string>;
+		sessionEnded: string;
+		sessionIdle: string;
+		outOfScene: (count: number) => string;
+		sceneStates: Record<'active' | 'done' | 'noSignal', string>;
 		calls: string;
 		treeTab: string;
 		sequenceTab: string;
@@ -165,38 +223,23 @@ interface Texts {
 	monitoring: {
 		project: (name: string) => string;
 		demoNotice: string;
-		checking: string;
-		checkAgain: string;
-		retry: string;
 		stateTitle: string;
-		statuses: Record<'not_installed' | 'installed' | 'outdated' | 'problem', string>;
-		versions: (installed: string, app: string) => string;
-		problems: {
-			invalidSettings: (line: number) => string;
-			invalidEncoding: string;
-			missingHooks: (hooks: string) => string;
-			missingCollector: string;
-			unknownCollector: string;
-		};
-		actions: Record<'install' | 'update' | 'repair' | 'remove' | 'cancel', string>;
-		previewTitles: Record<'install' | 'update' | 'remove', string>;
-		confirm: Record<'install' | 'update' | 'remove', string>;
-		applied: Record<'install' | 'update' | 'remove', string>;
-		appliedWithProblem: string;
-		preparing: string;
-		writing: string;
-		settingsTitle: string;
-		settingsDiff: string;
-		settingsUnchanged: string;
-		filesTitle: string;
-		fileActions: Record<'create' | 'update' | 'delete', string>;
-		gitignoreTitle: string;
-		deleteHistory: string;
-		settingsChanged: string;
-		nothingToDo: string;
-		readError: string;
-		writeError: string;
-		openMonitoring: string;
+		rootNote: string;
+		notConfigured: string;
+		hooksOutdated: string;
+		updateCollector: string;
+		updateText: string;
+		update: string;
+		updated: string;
+		permissionHint: string;
+		missingTitle: string;
+		missingText: string;
+		changedTitle: string;
+		changedText: string;
+		restore: string;
+		accessDenied: string;
+		unverified: string;
+		needsRoot: string;
 	};
 	unsupported: Record<
 		| 'badge'
@@ -223,23 +266,21 @@ export const texts: Texts = {
 	screens: {
 		projects: 'Projetos',
 		live: 'Ao vivo',
-		team: 'Time',
 		summary: 'Resumo do time',
-		monitoring: 'Monitoramento',
+		monitoring: 'Configuração',
 		notFound: 'Página não encontrada',
 		empty: 'Esta tela ainda não tem conteúdo.',
 		backToProjects: 'Voltar para Projetos',
 	},
 	nav: {
 		live: 'Ao vivo',
-		team: 'Time',
 		summary: 'Resumo',
 	},
 	states: {
 		active: 'Ativo',
 		done: 'Concluído',
 		noSignal: 'Sem sinal',
-		idle: 'Aguardando',
+		idle: 'Esperando agentes',
 		neverCalled: 'Nunca chamado',
 	},
 	kit: {
@@ -260,61 +301,139 @@ export const texts: Texts = {
 	},
 	projects: {
 		title: 'Escolha um escritório',
-		subtitle:
-			'Cada projeto é um andar. Tudo fica no seu computador: o app só lê a pasta que você escolher.',
+		subtitle: 'Cada projeto é um andar. Tudo fica no seu computador.',
 		building: 'Prédio com um andar por projeto',
-		openOffice: 'Abrir escritório',
-		openHint: 'Escolha a pasta .claude de um projeto com Claude Code.',
 		floor: (floor: number) => `${floor}º`,
-		agentCount: (count: number) => (count === 1 ? '1 agente' : `${count} agentes`),
-		checkingFolder: 'verificando a pasta…',
-		accessExpired: 'permissão da pasta expirou',
-		unreadableFolder: 'não foi possível ler a pasta',
 		add: 'Adicionar projeto',
-		nameLabel: 'Nome do projeto',
-		confirm: 'Adicionar',
-		cancel: 'Cancelar',
+		addHint: 'Escolha a pasta raiz do projeto, aquela onde você abre o Claude Code.',
 		list: 'Seus projetos',
 		loading: 'Carregando projetos…',
+		empty: 'Nenhum projeto ainda. Adicione um projeto para começar.',
+		loadError: 'Não foi possível carregar os projetos. Recarregue a página.',
+		added: (name: string) => `Projeto ${name} adicionado.`,
+		removed: 'Projeto removido.',
+		openLive: 'Abrir Ao vivo',
+		openLiveOf: (name: string) => `Abrir Ao vivo de ${name}`,
+		settings: 'Configuração',
+		settingsOf: (name: string) => `Configuração de ${name}`,
+		statuses: {
+			configured: 'Configurado',
+			collectorOutdated: 'Coletor desatualizado',
+			collectorChanged: 'Coletor alterado',
+			collectorMissing: 'Coletor ausente',
+			notConfigured: 'Não configurado',
+			setupAgain: 'Precisa configurar de novo',
+			accessExpired: 'Acesso expirado',
+			folderMissing: 'Pasta não encontrada',
+			reload: 'Recarregue a página',
+			checking: 'Verificando a pasta…',
+			readError: 'Erro de leitura',
+		},
 		opening: 'Abrindo o projeto…',
-		empty: 'Nenhum projeto ainda. Abra o escritório de um projeto para começar.',
-		wrongFolder: (folderName: string) =>
-			`A pasta "${folderName}" não foi aceita e nada dela foi lido. Escolha a pasta .claude que fica dentro do seu projeto, e não a .claude global do seu usuário. No Linux, use Ctrl+H no seletor para ver pastas ocultas.`,
-		globalFolder:
-			'Esta é a .claude global do seu usuário e não foi aceita. Nada dela foi aberto nem guardado. Escolha a pasta .claude que fica dentro do seu projeto.',
-		noAgents: (name: string) =>
-			`Nenhum agente encontrado em ${name}. Crie cada agente como um arquivo .md em .claude/agents/, dentro do seu projeto.`,
-		missingFolder: 'pasta não encontrada',
 		reauthorize: 'Reautorizar',
-		expiredBadge: 'Acesso expirado',
 		expiredTitle: 'O navegador fechou o acesso à pasta',
 		expiredText: (name: string) =>
-			`A pasta .claude do projeto ${name} precisa ser autorizada de novo. É 1 clique.`,
-		missingBadge: 'Pasta não encontrada',
-		missingTitle: 'A pasta não está mais no lugar',
-		missingText: (name: string) =>
-			`A pasta .claude do projeto ${name} foi movida ou apagada. Escolha a pasta de novo ou remova o projeto da lista.`,
-		chooseAgain: 'Escolher a pasta de novo',
-		relinkTitle: 'Liberar acesso',
-		relinkQuestion: (name: string) =>
-			`A pasta escolhida passa a ser a do projeto ${name}. Libere o acesso para abri-lo.`,
-		otherProject: (name: string) =>
-			`Essa pasta já é do projeto ${name}. Escolha a pasta .claude do projeto que mudou de lugar.`,
-		remove: 'Remover projeto',
-		removeQuestion: (name: string) =>
-			`O projeto ${name} sai da lista deste navegador. Nenhum arquivo será apagado, e o monitoramento instalado continua no projeto.`,
-		confirmRemove: 'Remover da lista',
-		errorBadge: 'Erro de leitura',
+			`Autorize de novo a pasta de dados do projeto ${name}. É um clique.`,
+		missingTitle: 'A pasta de dados não está mais lá',
+		missingText: (name: string) => `Não encontramos a pasta agent-vision do projeto ${name}.`,
+		oldAccessTitle: 'Precisa configurar de novo',
+		oldAccessText: (name: string) =>
+			`O projeto ${name} foi salvo em um formato antigo. Escolha a pasta raiz para configurar.`,
+		unconfiguredTitle: 'Projeto não configurado',
+		configure: 'Configurar',
+		configureAgain: 'Configurar de novo',
+		unlist: 'Tirar da lista',
+		unlistText: (name: string) =>
+			`O projeto ${name} sai da lista deste navegador. Nenhum arquivo é apagado. Se ainda estiver configurado, o registro continua.`,
+		cancel: 'Cancelar',
 		errorTitle: 'Não foi possível abrir o projeto',
 		retry: 'Tentar de novo',
 		notFoundTitle: 'Nenhum escritório aberto',
 		notFound:
 			'Projeto não encontrado neste navegador. Volte para Projetos e escolha um projeto da lista.',
-		accessTitle: 'Liberar acesso',
-		accessQuestion: (name: string) =>
-			`O projeto ${name} já foi adicionado. Para abri-lo, libere o acesso à pasta .claude dele.`,
-		allowAccess: 'Liberar acesso',
 		genericError: 'Algo deu errado. Tente de novo.',
+	},
+	setup: {
+		previewTitle: 'Prévia da configuração',
+		removalTitle: 'Prévia da remoção',
+		chosenFolder: (name: string) => `Pasta escolhida: ${name}`,
+		nameLabel: 'Nome do projeto',
+		nameRequired: 'Informe o nome do projeto.',
+		noSettings:
+			'Esta pasta ainda não tem .claude/settings.local.json. Confira se é a pasta onde você abre o Claude Code.',
+		fileTitles: {
+			create: 'Arquivos a criar',
+			update: 'Arquivos a alterar',
+			delete: 'Arquivos a apagar',
+		},
+		fileActions: { create: 'Criar', update: 'Alterar', delete: 'Apagar' },
+		addedLines: 'Linhas acrescentadas em .claude/settings.local.json',
+		removedLines: 'Linhas retiradas de .claude/settings.local.json',
+		hooksNote:
+			'Registro: o Claude Code avisa o coletor quando uma sessão ou um agente começa e termina.',
+		denyNote:
+			'Proteção: uma regra impede o Claude Code de editar a pasta agent-vision com as ferramentas de edição. Comandos de terminal não são cobertos por ela.',
+		backupNote:
+			'Antes de alterar o settings.local.json, fazemos uma cópia temporária em agent-vision/. Ela é apagada depois que a gravação é conferida.',
+		gitNote: 'Mantenha o settings.local.json fora do git.',
+		descriptionNote:
+			'É gravada a descrição curta de cada chamada de agente, com até 200 caracteres. Pedidos, respostas e código não são gravados.',
+		windowsNote: 'No Windows, uma sessão aberta em subpasta ou worktree não é registrada.',
+		permissionNote:
+			'Quando o navegador pedir acesso à pasta raiz, não marque “Permitir em todas as visitas”. A raiz só é necessária para configurar e remover.',
+		configure: 'Configurar',
+		cancel: 'Cancelar',
+		preparing: 'Preparando a prévia…',
+		configuring: 'Configurando…',
+		removing: 'Removendo…',
+		nothingToDo: 'Nada a alterar. Este projeto já está configurado.',
+		addToList: 'Adicionar à lista',
+		doneTitle: 'Projeto configurado',
+		doneText:
+			'Sessões do Claude Code que já estavam abertas não são registradas. Abra uma sessão nova e faça um pedido; ela aparece sozinha no Ao vivo.',
+		backToProjects: 'Voltar para Projetos',
+		closeSessions: 'Feche as sessões abertas do Claude Code antes de confirmar.',
+		keepHistory: 'Manter histórico',
+		eraseWarning:
+			'O histórico será apagado e não pode ser recuperado. Arquivos que não são do agent-vision continuam na pasta.',
+		remove: 'Remover',
+		removedKeepingHistory:
+			'Configuração removida. O histórico foi mantido; hoje só as sessões do dia aparecem aqui.',
+		claudeFolder:
+			'Essa é a pasta .claude. Escolha a pasta acima dela, a raiz do projeto. Nada foi gravado.',
+		globalFolder:
+			'Essa pasta guarda a configuração global do Claude Code, do seu usuário. Escolha a pasta de um projeto. Os arquivos pessoais não foram abertos e nada foi gravado.',
+		ownFolder:
+			'Essa é a pasta de dados do agent-vision. Escolha a pasta acima dela. Nada foi gravado.',
+		foreignContent: (names: string) =>
+			`Já existem nesta raiz itens que não são do site ou estão com outro nome ou tipo: ${names}. Nada foi alterado. Mova ou renomeie esses itens e tente de novo.`,
+		otherProject: (name: string) => `Essa é a pasta do projeto ${name}. Nada foi alterado.`,
+		otherFolder: (name: string) =>
+			`A pasta escolhida não é a do projeto ${name}. Nada foi alterado.`,
+		checkFailed: 'Não foi possível conferir a pasta. Nada foi gravado.',
+		chooseOther: 'Escolher outra pasta',
+		invalidSettings: (line: number, message: string) =>
+			`O .claude/settings.local.json tem um erro na linha ${line}: ${message}. Corrija o arquivo e tente de novo. Nada foi gravado.`,
+		invalidEncoding:
+			'O .claude/settings.local.json não está em UTF-8. Salve como UTF-8 e tente de novo. Nada foi gravado.',
+		settingsChanged:
+			'O settings.local.json ou a pasta agent-vision mudou depois da prévia. Seu arquivo não foi sobrescrito. Confira a nova prévia.',
+		incompleteInstall:
+			'A configuração ficou incompleta: não foi possível gravar todos os arquivos. Nenhum hook aponta para um coletor inexistente. Tente configurar de novo.',
+		incompleteRemoval:
+			'A remoção ficou incompleta. Os hooks e arquivos que sobraram saem ao tentar de novo.',
+		unverifiedTitle: 'Não foi possível conferir a gravação',
+		unverified: (path: string) => `O arquivo ${path} não ficou como o esperado.`,
+		backupKept: 'A cópia do arquivo original está em agent-vision/settings.local.json.bak.',
+		backupTitle: 'Há uma cópia de segurança anterior',
+		backupExists:
+			'Uma gravação anterior deixou uma cópia em agent-vision/settings.local.json.bak. Ela pode ser a única versão boa do seu settings.local.json. Confira, restaure se precisar, apague a cópia e tente de novo. Nada foi gravado.',
+		copied: 'Caminho copiado.',
+		copyFailed: 'Não foi possível copiar o caminho.',
+		staleTitle: 'Recarregue a página',
+		stale: 'Este projeto foi configurado por uma versão mais nova do site. Recarregue antes de alterar. Nada foi gravado.',
+		reload: 'Recarregar a página',
+		retry: 'Tentar de novo',
 	},
 	dialog: {
 		close: 'Fechar',
@@ -323,9 +442,11 @@ export const texts: Texts = {
 		loading: 'Carregando as sessões…',
 		unavailableTitle: 'Leitura ainda não disponível',
 		unavailable:
-			'Esta versão ainda não lê os eventos gravados pelo coletor. Nenhuma sessão aparece aqui, mesmo com o monitoramento instalado e o Claude Code trabalhando.',
+			'Esta versão ainda não lê os eventos gravados pelo coletor. Nenhuma sessão aparece aqui, mesmo com o projeto configurado e o Claude Code trabalhando.',
 		emptyTitle: 'Luzes apagadas',
-		empty: 'Nenhuma sessão agora. Ela aparece sozinha quando o Claude Code começar.',
+		empty: 'Nenhuma sessão em andamento. Ela aparece sozinha quando o Claude Code começar.',
+		notShowingUp:
+			'Não apareceu? Abra uma sessão nova na pasta raiz configurada. Subpastas e worktrees não são registradas no Windows.',
 		changeProject: 'Trocar de projeto',
 		errorTitle: 'Não foi possível ler os eventos',
 		error: 'Os eventos do projeto sumiram ou estão bloqueados.',
@@ -336,39 +457,43 @@ export const texts: Texts = {
 		sessionOption: (start: string) => `${start} · ao vivo`,
 		endedSessionOption: (start: string) => `${start} · encerrada`,
 		inactiveSessionOption: (start: string) => `${start} · sem atividade`,
-		teamName: 'principal',
+		sessionSwitched: (previous: string, next: string, team: string) =>
+			`A sessão das ${previous} saiu de andamento. Mostrando a sessão das ${next}, time ${team}.`,
+		skippedFiles:
+			'Alguns arquivos de eventos não foram lidos porque passam do limite de tamanho ou de quantidade. Sessões, chamadas e tokens podem estar incompletos.',
 		today: (time: string) => `hoje ${time}`,
 		activeCount: (count: number) => (count === 1 ? 'ativo' : 'ativos'),
 		callCount: (count: number) => (count === 1 ? 'chamada' : 'chamadas'),
 		tokenCount: 'tokens',
 		noSignalCount: 'sem sinal',
 		team: 'Time',
-		orchestrator: 'orquestrador',
+		orchestrator: 'Orquestrador',
 		mainSession: 'Sessão principal',
 		waitingFor: (count: number) =>
 			count === 1 ? 'Esperando 1 chamada' : `Esperando ${count} chamadas`,
 		groups: {
 			running: 'Ativos',
-			waiting: 'Aguardando',
+			waiting: 'Esperando agentes',
 			no_signal: 'Sem sinal',
 			done: 'Concluídos',
-			never_called: 'Nunca chamados',
 		},
 		running: 'Em execução',
 		lastEventAgo: (elapsed: string) => `Último evento há ${elapsed}`,
 		lostBefore: (action: string) => `${action} · teve chamada sem sinal`,
 		noneInFilter: 'Nenhum agente neste filtro.',
-		uncalled: 'Ainda não chamados',
 		treeOf: (request: string) => `Árvore de chamadas, ${request}`,
 		via: (caller: string) => `via ${caller}`,
 		finishedIn: (duration: string) => `Terminou em ${duration}`,
-		neverCalled: 'Na área de descanso',
 		office: 'Escritório',
+		sessionEnded: 'Sessão encerrada. A árvore, a sequência e os tokens continuam disponíveis.',
+		sessionIdle:
+			'Sessão sem atividade há mais de 30 minutos. Ela volta sozinha se receber um evento.',
+		outOfScene: (count: number) =>
+			count === 1 ? '1 agente fora da cena' : `${count} agentes fora da cena`,
 		sceneStates: {
 			active: 'ativo',
 			done: 'concluído',
 			noSignal: 'sem sinal',
-			neverCalled: 'nunca',
 		},
 		calls: 'Chamadas',
 		treeTab: 'Árvore',
@@ -421,72 +546,34 @@ export const texts: Texts = {
 		project: (name: string) => `Projeto ${name}. Nada é alterado sem a sua confirmação.`,
 		demoNotice:
 			'Modo demonstração: nada é gravado em disco. As mudanças ficam só na memória desta aba.',
-		checking: 'Verificando o monitoramento…',
-		checkAgain: 'Verificar de novo',
-		retry: 'Tentar de novo',
-		stateTitle: 'Estado do monitoramento',
-		statuses: {
-			not_installed: 'Não instalado',
-			installed: 'Instalado',
-			outdated: 'Desatualizado',
-			problem: 'Com problema',
-		},
-		versions: (installed: string, app: string) =>
-			`Coletor do projeto: ${installed}. Coletor deste app: ${app}.`,
-		problems: {
-			invalidSettings: (line: number) =>
-				`O .claude/settings.json tem JSON inválido ou formato inesperado na linha ${line}. Corrija o arquivo e verifique de novo. Nada é gravado enquanto isso.`,
-			invalidEncoding:
-				'O .claude/settings.json não está em UTF-8. Salve o arquivo como UTF-8 e verifique de novo. Nada é gravado enquanto isso.',
-			missingHooks: (hooks: string) => `Faltam hooks no settings.json: ${hooks}.`,
-			missingCollector: 'O arquivo .claude/agent-vision/collector.mjs não existe.',
-			unknownCollector: 'Não foi possível ler a versão do collector.mjs.',
-		},
-		actions: {
-			install: 'Instalar',
-			update: 'Atualizar',
-			repair: 'Corrigir instalação',
-			remove: 'Remover',
-			cancel: 'Cancelar',
-		},
-		previewTitles: {
-			install: 'Prévia da instalação',
-			update: 'Prévia da atualização',
-			remove: 'Prévia da remoção',
-		},
-		confirm: {
-			install: 'Confirmar instalação',
-			update: 'Confirmar atualização',
-			remove: 'Confirmar remoção',
-		},
-		applied: {
-			install: 'Instalado: a próxima sessão do Claude Code já será registrada',
-			update: 'Monitoramento atualizado: vale a partir da próxima sessão do Claude Code',
-			remove: 'Monitoramento removido',
-		},
-		appliedWithProblem: 'As mudanças foram gravadas, mas o monitoramento ainda tem problemas.',
-		preparing: 'Preparando a prévia…',
-		writing: 'Gravando…',
-		settingsTitle: 'Configuração do Claude Code',
-		settingsDiff: 'Mudanças em .claude/settings.json',
-		settingsUnchanged: 'O settings.json não muda.',
-		filesTitle: 'Arquivos',
-		fileActions: { create: 'Criar', update: 'Alterar', delete: 'Apagar' },
-		gitignoreTitle: 'Linhas para .claude/agent-vision/.gitignore',
-		deleteHistory: 'Apagar também o histórico de execuções',
-		settingsChanged:
-			'O settings.json mudou depois da prévia. Nada foi gravado. Confira a nova situação.',
-		nothingToDo: 'Não há nada a alterar.',
-		readError: 'Não foi possível ler a pasta .claude.',
-		writeError:
-			'Não foi possível gravar na pasta .claude. Parte das mudanças pode ter sido feita: confira o estado.',
-		openMonitoring: 'Configurar monitoramento',
+		stateTitle: 'Situação',
+		rootNote: 'A raiz do projeto só é pedida para configurar ou remover.',
+		notConfigured:
+			'Projeto não configurado. Novas sessões não são registradas. O histórico foi mantido; hoje só as sessões do dia aparecem aqui.',
+		hooksOutdated: 'Esta versão também muda os hooks. Escolha a pasta raiz para ver a prévia.',
+		updateCollector: 'Atualizar coletor',
+		updateText: 'Só o arquivo collector.mjs muda. Não é preciso escolher a raiz.',
+		update: 'Atualizar',
+		updated: 'Coletor atualizado. Vale a partir da próxima sessão.',
+		permissionHint:
+			'O navegador vai pedir para alterar só a pasta agent-vision. Escolha permitir apenas desta vez.',
+		missingTitle: 'O coletor sumiu',
+		missingText:
+			'O arquivo collector.mjs não está em agent-vision/. Novas sessões não são registradas até restaurar.',
+		changedTitle: 'O coletor foi alterado',
+		changedText:
+			'O arquivo collector.mjs não é o que o site gravou. Pode ser uma alteração indevida ou uma versão mais nova do site em outro navegador. Recarregue a página antes de restaurar.',
+		restore: 'Restaurar coletor',
+		accessDenied:
+			'O navegador não liberou a alteração da pasta agent-vision. Nada foi gravado.',
+		unverified: 'Não foi possível conferir a gravação do arquivo agent-vision/collector.mjs.',
+		needsRoot: 'Para atualizar, é preciso configurar de novo pela pasta raiz.',
 	},
 	unsupported: {
 		badge: 'Navegador sem suporte',
 		title: 'Este escritório só abre no Chrome ou no Edge',
 		explanation:
-			'O agent-vision lê a pasta .claude do projeto pela File System Access API, disponível no Chrome e no Edge para computador. Abra este mesmo endereço em um deles, no Windows ou Linux.',
+			'O agent-vision lê e grava arquivos do projeto pela File System Access API, disponível no Chrome e no Edge para computador. Abra este endereço em um deles, no Windows ou Linux.',
 		illustration: 'Escritório fechado: luzes apagadas e todos os robôs desligados.',
 		copyAddress: 'Copiar endereço',
 		copied: 'Endereço copiado.',

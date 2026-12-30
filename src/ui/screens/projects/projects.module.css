@@ -81,19 +81,25 @@
 	font-weight: var(--font-weight-semibold);
 }
 
-.form {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-8);
-}
+@media (max-width: 900px) {
+	.office {
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--space-16);
+		height: auto;
+		min-height: 0;
+	}
 
-.input {
-	height: var(--size-control-md);
-	padding: 0 var(--space-12);
-	border: var(--border-width) solid var(--border-strong);
-	border-radius: var(--radius-md);
-	background: var(--surface-1);
-	color: var(--text);
-	font-family: var(--font-sans);
-	font-size: var(--fs-body);
+	.stage {
+		display: none;
+	}
+
+	.column {
+		flex: none;
+		max-height: none;
+	}
+
+	.open {
+		flex-wrap: wrap;
+	}
 }

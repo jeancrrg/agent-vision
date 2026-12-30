@@ -5,7 +5,9 @@ import { Monitoring } from '../screens/monitoring/monitoring';
 import { NotFound } from '../screens/not-found/not-found';
 import { ProjectGate } from '../screens/project-gate/project-gate';
 import { Projects } from '../screens/projects/projects';
+import { Setup } from '../screens/setup/setup';
 import { EmptyScreen } from '../screens/screen/screen';
+import { SETUP_PATH } from '../state/setup-context';
 import { Layout } from './layout/layout';
 
 const screen = (path: string, title: string): RouteObject => ({
@@ -19,6 +21,7 @@ export const routes: RouteObject[] = [
 		element: <Layout />,
 		children: [
 			{ path: '/', element: <Projects /> },
+			{ path: SETUP_PATH, element: <Setup /> },
 			{ path: '*', element: <NotFound /> },
 		],
 	},
@@ -30,7 +33,6 @@ export const routes: RouteObject[] = [
 			{
 				element: <ProjectGate />,
 				children: [
-					screen('time', texts.screens.team),
 					{ path: 'ao-vivo', handle: texts.screens.live, element: <Live /> },
 					screen('resumo', texts.screens.summary),
 					{

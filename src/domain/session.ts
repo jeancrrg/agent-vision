@@ -1,4 +1,5 @@
 import type { Tokens } from '../contract/event';
+import type { SessionWaits } from './session-waits';
 
 export type SessionStatus = 'active' | 'inactive' | 'ended';
 
@@ -35,6 +36,8 @@ export interface Session {
 	status: SessionStatus;
 	requests: SessionRequest[];
 	calls: AgentCall[];
+	orchestratorType?: string | undefined;
+	waits?: SessionWaits | undefined;
 	orchestratorTokens?: Tokens | undefined;
 	tokensTotal: Tokens;
 }
@@ -60,26 +63,52 @@ export function sessionsInProgress(sessions: readonly Session[]): Session[] {
 		);
 }
 
-function sameLocalDay(iso: string, now: Date): boolean {
-	const date: Date = new Date(iso);
-	return (
-		date.getFullYear() === now.getFullYear() &&
-		date.getMonth() === now.getMonth() &&
-		date.getDate() === now.getDate()
-	);
+const DAY_WINDOW_MS: number = 12 * 60 * 60 * 1000;
+
+export function dayCut(now: Date): number {
+	const startOfDay: Date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	return Math.min(startOfDay.getTime(), now.getTime() - DAY_WINDOW_MS);
 }
 
 export function selectableSessions(sessions: readonly Session[], now: Date): Session[] {
+	const cut: number = dayCut(now);
+	const nextDay: Date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 	const finishedToday: Session[] = sessions
 		.filter(
 			(session: Session): boolean =>
-				session.status !== 'active' && sameLocalDay(session.lastEventAt, now),
+				session.status !== 'active' &&
+				Date.parse(session.lastEventAt) >= cut &&
+				Date.parse(session.lastEventAt) < nextDay.getTime(),
 		)
 		.sort(
 			(first: Session, second: Session): number =>
 				Date.parse(second.lastEventAt) - Date.parse(first.lastEventAt),
 		);
 	return [...sessionsInProgress(sessions), ...finishedToday];
+}
+
+export interface SessionChoice {
+	id: string;
+	byUser: boolean;
+}
+
+export function currentSession(
+	sessions: readonly Session[],
+	choice: SessionChoice | null,
+): SessionChoice | null {
+	if (choice?.byUser) return choice;
+	const chosen: Session | undefined = sessions.find(
+		(session: Session): boolean => session.id === choice?.id,
+	);
+	if (chosen?.status === 'active') return choice;
+	const next: Session | undefined =
+		sessionsInProgress(sessions)[0] ??
+		chosen ??
+		[...sessions].sort(
+			(first: Session, second: Session): number =>
+				Date.parse(second.lastEventAt) - Date.parse(first.lastEventAt),
+		)[0];
+	return next ? { id: next.id, byUser: false } : null;
 }
 
 export function callDurationMs({ startedAt, endedAt }: AgentCall, now: Date): number {

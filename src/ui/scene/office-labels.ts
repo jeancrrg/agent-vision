@@ -36,7 +36,6 @@ const sceneStates: Readonly<Record<RosterState, SceneState>> = {
 	running: 'active',
 	no_signal: 'noSignal',
 	done: 'done',
-	never_called: 'neverCalled',
 };
 
 const bodyHeights: Readonly<Record<Pose, number>> = { seated: 36, standing: 32, off: 32 };
@@ -132,9 +131,10 @@ function within(
 function* candidates(
 	subject: Subject,
 	scale: number,
+	orchestrator: string,
 ): Generator<{ label: RobotLabel; boxes: Area[] }, void, undefined> {
 	const { body }: Subject = subject;
-	const nameText: string = subject.agentType ?? texts.live.orchestrator;
+	const nameText: string = subject.agentType ?? orchestrator;
 	const nameWidth: number = Math.min(
 		NAME_MAX_WIDTH,
 		NAME_PADDING + nameText.length * NAME_CHAR_WIDTH,
@@ -168,7 +168,11 @@ function* candidates(
 	}
 }
 
-export function placeLabels(actors: readonly Actor[], scale: number): RobotLabel[] {
+export function placeLabels(
+	actors: readonly Actor[],
+	scale: number,
+	orchestrator: string = texts.live.orchestrator,
+): RobotLabel[] {
 	const subjects: Subject[] = [
 		{ agentType: null, states: [], body: ORCHESTRATOR_BODY },
 		...actors.map((actor: Actor): Subject => ({
@@ -195,7 +199,7 @@ export function placeLabels(actors: readonly Actor[], scale: number): RobotLabel
 		let chosen: { label: RobotLabel; boxes: Area[] } | undefined;
 		let first: { label: RobotLabel; boxes: Area[] } | undefined;
 		let clearOfLabels: { label: RobotLabel; boxes: Area[] } | undefined;
-		for (const option of candidates(subject, scale)) {
+		for (const option of candidates(subject, scale, orchestrator)) {
 			first ??= option;
 			if (!fits(option.boxes, taken)) continue;
 			clearOfLabels ??= option;

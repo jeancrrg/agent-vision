@@ -8,6 +8,7 @@ import { runCollector } from './run';
 
 const WATCHDOG_MS: number = 4200;
 const LOG_DEADLINE_MS: number = 300;
+const PAYLOAD_LIMIT_BYTES: number = 16 * 1024 * 1024;
 
 const hook: string | undefined = process.argv[2];
 const folder: string = dirname(resolve(process.argv[1] ?? fileURLToPath(import.meta.url)));
@@ -33,9 +34,15 @@ function abort(code: string): void {
 
 async function readStdin(): Promise<string> {
 	const chunks: string[] = [];
+	let size: number = 0;
 	process.stdin.setEncoding('utf8');
 	for await (const chunk of process.stdin) {
-		chunks.push(String(chunk));
+		const text: string = String(chunk);
+		size += Buffer.byteLength(text);
+		if (size > PAYLOAD_LIMIT_BYTES) {
+			throw new CollectorError('payload-too-large');
+		}
+		chunks.push(text);
 	}
 	return chunks.join('');
 }

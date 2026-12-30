@@ -1,4 +1,16 @@
 import { z } from 'zod';
+import {
+	INTERRUPT_ORIGINS,
+	INTERRUPT_REASONS,
+	RUNNING_AGENTS_LIMIT,
+	TEXT_LIMIT,
+	TURN_ERRORS,
+	WAIT_KINDS,
+	type InterruptOrigin,
+	type InterruptReason,
+	type TurnError,
+	type WaitKind,
+} from './constants';
 import { CONTRACT_VERSION, type ContractVersion } from './version';
 
 export interface Tokens {
@@ -27,6 +39,7 @@ interface TokenReport {
 export interface SessionStartEvent extends EventBase {
 	event: 'session_start';
 	reason: string;
+	agentType?: string | undefined;
 }
 
 export interface RequestEvent extends EventBase {
@@ -63,11 +76,34 @@ export interface AgentStopEvent extends EventBase, TokenReport {
 
 export interface TurnStopEvent extends EventBase, TokenReport {
 	event: 'turn_stop';
+	runningAgents?: number | undefined;
 }
 
 export interface SessionEndEvent extends EventBase {
 	event: 'session_end';
 	reason: string;
+}
+
+export interface WaitStartEvent extends EventBase {
+	event: 'wait_start';
+	kind: WaitKind;
+	agentId: string | null;
+}
+
+export interface ToolBatchEvent extends EventBase {
+	event: 'tool_batch';
+	agentId: string | null;
+}
+
+export interface InterruptEvent extends EventBase {
+	event: 'interrupt';
+	origin: InterruptOrigin;
+	reason: InterruptReason;
+}
+
+export interface TurnFailedEvent extends EventBase {
+	event: 'turn_failed';
+	error: TurnError;
 }
 
 export type AgentVisionEvent =
@@ -78,7 +114,11 @@ export type AgentVisionEvent =
 	| AgentStartEvent
 	| AgentStopEvent
 	| TurnStopEvent
-	| SessionEndEvent;
+	| SessionEndEvent
+	| WaitStartEvent
+	| ToolBatchEvent
+	| InterruptEvent
+	| TurnFailedEvent;
 
 interface BaseShape {
 	v: z.ZodLiteral<ContractVersion>;
@@ -122,7 +162,12 @@ const tokenShape: TokenShape = {
 
 export const eventSchema: z.ZodType<AgentVisionEvent> = z
 	.discriminatedUnion('event', [
-		z.object({ ...baseShape, event: z.literal('session_start'), reason: text }),
+		z.object({
+			...baseShape,
+			event: z.literal('session_start'),
+			reason: text,
+			agentType: text.max(TEXT_LIMIT).optional(),
+		}),
 		z.object({ ...baseShape, event: z.literal('request'), auto: z.boolean() }),
 		z.object({
 			...baseShape,
@@ -147,8 +192,27 @@ export const eventSchema: z.ZodType<AgentVisionEvent> = z
 			agentId: text,
 			agentType: text.optional(),
 		}),
-		z.object({ ...baseShape, ...tokenShape, event: z.literal('turn_stop') }),
+		z.object({
+			...baseShape,
+			...tokenShape,
+			event: z.literal('turn_stop'),
+			runningAgents: count.max(RUNNING_AGENTS_LIMIT).optional(),
+		}),
 		z.object({ ...baseShape, event: z.literal('session_end'), reason: text }),
+		z.object({
+			...baseShape,
+			event: z.literal('wait_start'),
+			kind: z.enum(WAIT_KINDS),
+			agentId: text.nullable(),
+		}),
+		z.object({ ...baseShape, event: z.literal('tool_batch'), agentId: text.nullable() }),
+		z.object({
+			...baseShape,
+			event: z.literal('interrupt'),
+			origin: z.enum(INTERRUPT_ORIGINS),
+			reason: z.enum(INTERRUPT_REASONS),
+		}),
+		z.object({ ...baseShape, event: z.literal('turn_failed'), error: z.enum(TURN_ERRORS) }),
 	])
 	.refine(
 		(event: AgentVisionEvent): boolean =>

@@ -1,6 +1,8 @@
 import type { SequenceItem } from '../domain/call-sequence';
 import { callerOf, type Caller } from '../domain/call-tree';
 import { tokenTotal, type AgentCall, type CallStatus, type Session } from '../domain/session';
+import { teamRoster, type RosterEntry } from '../domain/team-roster';
+import { toAgentColor, type AgentColor } from './kit/agent-avatar/agent-avatar';
 import type { BadgeState } from './kit/state-badge/state-badge';
 import { texts } from './texts';
 
@@ -108,11 +110,26 @@ export function callTokensLabel({ status, tokens }: AgentCall): string | null {
 		: texts.live.tokensUnavailable;
 }
 
+export function orchestratorName(session: Session): string {
+	return session.orchestratorType ?? texts.live.orchestrator;
+}
+
+export function agentColors(session: Session): ReadonlyMap<string, AgentColor | undefined> {
+	return new Map<string, AgentColor | undefined>(
+		teamRoster(session).agents.map(
+			({ agentType, color }: RosterEntry): [string, AgentColor | undefined] => [
+				agentType,
+				toAgentColor(color),
+			],
+		),
+	);
+}
+
 export function callerLabel(session: Session, call: AgentCall): string {
 	const caller: Caller = callerOf(session, call);
 	switch (caller.kind) {
 		case 'orchestrator':
-			return texts.live.calledBy(texts.live.orchestrator);
+			return texts.live.calledBy(orchestratorName(session));
 		case 'agent':
 			return texts.live.calledBy(caller.agentType);
 		case 'unknown':
@@ -124,7 +141,7 @@ export function callerName(session: Session, call: AgentCall): string {
 	const caller: Caller = callerOf(session, call);
 	switch (caller.kind) {
 		case 'orchestrator':
-			return texts.live.via(texts.live.orchestrator);
+			return texts.live.via(orchestratorName(session));
 		case 'agent':
 			return texts.live.via(caller.agentType);
 		case 'unknown':

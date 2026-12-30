@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { agentLook } from '../../../domain/agent-look';
 import { spriteStyle } from '../../assets/robot-sprite';
-import { CheckIcon, DashedCircleIcon, PlayIcon, WarningIcon } from '../../kit/icons/icons';
+import { CheckIcon, PlayIcon, WarningIcon } from '../../kit/icons/icons';
 import { texts } from '../../texts';
 import {
 	placeLabels,
@@ -19,7 +19,6 @@ const icons: Readonly<Record<SceneState, StateIcon>> = {
 	active: PlayIcon,
 	done: CheckIcon,
 	noSignal: WarningIcon,
-	neverCalled: DashedCircleIcon,
 };
 
 function at({ x, y }: Tag): React.CSSProperties {
@@ -29,14 +28,19 @@ function at({ x, y }: Tag): React.CSSProperties {
 export function SceneLabels({
 	actors,
 	scale,
+	orchestratorName = texts.live.orchestrator,
 }: {
 	actors: readonly Actor[];
 	scale: number;
+	orchestratorName?: string | undefined;
 }): React.JSX.Element {
 	const labels: RobotLabel[] = useMemo(
-		(): RobotLabel[] => placeLabels(actors, scale),
-		[actors, scale],
+		(): RobotLabel[] => placeLabels(actors, scale, orchestratorName),
+		[actors, scale, orchestratorName],
 	);
+	const colorOf = (agentType: string): number =>
+		actors.find((actor: Actor): boolean => actor.agentType === agentType)?.color ??
+		agentLook(agentType).color;
 	return (
 		<div className={styles.layer}>
 			{labels.map(({ agentType, name, states }: RobotLabel) => (
@@ -57,12 +61,12 @@ export function SceneLabels({
 					<span
 						className={styles.name}
 						style={{
-							...spriteStyle(agentType === null ? null : agentLook(agentType).color),
+							...spriteStyle(agentType === null ? null : colorOf(agentType)),
 							...at(name),
 							width: name.width,
 						}}
 					>
-						{agentType ?? texts.live.orchestrator}
+						{agentType ?? orchestratorName}
 					</span>
 				</div>
 			))}

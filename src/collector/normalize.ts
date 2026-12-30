@@ -1,3 +1,11 @@
+import {
+	INTERRUPT_ORIGINS,
+	INTERRUPT_REASONS,
+	RUNNING_AGENTS_LIMIT,
+	TEXT_LIMIT,
+	TURN_ERRORS,
+	type WaitKind,
+} from '../contract/constants';
 import type {
 	AgentStopEvent,
 	AgentVisionEvent,
@@ -17,7 +25,11 @@ export type HookName =
 	| 'SubagentStart'
 	| 'SubagentStop'
 	| 'Stop'
-	| 'SessionEnd';
+	| 'SessionEnd'
+	| 'PermissionRequest'
+	| 'PostToolBatch'
+	| 'Interrupt'
+	| 'StopFailure';
 
 type WithoutTokens<T> = T extends AgentVisionEvent ? Omit<T, 'tokens' | 'tokensPending'> : never;
 
@@ -47,11 +59,14 @@ const HOOKS: ReadonlySet<string> = new Set<HookName>([
 	'SubagentStop',
 	'Stop',
 	'SessionEnd',
+	'PermissionRequest',
+	'PostToolBatch',
+	'Interrupt',
+	'StopFailure',
 ]);
 const SESSION_NAME: RegExp = /^[A-Za-z0-9_-]{1,128}$/;
 const DEVICE_NAME: RegExp = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 const DESCRIPTION_LIMIT: number = 200;
-const TEXT_LIMIT: number = 128;
 const UNSAFE_CHARACTER: RegExp = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 const AUTO_PREFIX: string = '<task-notification>';
 
@@ -102,12 +117,57 @@ function record(value: unknown): Record<string, unknown> {
 	return isRecord(value) ? value : {};
 }
 
+function optionalAgentId(payload: Record<string, unknown>): string | null {
+	return presentText(payload['agent_id']) === undefined
+		? null
+		: requiredText(payload, 'agent_id');
+}
+
+function listed<Value extends string>(
+	values: readonly Value[],
+	value: unknown,
+	fallback: Value,
+): Value {
+	return values.find((item: Value): boolean => item === value) ?? fallback;
+}
+
+function runningAgents(tasks: unknown): number | undefined {
+	if (!Array.isArray(tasks)) {
+		return undefined;
+	}
+	const running: number = tasks.filter(
+		(task: unknown): boolean =>
+			isRecord(task) && task['type'] === 'subagent' && task['status'] === 'running',
+	).length;
+	return Math.min(running, RUNNING_AGENTS_LIMIT);
+}
+
+function isIgnored(hook: HookName, tool: unknown): boolean {
+	switch (hook) {
+		case 'PreToolUse':
+			return tool !== 'Agent' && tool !== 'AskUserQuestion';
+		case 'PostToolUse':
+			return tool !== 'Agent';
+		case 'PermissionRequest':
+			return tool === 'AskUserQuestion';
+		default:
+			return false;
+	}
+}
+
+function waitKind(hook: HookName, tool: unknown): WaitKind {
+	if (hook === 'PreToolUse') {
+		return 'question';
+	}
+	return tool === 'ExitPlanMode' ? 'plan' : 'permission';
+}
+
 export function normalize(hook: HookName, payload: unknown, stamp: Stamp): Draft | null {
 	if (!isRecord(payload)) {
 		throw new CollectorError('invalid-payload');
 	}
-	const isToolHook: boolean = hook === 'PreToolUse' || hook === 'PostToolUse';
-	if (isToolHook && payload['tool_name'] !== 'Agent') {
+	const tool: unknown = payload['tool_name'];
+	if (isIgnored(hook, tool)) {
 		return null;
 	}
 	const base: Omit<SessionStartEvent | SessionEndEvent, 'event' | 'reason' | 'model'> = {
@@ -120,6 +180,15 @@ export function normalize(hook: HookName, payload: unknown, stamp: Stamp): Draft
 		promptId: optionalText(payload['prompt_id']),
 	};
 	const input: Record<string, unknown> = record(payload['tool_input']);
+	const wait = (): Draft => ({
+		kind: 'plain',
+		event: {
+			...base,
+			event: 'wait_start',
+			kind: waitKind(hook, tool),
+			agentId: optionalAgentId(payload),
+		},
+	});
 
 	switch (hook) {
 		case 'SessionStart':
@@ -129,6 +198,7 @@ export function normalize(hook: HookName, payload: unknown, stamp: Stamp): Draft
 					...base,
 					event: 'session_start',
 					reason: requiredText(payload, 'source'),
+					agentType: optionalText(payload['agent_type']),
 					model: optionalText(payload['model']),
 				},
 			};
@@ -144,6 +214,9 @@ export function normalize(hook: HookName, payload: unknown, stamp: Stamp): Draft
 			};
 		}
 		case 'PreToolUse':
+			if (tool === 'AskUserQuestion') {
+				return wait();
+			}
 			return {
 				kind: 'plain',
 				event: {
@@ -151,10 +224,7 @@ export function normalize(hook: HookName, payload: unknown, stamp: Stamp): Draft
 					event: 'agent_call',
 					toolUseId: requiredText(payload, 'tool_use_id'),
 					agentType: requiredText(input, 'subagent_type'),
-					callerId:
-						presentText(payload['agent_id']) === undefined
-							? null
-							: requiredText(payload, 'agent_id'),
+					callerId: optionalAgentId(payload),
 					description: shortDescription(input['description']),
 					model: optionalText(input['model']),
 				},
@@ -198,7 +268,11 @@ export function normalize(hook: HookName, payload: unknown, stamp: Stamp): Draft
 		case 'Stop':
 			return {
 				kind: 'tokens',
-				event: { ...base, event: 'turn_stop' },
+				event: {
+					...base,
+					event: 'turn_stop',
+					runningAgents: runningAgents(payload['background_tasks']),
+				},
 				transcript: presentText(payload['transcript_path']) ?? null,
 				includeSidechain: false,
 			};
@@ -206,6 +280,32 @@ export function normalize(hook: HookName, payload: unknown, stamp: Stamp): Draft
 			return {
 				kind: 'plain',
 				event: { ...base, event: 'session_end', reason: requiredText(payload, 'reason') },
+			};
+		case 'PermissionRequest':
+			return wait();
+		case 'PostToolBatch':
+			return {
+				kind: 'plain',
+				event: { ...base, event: 'tool_batch', agentId: optionalAgentId(payload) },
+			};
+		case 'Interrupt':
+			return {
+				kind: 'plain',
+				event: {
+					...base,
+					event: 'interrupt',
+					origin: listed(INTERRUPT_ORIGINS, payload['source'], 'other'),
+					reason: listed(INTERRUPT_REASONS, payload['reason'], 'other'),
+				},
+			};
+		case 'StopFailure':
+			return {
+				kind: 'plain',
+				event: {
+					...base,
+					event: 'turn_failed',
+					error: listed(TURN_ERRORS, payload['error'], 'unknown'),
+				},
 			};
 	}
 }

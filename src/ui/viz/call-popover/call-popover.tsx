@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
 import { callDurationMs, type AgentCall, type Session } from '../../../domain/session';
-import { callBadge, callerLabel } from '../../format';
+import { agentColors, callBadge, callerLabel } from '../../format';
 import { AgentPopover } from '../../kit/agent-popover/agent-popover';
 import type { BadgeState } from '../../kit/state-badge/state-badge';
 import { texts } from '../../texts';
@@ -111,6 +111,7 @@ export function CallPopover({
 				open
 				triggerRef={triggerRef}
 				agentType={call.agentType}
+				color={agentColors(session).get(call.agentType)}
 				name={call.agentType}
 				meta={callerLabel(session, call)}
 				description={call.description}

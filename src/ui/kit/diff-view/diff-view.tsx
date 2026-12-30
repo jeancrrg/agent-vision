@@ -1,6 +1,10 @@
-import type { DiffLine } from '../../../application/install/types';
 import { texts } from '../../texts';
 import styles from './diff-view.module.css';
+
+export interface DiffLine {
+	kind: 'context' | 'added' | 'removed';
+	text: string;
+}
 
 const signs: Record<DiffLine['kind'], string> = { context: '', added: '+', removed: '-' };
 

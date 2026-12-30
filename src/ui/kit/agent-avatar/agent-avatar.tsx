@@ -80,11 +80,14 @@ export function variantOf(look: AgentLook | null): number {
 	);
 }
 
+export function toAgentColor(color: number | undefined): AgentColor | undefined {
+	return AGENT_COLORS.find((candidate: AgentColor): boolean => candidate === color);
+}
+
 export function agentColorOf(agentType: string | null, color?: AgentColor): AgentColor | 'gold' {
 	if (agentType === null) return 'gold';
 	if (color !== undefined) return color;
-	const derived: number = agentLook(agentType).color;
-	return AGENT_COLORS.find((candidate: AgentColor): boolean => candidate === derived) ?? 1;
+	return toAgentColor(agentLook(agentType).color) ?? 1;
 }
 
 export function AgentAvatar({

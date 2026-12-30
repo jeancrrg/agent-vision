@@ -25,7 +25,7 @@ export interface OfficeSprites {
 	scene: HTMLCanvasElement;
 	orchestrator: HTMLCanvasElement;
 	chair: HTMLCanvasElement;
-	robot: (agentType: string, pose: Pose) => HTMLCanvasElement;
+	robot: (agentType: string, pose: Pose, color?: number) => HTMLCanvasElement;
 }
 
 const ROBOT_WIDTH: number = 20;
@@ -147,9 +147,9 @@ function paletteOf(base: string, off: boolean): Paint {
 	};
 }
 
-function lookOf(agentType: string): Look {
+function lookOf(agentType: string, color: number | undefined): Look {
 	const look: AgentLook = agentLook(agentType);
-	return { base: spriteStyle(look.color)['--sprite-base'], variant: variantOf(look) };
+	return { base: spriteStyle(color ?? look.color)['--sprite-base'], variant: variantOf(look) };
 }
 
 export function createOfficeSprites(): OfficeSprites {
@@ -175,17 +175,17 @@ export function createOfficeSprites(): OfficeSprites {
 		return composed(variant, pose === 'off' ? OFF_FRAME : BACK_FRAME);
 	}
 
-	function robot(agentType: string, pose: Pose): HTMLCanvasElement {
-		const { base, variant }: Look = lookOf(agentType);
-		const color: string = pose === 'off' ? dark['robot-metal'] : base;
-		const key: string = [color, variant, pose].join('|');
+	function robot(agentType: string, pose: Pose, color?: number): HTMLCanvasElement {
+		const { base, variant }: Look = lookOf(agentType, color);
+		const paint: string = pose === 'off' ? dark['robot-metal'] : base;
+		const key: string = [paint, variant, pose].join('|');
 		const cached: HTMLCanvasElement | undefined = cache.get(key);
 		if (cached) return cached;
 		const sprite: HTMLCanvasElement = raster(
 			ROBOT_WIDTH,
 			pose === 'seated' ? SEATED_HEIGHT : ROBOT_HEIGHT,
 			robotLayers(variant, pose),
-			paletteOf(color, pose === 'off'),
+			paletteOf(paint, pose === 'off'),
 		);
 		cache.set(key, sprite);
 		return sprite;
