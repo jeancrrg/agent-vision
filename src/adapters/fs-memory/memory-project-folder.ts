@@ -58,32 +58,41 @@ export function createMemoryProjectFolder(
 		return isDirectory(path) ? 'directory' : null;
 	};
 
+	const entriesOf = (path: string): DirectoryEntry[] => {
+		const prefix: string = path === '' ? '' : `${assertFolderPath(path)}/`;
+		const entries: Map<string, DirectoryEntry['kind']> = new Map<
+			string,
+			DirectoryEntry['kind']
+		>();
+		for (const key of files.keys()) {
+			if (!key.startsWith(prefix)) continue;
+			const [child, ...rest] = key.slice(prefix.length).split('/');
+			entries.set(child!, rest.length > 0 ? 'directory' : 'file');
+		}
+		for (const key of directories) {
+			if (!key.startsWith(prefix)) continue;
+			const [child] = key.slice(prefix.length).split('/');
+			entries.set(child!, 'directory');
+		}
+		return [...entries]
+			.map(([entry, kind]: [string, DirectoryEntry['kind']]): DirectoryEntry => ({
+				name: entry,
+				kind,
+			}))
+			.sort((a: DirectoryEntry, b: DirectoryEntry) => a.name.localeCompare(b.name));
+	};
+
 	return {
 		name,
 
-		list: (path: string) =>
+		list: (path: string) => defer(() => entriesOf(path)),
+
+		listExisting: (path: string) =>
 			defer(() => {
-				const prefix: string = path === '' ? '' : `${assertFolderPath(path)}/`;
-				const entries: Map<string, DirectoryEntry['kind']> = new Map<
-					string,
-					DirectoryEntry['kind']
-				>();
-				for (const key of files.keys()) {
-					if (!key.startsWith(prefix)) continue;
-					const [child, ...rest] = key.slice(prefix.length).split('/');
-					entries.set(child!, rest.length > 0 ? 'directory' : 'file');
+				if (path !== '' && !isDirectory(assertFolderPath(path))) {
+					throw new Error(`A pasta "${path}" não existe`);
 				}
-				for (const key of directories) {
-					if (!key.startsWith(prefix)) continue;
-					const [child] = key.slice(prefix.length).split('/');
-					entries.set(child!, 'directory');
-				}
-				return [...entries]
-					.map(([entry, kind]: [string, DirectoryEntry['kind']]): DirectoryEntry => ({
-						name: entry,
-						kind,
-					}))
-					.sort((a: DirectoryEntry, b: DirectoryEntry) => a.name.localeCompare(b.name));
+				return entriesOf(path);
 			}),
 
 		exists: (path: string) => defer(() => entryKind(path) !== null),

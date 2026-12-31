@@ -1,6 +1,7 @@
 export interface ProjectFolder {
 	readonly name: string;
 	list(path: string): Promise<DirectoryEntry[]>;
+	listExisting(path: string): Promise<DirectoryEntry[]>;
 	exists(path: string): Promise<boolean>;
 	entryKind(path: string): Promise<DirectoryEntry['kind'] | null>;
 	stat(path: string): Promise<FileStat | null>;

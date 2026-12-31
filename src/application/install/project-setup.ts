@@ -99,11 +99,9 @@ function createSetup(
 				return { status };
 			};
 
-			if (plan.removal) {
-				if (!(await isProjectFolder(current))) return { status: 'other_folder' };
-			} else if (await dependencies.isAppStale(project)) {
-				return postpone('stale_app');
-			}
+			if (await dependencies.isAppStale(project)) return postpone('stale_app');
+			if (plan.removal && !(await isProjectFolder(current)))
+				return { status: 'other_folder' };
 			if (!(await current.requestAccess('readwrite'))) return postpone('access_denied');
 			if (plan.removal) isRemovalStarted = true;
 
@@ -129,17 +127,18 @@ async function refusalOf(grant: FolderGrant, collector: string): Promise<PickRoo
 	const name: string = grant.name.toLowerCase();
 	const isClaude: boolean = name === SETUP_PATHS.claude;
 	const markers: readonly string[] = isClaude ? CLAUDE_GLOBAL_MARKERS : GLOBAL_MARKERS;
-	const entries: DirectoryEntry[] = await folder.list('');
+	const entries: DirectoryEntry[] = await folder.listExisting('');
 	if (holdsMarker(entries, markers)) return { status: 'global_folder' };
 	for (const entry of entries) {
 		if (entry.kind !== 'directory' || entry.name.toLowerCase() !== SETUP_PATHS.claude) continue;
-		if (holdsMarker(await folder.list(entry.name), CLAUDE_GLOBAL_MARKERS)) {
+		if (holdsMarker(await folder.listExisting(entry.name), CLAUDE_GLOBAL_MARKERS)) {
 			return { status: 'global_folder' };
 		}
 	}
 	if (isClaude) return { status: 'claude_folder' };
 	if (
 		name === SETUP_PATHS.folder &&
+		entries.length > 0 &&
 		(await classifyCollectorFolder(folder, collector)).status !== 'foreign_content'
 	) {
 		return { status: 'own_folder' };

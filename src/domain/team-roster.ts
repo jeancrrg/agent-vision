@@ -18,7 +18,6 @@ export interface Roster {
 
 export function teamRoster(session: Session): Roster {
 	const calls: AgentCall[] = callsByStart(session.calls);
-	// The entry shows the latest call still running or, without one, the latest call.
 	const shown: Map<string, AgentCall> = new Map<string, AgentCall>();
 	const lost: Set<string> = new Set<string>();
 	for (const call of calls) {

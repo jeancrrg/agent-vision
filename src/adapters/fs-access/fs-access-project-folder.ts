@@ -84,6 +84,16 @@ export function createFsAccessProjectFolder(handle: FileSystemDirectoryHandle): 
 		}
 	}
 
+	async function listExisting(path: string): Promise<DirectoryEntry[]> {
+		const parts: string[] = path === '' ? [] : assertFolderPath(path).split('/');
+		const directory: FileSystemDirectoryHandle = await directoryAt(parts);
+		const found: DirectoryEntry[] = [];
+		for await (const { name, kind } of directory.values()) {
+			found.push({ name, kind });
+		}
+		return found.sort((a: DirectoryEntry, b: DirectoryEntry) => a.name.localeCompare(b.name));
+	}
+
 	async function isUnchanged(
 		file: FileSystemFileHandle,
 		expected: string | null,
@@ -120,19 +130,10 @@ export function createFsAccessProjectFolder(handle: FileSystemDirectoryHandle): 
 		entryKind,
 
 		async list(path: string): Promise<DirectoryEntry[]> {
-			const parts: string[] = path === '' ? [] : assertFolderPath(path).split('/');
-			const entries: DirectoryEntry[] | null = await absorbMissing(async () => {
-				const directory: FileSystemDirectoryHandle = await directoryAt(parts);
-				const found: DirectoryEntry[] = [];
-				for await (const { name, kind } of directory.values()) {
-					found.push({ name, kind });
-				}
-				return found;
-			});
-			return (entries ?? []).sort((a: DirectoryEntry, b: DirectoryEntry) =>
-				a.name.localeCompare(b.name),
-			);
+			return (await absorbMissing(() => listExisting(path))) ?? [];
 		},
+
+		listExisting,
 
 		async exists(path: string): Promise<boolean> {
 			return (await entryKind(path)) !== null;

@@ -376,7 +376,6 @@ export function createProjectCatalog({
 			if (error instanceof FolderMissingError) missingIds.add(id);
 			return { status: 'verification_failed' };
 		}
-		// A failed write here is repaired on the next open, which compares the file itself.
 		await update(id, (current: ProjectRecord) => ({ ...current, collector: page })).catch(
 			(): undefined => undefined,
 		);
