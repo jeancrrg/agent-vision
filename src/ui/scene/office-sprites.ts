@@ -5,6 +5,7 @@ import variationSheet from '../assets/pixel/robo-variacoes.svg?raw';
 import { spriteStyle } from '../assets/robot-sprite';
 import { variantOf } from '../kit/agent-avatar/agent-avatar';
 import { dark } from '../tokens/tokens';
+import movedFurniture from './moved-furniture.svg?raw';
 import { MAP_HEIGHT, MAP_WIDTH, type Area, type Pose } from './office-plan';
 import orchestratorArt from './orchestrator.svg?raw';
 import chairArt from './seated-chair.svg?raw';
@@ -219,7 +220,12 @@ export function createOfficeSprites(): OfficeSprites {
 	}
 
 	return {
-		scene: raster(MAP_WIDTH, MAP_HEIGHT, parseLayers(scene), asDrawn),
+		scene: raster(
+			MAP_WIDTH,
+			MAP_HEIGHT,
+			[...parseLayers(scene), ...parseLayers(movedFurniture)],
+			asDrawn,
+		),
 		orchestrator: raster(22, 36, parseLayers(orchestratorArt), asDrawn),
 		chair: raster(20, 36, parseLayers(chairArt), asDrawn),
 		robot,

@@ -53,10 +53,10 @@ const REST_SEATS: readonly Point[] = [
 ];
 
 const CHARGING_SEATS: readonly (readonly Point[])[] = [
-	[{ x: 351, y: 293 }],
+	[{ x: 365, y: 303 }],
 	[
-		{ x: 340, y: 293 },
-		{ x: 362, y: 293 },
+		{ x: 354, y: 303 },
+		{ x: 376, y: 303 },
 	],
 ];
 
