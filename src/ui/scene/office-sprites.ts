@@ -1,12 +1,20 @@
 import { agentLook, type AgentLook } from '../../domain/agent-look';
 import scene from '../assets/pixel/cena-dia.svg?raw';
+import walkSheet from '../assets/pixel/robo-andando.svg?raw';
 import poseSheet from '../assets/pixel/robo-poses.svg?raw';
 import variationSheet from '../assets/pixel/robo-variacoes.svg?raw';
 import { spriteStyle } from '../assets/robot-sprite';
 import { variantOf } from '../kit/agent-avatar/agent-avatar';
 import { dark } from '../tokens/tokens';
 import movedFurniture from './moved-furniture.svg?raw';
-import { MAP_HEIGHT, MAP_WIDTH, type Area, type Pose } from './office-plan';
+import {
+	MAP_HEIGHT,
+	MAP_WIDTH,
+	type Actor,
+	type Area,
+	type Facing,
+	type Pose,
+} from './office-plan';
 import orchestratorArt from './orchestrator.svg?raw';
 import chairArt from './seated-chair.svg?raw';
 
@@ -22,11 +30,13 @@ interface Look {
 
 type Paint = (context: CanvasRenderingContext2D, fill: string) => void;
 
+type Walk = NonNullable<Actor['walk']>;
+
 export interface OfficeSprites {
 	scene: HTMLCanvasElement;
 	orchestrator: HTMLCanvasElement;
 	chair: HTMLCanvasElement;
-	robot: (agentType: string, pose: Pose, color?: number) => HTMLCanvasElement;
+	robot: (agentType: string, pose: Pose, color?: number, walk?: Walk) => HTMLCanvasElement;
 }
 
 const ROBOT_WIDTH: number = 20;
@@ -42,6 +52,13 @@ const SHADOW_ALPHA: number = 0.21;
 const COLUMN_SEAMS: readonly number[] = [4, 15];
 const ROW_SEAMS: readonly number[] = [2, 6, 19, 22];
 const ANTENNA_NUDGE: number = 1;
+// The body is one pixel higher on the step frame, and so are its seams.
+const STEP_ROW_SEAMS: readonly number[] = [1, 5, 18, 21];
+// First of the two frames of each direction on the walking sheet.
+const WALK_FRAMES: Readonly<Record<Facing, number>> = { down: 0, up: 2, left: 4, right: 6 };
+// Parts of the variation that the walking robot keeps, as rows and columns of the neutral frame.
+const HEAD_END: number = 15;
+const CHEST: Area = { x: 6, y: 18, width: 8, height: 6 };
 
 const BLACK: string = '000000';
 const WHITE: string = 'ffffff';
@@ -91,22 +108,39 @@ function frameLayers(
 	}));
 }
 
+function columnsOf(layers: readonly Layer[], from: number, to: number): Layer[] {
+	return layers.map(({ fill, rects }: Layer): Layer => ({
+		fill,
+		rects: rects
+			.filter(({ x, width }: Area): boolean => x < to && x + width > from)
+			.map(({ x, y, width, height }: Area): Area => {
+				const left: number = Math.max(x, from);
+				return { x: left, y, width: Math.min(x + width, to) - left, height };
+			}),
+	}));
+}
+
 function grown(edge: number, seams: readonly number[]): number {
 	return edge + seams.filter((seam: number): boolean => seam < edge).length;
 }
 
 // Grows the art by repeating the plain columns and rows at the seams, so no pixel is resampled.
-function stitch(layers: readonly Layer[], columns: readonly number[], nudge: number): Layer[] {
+function stitch(
+	layers: readonly Layer[],
+	columns: readonly number[],
+	rows: readonly number[],
+	nudge: number,
+): Layer[] {
 	return layers.map(({ fill, rects }: Layer): Layer => ({
 		fill,
 		rects: rects.map(({ x, y, width, height }: Area): Area => {
 			const left: number = grown(x, columns);
-			const top: number = grown(y, ROW_SEAMS);
+			const top: number = grown(y, rows);
 			return {
 				x: left + nudge,
 				y: top,
 				width: grown(x + width, columns) - left,
-				height: grown(y + height, ROW_SEAMS) - top,
+				height: grown(y + height, rows) - top,
 			};
 		}),
 	}));
@@ -180,7 +214,28 @@ function lookOf(agentType: string, color: number | undefined): Look {
 export function createOfficeSprites(): OfficeSprites {
 	const poseLayers: Layer[] = parseLayers(poseSheet);
 	const variationLayers: Layer[] = parseLayers(variationSheet);
+	const walkLayers: Layer[] = parseLayers(walkSheet);
 	const cache: Map<string, HTMLCanvasElement> = new Map<string, HTMLCanvasElement>();
+
+	// Seen from the front the whole head is the variation's; from the sides only the chest is.
+	function walkingLayers(variant: number, { facing, step }: Walk): Layer[] {
+		const frame: number = WALK_FRAMES[facing] + step;
+		const headTop: number = ANTENNA_HEIGHT - step;
+		if (facing === 'up') return frameLayers(walkLayers, frame, headTop, ROBOT_HEIGHT, 0);
+		const chest: Layer[] = columnsOf(
+			frameLayers(variationLayers, variant, CHEST.y, CHEST.y + CHEST.height, -step),
+			CHEST.x,
+			CHEST.x + CHEST.width,
+		);
+		if (facing !== 'down') {
+			return [...frameLayers(walkLayers, frame, headTop, ROBOT_HEIGHT, 0), ...chest];
+		}
+		return [
+			...frameLayers(walkLayers, frame, HEAD_END - step, ROBOT_HEIGHT, 0),
+			...frameLayers(variationLayers, variant, ANTENNA_HEIGHT, HEAD_END, -step),
+			...chest,
+		];
+	}
 
 	function bodyLayers(variant: number, pose: Pose): Layer[] {
 		if (pose === 'standing') {
@@ -195,24 +250,28 @@ export function createOfficeSprites(): OfficeSprites {
 		);
 	}
 
-	function robotLayers(variant: number, pose: Pose): Layer[] {
-		const antenna: Layer[] = frameLayers(variationLayers, variant, 0, ANTENNA_HEIGHT, 0);
+	function robotLayers(variant: number, pose: Pose, walk: Walk | undefined): Layer[] {
+		const step: number = walk?.step ?? 0;
+		const rows: readonly number[] = step === 0 ? ROW_SEAMS : STEP_ROW_SEAMS;
+		// On the step frame the antenna goes up with the body and loses its top row.
+		const antenna: Layer[] = frameLayers(variationLayers, variant, step, ANTENNA_HEIGHT, -step);
+		const body: Layer[] = walk ? walkingLayers(variant, walk) : bodyLayers(variant, pose);
 		return [
-			...stitch(antenna, [], ANTENNA_NUDGE),
-			...stitch(bodyLayers(variant, pose), COLUMN_SEAMS, 0),
+			...stitch(antenna, [], rows, ANTENNA_NUDGE),
+			...stitch(body, COLUMN_SEAMS, rows, 0),
 		];
 	}
 
-	function robot(agentType: string, pose: Pose, color?: number): HTMLCanvasElement {
+	function robot(agentType: string, pose: Pose, color?: number, walk?: Walk): HTMLCanvasElement {
 		const { base, variant }: Look = lookOf(agentType, color);
 		const paint: string = pose === 'off' ? dark['robot-metal'] : base;
-		const key: string = [paint, variant, pose].join('|');
+		const key: string = [paint, variant, pose, walk?.facing, walk?.step].join('|');
 		const cached: HTMLCanvasElement | undefined = cache.get(key);
 		if (cached) return cached;
 		const sprite: HTMLCanvasElement = raster(
 			grown(ROBOT_WIDTH, COLUMN_SEAMS),
 			grown(pose === 'seated' ? SEATED_HEIGHT : ROBOT_HEIGHT, ROW_SEAMS),
-			robotLayers(variant, pose),
+			robotLayers(variant, pose, walk),
 			paletteOf(paint, pose === 'off'),
 		);
 		cache.set(key, sprite);
