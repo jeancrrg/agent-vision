@@ -1,0 +1,24 @@
+.layer {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+}
+
+.name {
+	position: absolute;
+	box-sizing: border-box;
+	overflow: hidden;
+	height: var(--space-12);
+	padding: 0 var(--space-4);
+	border-radius: var(--radius-scene-label);
+	/* Two layers of the same translucent color, to reach AA contrast over the scene. */
+	background: linear-gradient(var(--scene-label) 0 0), var(--scene-label);
+	color: var(--sprite-base);
+	font-family: var(--font-pixel);
+	font-size: var(--font-size-2xs);
+	font-weight: var(--font-weight-semibold);
+	line-height: var(--space-12);
+	text-align: center;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

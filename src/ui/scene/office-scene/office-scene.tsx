@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Session } from '../../../domain/session';
 import { teamRoster, type RosterEntry } from '../../../domain/team-roster';
+import { orchestratorName } from '../../format';
 import { Tag } from '../../kit/tag/tag';
 import { texts } from '../../texts';
 import { tokens, type Tema } from '../../tokens/tokens';
 import { drawOffice } from '../draw-office';
 import { fitScale, MAP_HEIGHT, MAP_WIDTH, placeActors, type Actor } from '../office-plan';
 import { createOfficeSprites, type OfficeSprites } from '../office-sprites';
+import { SceneLabels } from '../scene-labels/scene-labels';
 import styles from './office-scene.module.css';
 
 interface Stage {
@@ -157,6 +159,13 @@ export function OfficeScene({
 			>
 				<div aria-hidden="true" className={styles.stage} style={size}>
 					<canvas ref={canvas} className={styles.canvas} style={size} />
+					{session && !vacant ? (
+						<SceneLabels
+							actors={actors}
+							scale={scale}
+							orchestrator={orchestratorName(session)}
+						/>
+					) : null}
 				</div>
 			</section>
 			{vacant ? (
