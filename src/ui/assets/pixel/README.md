@@ -8,8 +8,19 @@ Para mudar a arte, mude o design system e exporte de novo.
 | `cena-dia.svg` | o escritório inteiro, 550×350, luzes acesas |
 | `cena-noite.svg` | o mesmo mapa com a sessão encerrada (monitores apagados) |
 | `robo-variacoes.svg` | as 12 variações de robô, de frente, em faixas de 24 |
-| `robo-poses.svg` | parado, andando (lado e costas), sentado e desligado |
+| `robo-poses.svg` | poses da prancha; o app usa só a sentada (de costas) e a desligada |
+| `robo-andando.svg` | caminhada, 192×32: 8 faixas de 24 (baixo, cima, esquerda, direita; neutro e passo) |
 | `cabecas.svg` | os 12 bustos de 20×20 usados como avatar |
+
+`robo-andando.svg` é gerado a partir de `docs/design/reference/Cena.dc.html`. Não o edite à mão. Para
+gerar de novo, na raiz do projeto:
+
+```sh
+node scripts/export-walk-frames.mjs
+```
+
+Nele, cada `fill` é uma letra que o app troca pela cor. Na caminhada, o app completa o quadro com a
+variação do agente: a antena em todas as direções, o peito de frente e de lado, a cabeça só de frente.
 
 ## Cores
 Os SVGs estão numa cor só. No app, a paleta de cada robô é derivada da cor do agente
@@ -28,6 +39,6 @@ Os SVGs estão numa cor só. No app, a paleta de cada robô é derivada da cor d
 Robô sem sinal: troque a cor base por `#7C8494` antes de aplicar a mistura.
 
 ## Atlas
-Para o canvas, gere um atlas PNG local + JSON de frames a partir destes SVGs no build
-(RNF02/ADR-001: nada de recurso externo em runtime). Escala inteira apenas,
-`imageSmoothingEnabled = false`.
+Planejado, ainda não entregue: um atlas PNG local + JSON de frames gerado a partir destes SVGs no
+build. Hoje o app desenha os sprites do canvas direto dos SVGs, ao rodar. Nos dois casos, nada de
+recurso externo em runtime (RNF02/ADR-001) e `imageSmoothingEnabled = false`.

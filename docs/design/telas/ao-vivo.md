@@ -39,19 +39,21 @@ Nunca chamados**. Cada grupo tem rótulo em caixa alta 11px com a contagem (`Ati
 respiro acima. Padding do painel 8; gap entre itens 4 (2 em janela baixa).
 
 ## Painel de chamadas
-Abas **Árvore** e **Sequência** sobre o mesmo pedido, com seleção sincronizada: robô na cena ↔ item
-da barra lateral ↔ nó da árvore ↔ linha da sequência. Cabeçalho do bloco: `Pedido 1 · 14:02` + tag
+Abas **Árvore** e **Sequência** sobre o mesmo pedido, com seleção sincronizada: item da barra lateral
+↔ nó da árvore ↔ linha da sequência. Selecionar o robô na cena está planejado, ainda não entregue.
+Cabeçalho do bloco: `Pedido 1 · 14:02` + tag
 com o nº de chamadas. A árvore mostra, embaixo e separado por borda, o grupo "Ainda não chamados".
 
 ## Feed
 Cabeçalho de 28 (`Atividade` + botão *Recolher*) e as linhas de 28. Mais recente em cima.
 
 ## Sobreposições
-- **Popover do agente** ancorado ao robô ou ao item clicado.
+- **Popover do agente** ancorado ao item clicado. Ancorar ao robô está planejado, ainda não entregue.
 - **Toast "ding!"** no canto inferior esquerdo do palco, 12 de margem.
 - Nada de zoom manual, botão de expandir ou modo apresentação nesta barra — foram removidos.
 
 ## Acessibilidade
 A cena é `aria-hidden`: quem lê tela usa a barra lateral, a árvore e o feed, que são o espelho em DOM
 de tudo que acontece no escritório. Início e fim de chamada vão para uma região `aria-live="polite"`.
-`prefers-reduced-motion` troca a caminhada do robô por um salto com destaque.
+Com `prefers-reduced-motion`, o robô salta direto ao lugar, sem caminhada. A cena não tem botão de
+pausa. Detalhes em [Animação dos robôs](../cena.md#animação-dos-robôs).
