@@ -1,6 +1,7 @@
 # agent-vision: especificação de requisitos
 
-> Versão 2.11 · 2026-12-15 · Status: **aprovado**
+> Versão 2.12 · 2026-12-30 · Status: **aprovado**
+> 2.12: configuração pela raiz do projeto, hooks em `.claude/settings.local.json` e dados em `agent-vision/`; RNF02 passa a ser conferido manualmente.
 > 2.11: o design system definitivo (`docs/design/`) passa a definir as telas do MVP (plano 3.1). Descartados RF23, RF24, RF26 e RF28 (sem prancha); RF18 inclui as sessões encerradas do dia; RF27 segue a prancha de apresentação; novos RF32 (cor do agente) e RF33 (instruções do agente); RNF04 e RN-14 passam a permitir a gravação das instruções em `.claude/agents/<nome>.md` (ADR-021).
 > 2.10: RN-05 mantém "sem sinal" quando a sessão encerrada reabre; RNF07 ganha exceção para sessão inativa que volta a escrever.
 > 2.9: RN-05 passa a cobrir a sessão encerrada com chamada aberta.
@@ -13,7 +14,7 @@
 > 2.6: autorizada a leitura do transcript pelo coletor para contar tokens.
 
 ## Regra principal
-Em qualquer projeto monitorado, o agent-vision acessa **somente a pasta `.claude`**: lê os agentes e grava ali os arquivos de controle. Nada fora dela é pedido, lido, listado ou escrito (RN-14, RNF31).
+Em qualquer projeto monitorado, o agent-vision guarda o acesso **somente à pasta `agent-vision/`**, na raiz do projeto. A raiz é pedida só para configurar e remover, e em `.claude/` só o `settings.local.json` é alterado (RN-14, RNF31).
 
 ## 1. Visão do produto
 
@@ -53,7 +54,7 @@ O agent-vision é uma aplicação web que roda no navegador e lê uma pasta de p
 
 | Termo | Definição |
 |---|---|
-| **Projeto** | Um repositório representado pela sua pasta `.claude`, a única que o app acessa |
+| **Projeto** | Um repositório configurado pela sua raiz e acompanhado pela pasta `agent-vision/` |
 | **Agente** | Arquivo `.claude/agents/<nome>.md` com frontmatter (nome, descrição, modelo, ferramentas) e instruções |
 | **Time** | Conjunto dos agentes de um projeto mais o orquestrador |
 | **Orquestrador** | Quem conduz a sessão principal do Claude Code e delega aos agentes |
@@ -72,7 +73,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 ### 4.1 Projetos
 | ID | Requisito | Prior. | História |
 |---|---|---|---|
-| RF01 | Adicionar projeto escolhendo a pasta `.claude` dele no seletor do navegador, informando um nome; outra pasta é recusada | M | US-01 |
+| RF01 | Adicionar projeto escolhendo a pasta raiz dele no seletor do navegador, informando um nome; pasta global, `.claude` ou `agent-vision/` é recusada | M | US-01 |
 | RF02 | Lembrar os projetos adicionados e reabrir o último; pedir nova autorização com um clique quando o navegador exigir | M | US-02 |
 | RF03 | Listar, trocar, dar apelido e remover projeto da lista. Remover não apaga arquivos | M | US-03 |
 | RF04 | Detectar navegador sem suporte e explicar o que usar | M | US-04 |
@@ -92,7 +93,7 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | ID | Requisito | Prior. | História |
 |---|---|---|---|
 | RF10 | Mostrar o estado do monitoramento: não instalado, instalado, desatualizado ou com problema | M | US-09 |
-| RF11 | Instalar: mostrar as mudanças antes, pedir confirmação, fazer backup, acrescentar hooks a `.claude/settings.json`, criar `.claude/agent-vision/` com um `.gitignore` próprio para os arquivos locais | M | US-09 |
+| RF11 | Instalar: mostrar as mudanças antes, pedir confirmação, fazer cópia temporária, acrescentar hooks e a regra de proteção a `.claude/settings.local.json`, criar `agent-vision/` com um `.gitignore` próprio | M | US-09 |
 | RF12 | Atualizar o coletor quando houver versão nova | S | US-10 |
 | RF13 | Desinstalar removendo só o que o app acrescentou, com opção de manter ou apagar o histórico | M | US-11 |
 
@@ -140,11 +141,11 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | ID | Requisito | Verificação |
 |---|---|---|
 | RNF01 | O coletor grava só os campos da lista permitida (RN-07). Prompts, respostas, código e entradas de ferramentas nunca são gravados | Teste do coletor com payload real: nenhum campo fora da lista |
-| RNF02 | Depois de carregado, o site não faz nenhuma requisição de rede: CSP com `connect-src 'none'`, sem fontes, imagens ou scripts externos | Teste E2E inspecionando a rede; auditoria da CSP |
+| RNF02 | Depois de carregado, o site não faz nenhuma requisição de rede: CSP com `connect-src 'none'`, sem fontes, imagens ou scripts externos | Conferência manual da aba Rede; auditoria da CSP e dos cabeçalhos |
 | RNF03 | Sem telemetria, analytics, cookies ou armazenamento remoto | Revisão de dependências e de código |
-| RNF04 | O app só escreve em `.claude/settings.json`, `.claude/agent-vision/` e, pela edição de instruções (RF33, ADR-021), no `.claude/agents/<nome>.md` aberto, sempre depois de confirmação explícita do usuário. Nas instruções, a confirmação é o clique em *Salvar* ou `Ctrl+S`, sem diálogo; a quebra de linha original (CRLF ou LF) é preservada | Teste do adaptador de arquivos com lista de caminhos permitidos |
+| RNF04 | O app só escreve em `.claude/settings.local.json`, `agent-vision/` e, pela edição de instruções (RF33, ADR-021), no `.claude/agents/<nome>.md` aberto, sempre depois de confirmação explícita do usuário. Nas instruções, a confirmação é o clique em *Salvar* ou `Ctrl+S`, sem diálogo; a quebra de linha original (CRLF ou LF) é preservada | Teste do adaptador de arquivos com lista de caminhos permitidos |
 | RNF05 | Dependências com versão fixa (lockfile) e auditoria automática no CI | CI falha com vulnerabilidade alta ou crítica |
-| RNF31 | O app obtém do navegador acesso somente à pasta `.claude` do projeto (ADR-017) | Teste de recusa de outra pasta e de caminho com `..` ou absoluto |
+| RNF31 | O app guarda o acesso somente à pasta `agent-vision/`; a raiz do projeto é pedida só para configurar e remover | Teste de recusa de outra pasta e de caminho com `..` ou absoluto |
 
 ### 5.2 Desempenho
 | ID | Requisito | Meta |
@@ -158,10 +159,10 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 ### 5.3 Confiabilidade
 | ID | Requisito |
 |---|---|
-| RNF11 | O coletor nunca interrompe nem atrasa o Claude Code além do RNF06: sai sempre com código 0, não escreve na saída padrão, tem timeout de 5 s e registra falhas em `.claude/agent-vision/collector-errors.log` (limitado a 1 MB) |
+| RNF11 | O coletor nunca interrompe nem atrasa o Claude Code além do RNF06: sai sempre com código 0, não escreve na saída padrão, tem timeout de 5 s e registra falhas em `agent-vision/collector-errors.log` (limitado a 1 MB) |
 | RNF12 | O leitor tolera linha incompleta, linha inválida, evento duplicado (mesmo `id`) e eventos fora de ordem |
 | RNF13 | Instalar duas vezes não duplica hooks; desinstalar não altera hooks de terceiros |
-| RNF14 | Antes de alterar `settings.json`, o app grava `.claude/agent-vision/settings.json.agent-vision.bak`; se o arquivo mudou entre a prévia e a confirmação, a instalação é cancelada |
+| RNF14 | Antes de alterar um `settings.local.json` existente, o app grava `agent-vision/settings.local.json.bak` e a apaga depois de conferir a gravação; se o arquivo mudou entre a prévia e a confirmação, nada é gravado |
 | RNF15 | Os eventos no projeto são a fonte de verdade. Apagar os dados do navegador só perde a lista de projetos, preferências e cache, nunca o histórico |
 
 ### 5.4 Compatibilidade
@@ -207,12 +208,12 @@ Prioridade MoSCoW: **M** (must), **S** (should), **C** (could).
 | **RN-06** Orquestrador | A sessão principal aparece com o nome de exibição definido pelo usuário para o projeto (RF09), salvo no navegador; sem definição, "Orquestrador" |
 | **RN-07** Campos permitidos | O coletor grava apenas: versão, id do evento, horário, origem, sessão, tipo do evento, id e tipo do agente, id do chamador, descrição curta da chamada (até 200 caracteres), modelo, tokens, marca `tokensPending` (cálculo não concluído), id do pedido, id da chamada de ferramenta, marca `auto`, motivo de início/fim de sessão e versão do coletor. Todo o resto é descartado antes de gravar |
 | **RN-08** Tokens | Tokens de uma chamada = soma do uso das mensagens do transcript do agente, contando cada mensagem (`message.id`) uma vez. Tokens do orquestrador = mesmo cálculo no transcript principal, sem os subagentes. Entrada, saída, leitura e escrita de cache aparecem separadas |
-| **RN-09** Instalação | O app só **acrescenta** entradas de hook, identificadas pelo caminho `.claude/agent-vision/collector.mjs`. Nunca altera nem remove entradas de terceiros. Desinstalar remove só as entradas identificadas |
-| **RN-10** Versionamento | Os agentes são do repositório. `events/`, o log de erros e o backup, em `.claude/agent-vision/`, são locais (vão para o `.gitignore` dessa pasta). `collector.mjs` pode ir para o git |
+| **RN-09** Instalação | O app só **acrescenta** entradas de hook, identificadas pelo caminho `${CLAUDE_PROJECT_DIR}/agent-vision/collector.mjs`, e a regra `Edit(/agent-vision/**)` em `permissions.deny`. Nunca altera nem remove entradas de terceiros. Desinstalar remove só as entradas identificadas e a regra |
+| **RN-10** Versionamento | Os agentes são do repositório. `agent-vision/` é local: o `.gitignore` dela (`*`) ignora tudo, inclusive o `collector.mjs`. O `settings.local.json` deve ficar fora do git |
 | **RN-11** Compatibilidade de eventos | Eventos de versão maior desconhecida são ignorados e contados no diagnóstico; o app avisa que precisa ser atualizado |
 | **RN-12** Agente inválido | Agente sem `name` no frontmatter usa o nome do arquivo. Frontmatter que não pode ser lido marca o agente como inválido, mas ele continua listado |
 | **RN-13** Retenção | O histórico fica até o usuário apagá-lo. O app nunca apaga eventos sozinho |
-| **RN-14** Acesso restrito | App e coletor não leem, listam nem escrevem fora da `.claude` do projeto. Dentro dela, o app só escreve em `settings.json`, `agent-vision/` e no arquivo de agente que o usuário salva (RNF04). A leitura do transcript pelo coletor, para somar tokens, é a única exceção, autorizada pelo usuário: só o caminho recebido do hook, sob `~/.claude/projects/`, sem gravar conteúdo (ADR-017) |
+| **RN-14** Acesso restrito | Fora da configuração e da remoção, o app só acessa `agent-vision/`. O app só escreve em `.claude/settings.local.json`, em `agent-vision/` e no arquivo de agente que o usuário salva (RNF04). O coletor só escreve em `agent-vision/`. A leitura do transcript pelo coletor, para somar tokens, é a única exceção, autorizada pelo usuário: só o caminho recebido do hook, sob `~/.claude/projects/`, sem gravar conteúdo (ADR-017) |
 
 ## 7. Restrições
 - Sem backend: o app é um site estático e todo o processamento acontece no navegador (ADR-001).
