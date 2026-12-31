@@ -38,6 +38,9 @@ const BACK_FRAME: number = 4;
 const OFF_FRAME: number = 6;
 const POSE_TOP: number = 2;
 const SHADOW_ALPHA: number = 0.21;
+const COLUMN_SEAMS: readonly number[] = [4, 15];
+const ROW_SEAMS: readonly number[] = [2, 6, 19, 22];
+const ANTENNA_NUDGE: number = 1;
 
 const BLACK: string = '000000';
 const WHITE: string = 'ffffff';
@@ -84,6 +87,27 @@ function frameLayers(
 					height: Math.min(y + height, to) - top,
 				};
 			}),
+	}));
+}
+
+function grown(edge: number, seams: readonly number[]): number {
+	return edge + seams.filter((seam: number): boolean => seam < edge).length;
+}
+
+// Grows the art by repeating the plain columns and rows at the seams, so no pixel is resampled.
+function stitch(layers: readonly Layer[], columns: readonly number[], nudge: number): Layer[] {
+	return layers.map(({ fill, rects }: Layer): Layer => ({
+		fill,
+		rects: rects.map(({ x, y, width, height }: Area): Area => {
+			const left: number = grown(x, columns);
+			const top: number = grown(y, ROW_SEAMS);
+			return {
+				x: left + nudge,
+				y: top,
+				width: grown(x + width, columns) - left,
+				height: grown(y + height, ROW_SEAMS) - top,
+			};
+		}),
 	}));
 }
 
@@ -157,22 +181,25 @@ export function createOfficeSprites(): OfficeSprites {
 	const variationLayers: Layer[] = parseLayers(variationSheet);
 	const cache: Map<string, HTMLCanvasElement> = new Map<string, HTMLCanvasElement>();
 
-	function composed(variant: number, frame: number): Layer[] {
-		return [
-			...frameLayers(variationLayers, variant, 0, ANTENNA_HEIGHT, 0),
-			...frameLayers(
-				poseLayers,
-				frame,
-				ANTENNA_HEIGHT + POSE_TOP,
-				ROBOT_HEIGHT + POSE_TOP,
-				-POSE_TOP,
-			),
-		];
+	function bodyLayers(variant: number, pose: Pose): Layer[] {
+		if (pose === 'standing') {
+			return frameLayers(variationLayers, variant, ANTENNA_HEIGHT, ROBOT_HEIGHT, 0);
+		}
+		return frameLayers(
+			poseLayers,
+			pose === 'off' ? OFF_FRAME : BACK_FRAME,
+			ANTENNA_HEIGHT + POSE_TOP,
+			ROBOT_HEIGHT + POSE_TOP,
+			-POSE_TOP,
+		);
 	}
 
 	function robotLayers(variant: number, pose: Pose): Layer[] {
-		if (pose === 'standing') return frameLayers(variationLayers, variant, 0, ROBOT_HEIGHT, 0);
-		return composed(variant, pose === 'off' ? OFF_FRAME : BACK_FRAME);
+		const antenna: Layer[] = frameLayers(variationLayers, variant, 0, ANTENNA_HEIGHT, 0);
+		return [
+			...stitch(antenna, [], ANTENNA_NUDGE),
+			...stitch(bodyLayers(variant, pose), COLUMN_SEAMS, 0),
+		];
 	}
 
 	function robot(agentType: string, pose: Pose, color?: number): HTMLCanvasElement {
@@ -182,8 +209,8 @@ export function createOfficeSprites(): OfficeSprites {
 		const cached: HTMLCanvasElement | undefined = cache.get(key);
 		if (cached) return cached;
 		const sprite: HTMLCanvasElement = raster(
-			ROBOT_WIDTH,
-			pose === 'seated' ? SEATED_HEIGHT : ROBOT_HEIGHT,
+			grown(ROBOT_WIDTH, COLUMN_SEAMS),
+			grown(pose === 'seated' ? SEATED_HEIGHT : ROBOT_HEIGHT, ROW_SEAMS),
 			robotLayers(variant, pose),
 			paletteOf(paint, pose === 'off'),
 		);

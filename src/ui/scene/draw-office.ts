@@ -17,6 +17,8 @@ export interface OfficeFrame {
 	vacant?: boolean;
 }
 
+const CHAIR_ART_OFFSET: Point = { x: 1, y: 4 };
+
 function mapLayer(): { surface: HTMLCanvasElement; context: CanvasRenderingContext2D } | null {
 	const surface: HTMLCanvasElement = document.createElement('canvas');
 	surface.width = MAP_WIDTH;
@@ -31,7 +33,12 @@ function drawActor(
 	{ agentType, pose, x, y, color }: Actor,
 ): void {
 	context.drawImage(sprites.robot(agentType, pose, color), Math.round(x), Math.round(y));
-	if (pose === 'seated') context.drawImage(sprites.chair, Math.round(x), Math.round(y));
+	if (pose !== 'seated') return;
+	context.drawImage(
+		sprites.chair,
+		Math.round(x) + CHAIR_ART_OFFSET.x,
+		Math.round(y) + CHAIR_ART_OFFSET.y,
+	);
 }
 
 export function drawOffice(

@@ -33,28 +33,28 @@ const BAY_ROWS: readonly number[] = [46, 146, 246];
 const BAYS: readonly Point[] = BAY_ROWS.flatMap((y: number): Point[] =>
 	BAY_COLUMNS.map((x: number): Point => ({ x, y })),
 );
-const SEAT_OFFSET: Point = { x: 37, y: 30 };
-const CHAIR_OFFSET: Area = { x: 0, y: 5, width: 21, height: 22 };
+const SEAT_OFFSET: Point = { x: 36, y: 26 };
+const CHAIR_OFFSET: Area = { x: 1, y: 9, width: 21, height: 22 };
 const FLOOR_OFFSET: Point = { x: 0, y: 22 };
 
 const REST_SEATS: readonly Point[] = [
-	{ x: 420, y: 200 },
-	{ x: 398, y: 252 },
-	{ x: 364, y: 240 },
-	{ x: 396, y: 206 },
-	{ x: 432, y: 270 },
-	{ x: 340, y: 226 },
-	{ x: 440, y: 228 },
-	{ x: 468, y: 280 },
-	{ x: 498, y: 280 },
-	{ x: 390, y: 302 },
+	{ x: 410, y: 196 },
+	{ x: 404, y: 262 },
+	{ x: 335, y: 248 },
+	{ x: 498, y: 249 },
+	{ x: 418, y: 235 },
+	{ x: 481, y: 275 },
+	{ x: 332, y: 222 },
+	{ x: 524, y: 209 },
+	{ x: 398, y: 288 },
+	{ x: 372, y: 240 },
 ];
 
 const CHARGING_SEATS: readonly (readonly Point[])[] = [
-	[{ x: 352, y: 297 }],
+	[{ x: 351, y: 293 }],
 	[
-		{ x: 342, y: 297 },
-		{ x: 363, y: 297 },
+		{ x: 340, y: 293 },
+		{ x: 362, y: 293 },
 	],
 ];
 
