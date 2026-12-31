@@ -87,17 +87,24 @@ describe('createMemoryProjectFolder', () => {
 		await expect(folder.readText('a.txt')).resolves.toBe('abc');
 	});
 
-	it('should remove a file or a whole directory and not fail when the path is missing', async () => {
+	it('should remove a file and not fail when the path is missing', async () => {
 		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', {
 			'd/a.txt': '',
-			'd/s/b.txt': '',
-			'da.txt': '',
+			'd/b.txt': '',
 		});
 
-		await folder.remove('d');
+		await folder.remove('d/a.txt');
 		await folder.remove('nada');
 
-		await expect(folder.list('')).resolves.toEqual([{ name: 'da.txt', kind: 'file' }]);
+		await expect(folder.list('d')).resolves.toEqual([{ name: 'b.txt', kind: 'file' }]);
+	});
+
+	it('should reject and keep the content when the folder to remove is not empty', async () => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', { 'd/s/b.txt': 'x' });
+
+		await expect(folder.remove('d')).rejects.toThrow('não está vazia');
+
+		await expect(folder.readText('d/s/b.txt')).resolves.toBe('x');
 	});
 
 	it('should reject a path that escapes the folder or is malformed', async () => {
@@ -175,12 +182,15 @@ describe('createMemoryProjectFolder directory creation', () => {
 		await expect(folder.readText('a/b/c.txt')).resolves.toBe('x');
 	});
 
-	it('should also remove empty subfolders and not fail when the path is missing', async () => {
+	it('should remove only empty folders and not fail when the path is missing', async () => {
 		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo');
 		await folder.createDirectory('d/s/t');
 		await folder.createDirectory('da');
 
 		await folder.remove('nada/aqui');
+		await expect(folder.remove('d')).rejects.toThrow('não está vazia');
+		await folder.remove('d/s/t');
+		await folder.remove('d/s');
 		await folder.remove('d');
 
 		await expect(folder.list('')).resolves.toEqual([{ name: 'da', kind: 'directory' }]);

@@ -253,10 +253,21 @@ describe('createFsAccessProjectFolder', () => {
 		await expect(folder.readBytes('settings.json', 0)).resolves.toHaveLength(3);
 	});
 
-	it('should remove a folder with its content', async () => {
+	it('should reject and keep the content when the folder to remove is not empty', async () => {
 		const { folder }: Fake = fake();
 		await folder.writeText('d/sub/a.txt', 'x');
 
+		await expect(folder.remove('d')).rejects.toThrow('não vazia');
+
+		await expect(folder.readText('d/sub/a.txt')).resolves.toBe('x');
+	});
+
+	it('should remove a file and then each folder when they are already empty', async () => {
+		const { folder }: Fake = fake();
+		await folder.writeText('d/sub/a.txt', 'x');
+
+		await folder.remove('d/sub/a.txt');
+		await folder.remove('d/sub');
 		await folder.remove('d');
 
 		await expect(folder.list('')).resolves.toEqual([]);
