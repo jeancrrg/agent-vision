@@ -5,7 +5,6 @@ import building from '../../assets/office-building.svg';
 import { Button } from '../../kit/button/button';
 import { FolderIcon } from '../../kit/icons/icons';
 import { ProjectsContext } from '../../state/projects-context';
-import { useDocumentTitle } from '../../state/use-document-title';
 import { useRootPicker } from '../../state/use-root-picker';
 import { texts } from '../../texts';
 import { ProjectCard } from '../project-card/project-card';
@@ -82,7 +81,6 @@ export function Projects(): React.JSX.Element {
 	const { catalog, demo } = useContext(ProjectsContext);
 	const notice: string = noticeOf(useLocation().state);
 	const [announcement, setAnnouncement] = useState<string>('');
-	useDocumentTitle(texts.screens.projects);
 
 	useEffect(() => {
 		const timer: number = window.setTimeout(() => setAnnouncement(notice), 0);

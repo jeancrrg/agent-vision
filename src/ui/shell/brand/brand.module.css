@@ -2,14 +2,14 @@
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-8);
-	font-family: var(--font-pixel);
-	font-size: var(--fs-title);
-	font-weight: var(--font-weight-bold);
-	white-space: nowrap;
 }
 
 .logo {
 	width: var(--size-logo);
 	height: var(--size-logo);
 	image-rendering: pixelated;
+}
+
+.wordmark {
+	flex: none;
 }
