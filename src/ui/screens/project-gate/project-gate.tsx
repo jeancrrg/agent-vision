@@ -1,20 +1,24 @@
 import { useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Link, Outlet, useMatches, useNavigate, useParams } from 'react-router';
+import { Link, Outlet, useMatches, useParams } from 'react-router';
 import {
 	FolderMissingError,
-	type ProjectCatalog,
+	type OpenedProject,
+	type OpenResult,
 	type ProjectReauthorization,
-	type RelinkResult,
+	type SetupProject,
 } from '../../../application/project-catalog';
 import robotHead from '../../assets/robot-head.svg';
 import { Button } from '../../kit/button/button';
 import { Card } from '../../kit/card/card';
-import { Dialog } from '../../kit/dialog/dialog';
 import { StateBadge } from '../../kit/state-badge/state-badge';
+import { ProjectRefreshContext, ProjectReopenContext } from '../../state/project-refresh-context';
 import { ProjectsContext } from '../../state/projects-context';
 import { type ProjectView, useProject } from '../../state/use-project';
+import { useRootPicker } from '../../state/use-root-picker';
 import { texts } from '../../texts';
+import { RefusalAlert } from '../refusal-alert/refusal-alert';
 import { Screen } from '../screen/screen';
+import { UnlistButton } from '../unlist-button/unlist-button';
 import styles from './project-gate.module.css';
 
 interface StatePanelProps {
@@ -89,7 +93,10 @@ function ExpiredPanel({ reauthorization, onChanged }: ExpiredPanelProps): React.
 	}
 
 	return (
-		<StatePanel badge={texts.projects.expiredBadge} title={texts.projects.expiredTitle}>
+		<StatePanel
+			badge={texts.projects.statuses.accessExpired}
+			title={texts.projects.expiredTitle}
+		>
 			<p role="alert" className={styles.text}>
 				{texts.projects.expiredText(reauthorization.name)}
 			</p>
@@ -105,173 +112,42 @@ function ExpiredPanel({ reauthorization, onChanged }: ExpiredPanelProps): React.
 	);
 }
 
-type Step =
-	| { status: 'idle' }
-	| { status: 'picking' }
-	| { status: 'confirming' | 'authorizing'; reauthorization: ProjectReauthorization }
-	| { status: 'removing' | 'deleting' };
-
-type Notice = string | null;
-
-function noticeOf(result: Exclude<RelinkResult, { status: 'selected' }>): Notice {
-	switch (result.status) {
-		case 'wrong_folder':
-			return texts.projects.wrongFolder(result.folderName);
-		case 'global_folder':
-			return texts.projects.globalFolder;
-		case 'other_project':
-			return texts.projects.otherProject(result.name);
-		case 'cancelled':
-			return null;
-	}
-}
-
-interface MissingPanelProps {
+interface SetupPanelProps {
 	id: string;
 	name: string;
-	catalog: ProjectCatalog;
-	onRestored: () => void;
+	target: SetupProject;
+	title: string;
+	badge?: string;
+	text?: string;
+	action: string;
 }
 
-function MissingPanel({ id, name, catalog, onRestored }: MissingPanelProps): React.JSX.Element {
-	const navigate: ReturnType<typeof useNavigate> = useNavigate();
-	const [step, setStep] = useState<Step>({ status: 'idle' });
-	const [notice, setNotice] = useState<Notice>(null);
-	const allowRef: React.RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
-	const keepRef: React.RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
-	const relinking: boolean = step.status === 'confirming' || step.status === 'authorizing';
-	const removing: boolean = step.status === 'removing' || step.status === 'deleting';
-
-	useEffect(() => {
-		if (relinking) allowRef.current?.focus();
-	}, [relinking]);
-
-	useEffect(() => {
-		if (removing) keepRef.current?.focus();
-	}, [removing]);
-
-	const close = (): void => setStep({ status: 'idle' });
-
-	function fail(): void {
-		setNotice(texts.projects.genericError);
-		close();
-	}
-
-	async function chooseAgain(): Promise<void> {
-		if (step.status !== 'idle') return;
-		setStep({ status: 'picking' });
-		setNotice(null);
-		try {
-			const result: RelinkResult = await catalog.relink(id);
-			if (result.status === 'selected') {
-				setStep({ status: 'confirming', reauthorization: result.reauthorization });
-				return;
-			}
-			setNotice(noticeOf(result));
-			close();
-		} catch {
-			fail();
-		}
-	}
-
-	async function allow(reauthorization: ProjectReauthorization): Promise<void> {
-		setStep({ status: 'authorizing', reauthorization });
-		try {
-			if (await reauthorization.confirm()) onRestored();
-			else close();
-		} catch {
-			fail();
-		}
-	}
-
-	async function remove(): Promise<void> {
-		setStep({ status: 'deleting' });
-		try {
-			await catalog.remove(id);
-			await navigate('/');
-		} catch {
-			fail();
-		}
-	}
+function SetupPanel({
+	id,
+	name,
+	target,
+	title,
+	badge,
+	text,
+	action,
+}: SetupPanelProps): React.JSX.Element {
+	const { refusal, pick } = useRootPicker();
 
 	return (
-		<>
-			<StatePanel badge={texts.projects.missingBadge} title={texts.projects.missingTitle}>
+		<StatePanel {...(badge ? { badge } : {})} title={title}>
+			{text ? (
 				<p role="alert" className={styles.text}>
-					{texts.projects.missingText(name)}
+					{text}
 				</p>
-				{notice === null ? null : (
-					<p role="alert" className={styles.alert}>
-						{notice}
-					</p>
-				)}
-				<div className={styles.actions}>
-					<Button variant="primary" onClick={() => void chooseAgain()}>
-						{texts.projects.chooseAgain}
-					</Button>
-					<Button
-						onClick={() => {
-							if (step.status !== 'idle') return;
-							setNotice(null);
-							setStep({ status: 'removing' });
-						}}
-					>
-						{texts.projects.remove}
-					</Button>
-				</div>
-			</StatePanel>
-			<Dialog
-				role="alertdialog"
-				open={relinking}
-				title={texts.projects.relinkTitle}
-				onClose={() => {
-					if (step.status === 'confirming') close();
-				}}
-				actions={
-					<>
-						<Button disabled={step.status === 'authorizing'} onClick={close}>
-							{texts.projects.cancel}
-						</Button>
-						<Button
-							ref={allowRef}
-							variant="primary"
-							disabled={step.status === 'authorizing'}
-							onClick={() => {
-								if (step.status === 'confirming') void allow(step.reauthorization);
-							}}
-						>
-							{texts.projects.allowAccess}
-						</Button>
-					</>
-				}
-			>
-				<p>{texts.projects.relinkQuestion(name)}</p>
-			</Dialog>
-			<Dialog
-				role="alertdialog"
-				open={removing}
-				title={texts.projects.remove}
-				onClose={() => {
-					if (step.status === 'removing') close();
-				}}
-				actions={
-					<>
-						<Button ref={keepRef} disabled={step.status === 'deleting'} onClick={close}>
-							{texts.projects.cancel}
-						</Button>
-						<Button
-							variant="primary"
-							disabled={step.status === 'deleting'}
-							onClick={() => void remove()}
-						>
-							{texts.projects.confirmRemove}
-						</Button>
-					</>
-				}
-			>
-				<p>{texts.projects.removeQuestion(name)}</p>
-			</Dialog>
-		</>
+			) : null}
+			<RefusalAlert refusal={refusal} />
+			<div className={styles.actions}>
+				<Button variant="primary" onClick={() => pick(target, 'install')}>
+					{action}
+				</Button>
+				<UnlistButton id={id} name={name} />
+			</div>
+		</StatePanel>
 	);
 }
 
@@ -280,17 +156,19 @@ type BlockedView = Exclude<ProjectView, { status: 'ready' }>;
 interface BlockedPanelProps {
 	id: string;
 	view: BlockedView;
-	catalog: ProjectCatalog | undefined;
 	onRetry: () => void;
 }
 
-function BlockedPanel({ id, view, catalog, onRetry }: BlockedPanelProps): React.JSX.Element | null {
+function BlockedPanel({ id, view, onRetry }: BlockedPanelProps): React.JSX.Element {
 	switch (view.status) {
 		case 'loading':
 			return <LoadingPanel />;
 		case 'error':
 			return (
-				<StatePanel badge={texts.projects.errorBadge} title={texts.projects.errorTitle}>
+				<StatePanel
+					badge={texts.projects.statuses.readError}
+					title={texts.projects.errorTitle}
+				>
 					<p role="alert" className={styles.text}>
 						{texts.projects.genericError}
 					</p>
@@ -302,9 +180,36 @@ function BlockedPanel({ id, view, catalog, onRetry }: BlockedPanelProps): React.
 		case 'access_required':
 			return <ExpiredPanel reauthorization={view.reauthorization} onChanged={onRetry} />;
 		case 'folder_missing':
-			return catalog ? (
-				<MissingPanel id={id} name={view.name} catalog={catalog} onRestored={onRetry} />
-			) : null;
+			return (
+				<SetupPanel
+					id={id}
+					name={view.name}
+					target={view.target}
+					badge={texts.projects.statuses.folderMissing}
+					title={texts.projects.missingTitle}
+					text={texts.projects.missingText(view.name)}
+					action={texts.projects.configureAgain}
+				/>
+			);
+		case 'setup_required':
+			return view.reason === 'old_access' ? (
+				<SetupPanel
+					id={id}
+					name={view.name}
+					target={view.target}
+					title={texts.projects.oldAccessTitle}
+					text={texts.projects.oldAccessText(view.name)}
+					action={texts.projects.configure}
+				/>
+			) : (
+				<SetupPanel
+					id={id}
+					name={view.name}
+					target={view.target}
+					title={texts.projects.unconfiguredTitle}
+					action={texts.projects.configure}
+				/>
+			);
 		case 'not_found':
 			return (
 				<StatePanel art={robotHead} title={texts.projects.notFoundTitle}>
@@ -317,9 +222,15 @@ function BlockedPanel({ id, view, catalog, onRetry }: BlockedPanelProps): React.
 	}
 }
 
+interface Refreshed {
+	attempt: number;
+	project: OpenedProject;
+}
+
 function Gate({ id }: { id: string }): React.JSX.Element {
 	const { catalog } = useContext(ProjectsContext);
 	const [attempt, setAttempt] = useState<number>(0);
+	const [refreshed, setRefreshed] = useState<Refreshed | null>(null);
 	const view: ProjectView = useProject(id, attempt);
 	const handle: unknown = useMatches().at(-1)?.handle;
 	const title: string = typeof handle === 'string' ? handle : '';
@@ -333,18 +244,35 @@ function Gate({ id }: { id: string }): React.JSX.Element {
 		if (attempt > 0) container.current?.focus();
 	}, [attempt]);
 
+	const retry = (): void => setAttempt((count: number) => count + 1);
+	const project: OpenedProject | null =
+		view.status !== 'ready'
+			? null
+			: refreshed?.attempt === attempt
+				? refreshed.project
+				: view.project;
+
+	function refresh(): void {
+		if (!catalog || view.status !== 'ready') return;
+		const { live } = view.project;
+		catalog.open(id).then((result: OpenResult) => {
+			if (result.status === 'ready') {
+				setRefreshed({ attempt, project: { ...result.project, live } });
+			} else retry();
+		}, retry);
+	}
+
 	return (
 		<div ref={container} tabIndex={-1}>
-			{view.status === 'ready' ? (
-				<Outlet context={view.project} />
-			) : (
+			{project ? (
+				<ProjectReopenContext value={retry}>
+					<ProjectRefreshContext value={refresh}>
+						<Outlet context={project} />
+					</ProjectRefreshContext>
+				</ProjectReopenContext>
+			) : view.status === 'ready' ? null : (
 				<Screen title={title}>
-					<BlockedPanel
-						id={id}
-						view={view}
-						catalog={catalog}
-						onRetry={() => setAttempt((count: number) => count + 1)}
-					/>
+					<BlockedPanel id={id} view={view} onRetry={retry} />
 					{view.status === 'not_found' ? null : (
 						<Link to="/" className={styles.back}>
 							{texts.screens.backToProjects}

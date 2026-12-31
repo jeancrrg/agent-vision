@@ -55,7 +55,7 @@ describe('ActivityFeed', () => {
 		expect(items.map((item: HTMLElement): string | null => item.textContent)).toEqual([
 			'14:02:30 alpha Terminou em 1m30s',
 			'14:02:00 beta Chamado por alpha',
-			'14:01:00 alpha Chamado por orquestrador · Montar a tela',
+			'14:01:00 alpha Chamado por Orquestrador · Montar a tela',
 		]);
 	});
 

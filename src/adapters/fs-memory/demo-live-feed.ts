@@ -1,10 +1,10 @@
 import type { AgentVisionEvent, Tokens } from '../../contract/event';
 import { CONTRACT_VERSION } from '../../contract/version';
 import { projectSession } from '../../domain/project-session';
-import type { Session } from '../../domain/session';
+import { selectableSessions, type Session } from '../../domain/session';
 import type { Clock } from '../../ports/clock';
 import type { LiveFeed, LiveUpdate } from '../../ports/live-feed';
-import { DEMO_AGENTS } from './demo-project';
+import { DEMO_LARGE_TEAM, DEMO_ORCHESTRATORS } from './demo-project';
 
 const REFRESH_MS: number = 2000;
 
@@ -48,7 +48,7 @@ function callEvents(call: DemoCall): DemoEvent[] {
 }
 
 const FIRST_SESSION: readonly DemoEvent[] = [
-	[760, { event: 'session_start', reason: 'startup' }],
+	[760, { event: 'session_start', reason: 'startup', agentType: DEMO_ORCHESTRATORS.delivery }],
 	[750, { event: 'request', auto: false, promptId: 'pedido-1' }],
 	...callEvents({
 		agentId: 'a1',
@@ -130,7 +130,7 @@ const FIRST_SESSION: readonly DemoEvent[] = [
 ];
 
 const SECOND_SESSION: readonly DemoEvent[] = [
-	[2700, { event: 'session_start', reason: 'startup' }],
+	[2700, { event: 'session_start', reason: 'startup', agentType: DEMO_ORCHESTRATORS.design }],
 	[2690, { event: 'request', auto: false, promptId: 'pedido-1' }],
 	...callEvents({
 		agentId: 'b1',
@@ -152,6 +152,74 @@ const SECOND_SESSION: readonly DemoEvent[] = [
 	}),
 ];
 
+const WITHOUT_ORCHESTRATOR: readonly DemoEvent[] = [
+	[320, { event: 'session_start', reason: 'startup' }],
+	[310, { event: 'request', auto: false, promptId: 'pedido-1' }],
+	...callEvents({
+		agentId: 'c1',
+		agentType: 'gamma',
+		callerId: null,
+		promptId: 'pedido-1',
+		description: 'Investigar o registro de erros',
+		startedAgo: 280,
+	}),
+];
+
+const ENDED_SESSION: readonly DemoEvent[] = [
+	[3600, { event: 'session_start', reason: 'startup', agentType: DEMO_ORCHESTRATORS.delivery }],
+	[3590, { event: 'request', auto: false, promptId: 'pedido-1' }],
+	...callEvents({
+		agentId: 'd1',
+		agentType: 'alpha',
+		callerId: null,
+		promptId: 'pedido-1',
+		description: 'Organizar a entrega anterior',
+		startedAgo: 3500,
+		endedAgo: 3300,
+		tokens: tokens(2600, 1400, 9000, 500),
+	}),
+	[3100, { event: 'turn_stop', tokens: tokens(4100, 2200, 18000, 900) }],
+	[3000, { event: 'session_end', reason: 'other' }],
+];
+
+const PERMISSION_SESSION: readonly DemoEvent[] = [
+	[260, { event: 'session_start', reason: 'startup', agentType: DEMO_ORCHESTRATORS.design }],
+	[250, { event: 'request', auto: false, promptId: 'pedido-1' }],
+	...callEvents({
+		agentId: 'e1',
+		agentType: 'beta',
+		callerId: null,
+		promptId: 'pedido-1',
+		description: 'Publicar o pacote de ícones',
+		startedAgo: 230,
+	}),
+	[150, { event: 'wait_start', kind: 'permission', agentId: 'e1' }],
+];
+
+const LARGE_SESSION: readonly DemoEvent[] = [
+	[900, { event: 'session_start', reason: 'startup', agentType: DEMO_ORCHESTRATORS.delivery }],
+	[890, { event: 'request', auto: false, promptId: 'pedido-1' }],
+	...DEMO_LARGE_TEAM.flatMap((agentType: string, index: number): DemoEvent[] =>
+		callEvents({
+			agentId: `f${index + 1}`,
+			agentType,
+			callerId: null,
+			promptId: 'pedido-1',
+			description: 'Executar uma parte da entrega',
+			startedAgo: 800 - index * 50,
+		}),
+	),
+];
+
+const SCRIPTS: readonly (readonly DemoEvent[])[] = [
+	FIRST_SESSION,
+	SECOND_SESSION,
+	WITHOUT_ORCHESTRATOR,
+	ENDED_SESSION,
+	PERMISSION_SESSION,
+	LARGE_SESSION,
+];
+
 function toEvents(session: string, script: readonly DemoEvent[], now: Date): AgentVisionEvent[] {
 	return script.map(([secondsAgo, detail]: DemoEvent, index: number): AgentVisionEvent => ({
 		v: CONTRACT_VERSION,
@@ -166,18 +234,21 @@ function toEvents(session: string, script: readonly DemoEvent[], now: Date): Age
 
 export function createDemoLiveFeed(clock: Clock): LiveFeed {
 	const origin: Date = clock.now();
-	const histories: AgentVisionEvent[][] = [
-		toEvents('demo-1', FIRST_SESSION, origin),
-		toEvents('demo-2', SECOND_SESSION, origin),
-	];
-	const team: string[] = Object.keys(DEMO_AGENTS);
+	const histories: AgentVisionEvent[][] = SCRIPTS.map(
+		(script: readonly DemoEvent[], index: number): AgentVisionEvent[] =>
+			toEvents(`demo-${index + 1}`, script, origin),
+	);
 
 	function snapshot(): LiveUpdate {
+		const now: Date = clock.now();
 		const sessions: Session[] = histories.flatMap((events: AgentVisionEvent[]): Session[] => {
-			const session: Session | null = projectSession(events, clock.now());
+			const session: Session | null = projectSession(events, now);
 			return session ? [session] : [];
 		});
-		return { status: 'ready', snapshot: { team, sessions } };
+		return {
+			status: 'ready',
+			snapshot: { sessions: selectableSessions(sessions, now), skippedFiles: 0 },
+		};
 	}
 
 	return {

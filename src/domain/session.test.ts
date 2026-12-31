@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	callDurationMs,
 	callsByStart,
+	currentSession,
+	dayCut,
 	selectableSessions,
 	sessionsInProgress,
 	tokenTotal,
@@ -140,5 +142,67 @@ describe('selectableSessions', () => {
 
 		expect(idsOf(sessions)).toEqual(['new-live', 'old-live', 'new-end', 'old-end']);
 		expect(sessions[0]?.id).toBe('old-end');
+	});
+});
+
+describe('dayCut', () => {
+	it.each<[string, Date, Date]>([
+		['12 hours back in the morning', new Date(2026, 0, 2, 3, 0), new Date(2026, 0, 1, 15, 0)],
+		[
+			'the start of the day in the afternoon',
+			new Date(2026, 0, 2, 15, 0),
+			new Date(2026, 0, 2, 0, 0),
+		],
+	])('should cut at %s', (_: string, now: Date, cut: Date) => {
+		expect(dayCut(now)).toBe(cut.getTime());
+	});
+});
+
+describe('currentSession', () => {
+	const older: Session = session('older', 'active', '2026-01-01T10:00:00.000Z');
+	const newer: Session = session('newer', 'active', '2026-01-01T10:05:00.000Z');
+
+	it('should return nothing when there are no sessions', () => {
+		expect(currentSession([], null)).toBeNull();
+	});
+
+	it('should pick the session in progress with the latest event when nothing was chosen', () => {
+		expect(currentSession([older, newer], null)).toEqual({ id: 'newer', byUser: false });
+	});
+
+	it('should keep the automatic choice while it is in progress', () => {
+		expect(currentSession([older, newer], { id: 'older', byUser: false })).toEqual({
+			id: 'older',
+			byUser: false,
+		});
+	});
+
+	it.each<SessionStatus>(['ended', 'inactive'])(
+		'should leave the automatic choice when it becomes %s and another is in progress',
+		(status: SessionStatus) => {
+			const finished: Session = session('older', status, '2026-01-01T10:09:00.000Z');
+
+			expect(currentSession([finished, newer], { id: 'older', byUser: false })).toEqual({
+				id: 'newer',
+				byUser: false,
+			});
+		},
+	);
+
+	it('should keep the finished choice when no session is in progress', () => {
+		const chosen: Session = session('chosen', 'ended', '2026-01-01T10:00:00.000Z');
+		const latest: Session = session('latest', 'ended', '2026-01-01T10:09:00.000Z');
+
+		expect(currentSession([chosen, latest], { id: 'chosen', byUser: false })?.id).toBe(
+			'chosen',
+		);
+		expect(currentSession([chosen, latest], null)?.id).toBe('latest');
+	});
+
+	it('should keep the choice of the user even when it is not in the list', () => {
+		expect(currentSession([newer], { id: 'gone', byUser: true })).toEqual({
+			id: 'gone',
+			byUser: true,
+		});
 	});
 });

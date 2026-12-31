@@ -28,8 +28,6 @@ const session: Session = {
 	tokensTotal: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
 };
 
-const team: readonly string[] = ['alpha', 'beta'];
-
 function sessionWith(agentType: string, status: CallStatus): Session {
 	const call: AgentCall = {
 		id: 'call-1',
@@ -122,7 +120,7 @@ describe('OfficeScene', () => {
 
 	describe('focus', () => {
 		beforeEach((): void => {
-			render(<OfficeScene session={session} team={team} />);
+			render(<OfficeScene session={session} />);
 		});
 
 		it('should not be focusable when the viewport has not been measured', () => {
@@ -175,11 +173,10 @@ describe('OfficeScene', () => {
 	});
 
 	describe('rendering', () => {
-		it('should hide the canvas and the labels from assistive technology', () => {
-			const { container } = render(<OfficeScene session={session} team={team} />);
+		it('should hide the canvas from assistive technology', () => {
+			const { container } = render(<OfficeScene session={session} />);
 
 			expect(canvasOf(container).closest('[aria-hidden="true"]')).not.toBeNull();
-			expect(screen.getByText('alpha').closest('[aria-hidden="true"]')).not.toBeNull();
 			expect(office()).not.toHaveAttribute('aria-hidden');
 		});
 
@@ -191,7 +188,7 @@ describe('OfficeScene', () => {
 		])(
 			'should size the stage for a %i x %i viewport as %s x %s',
 			(width: number, height: number, expectedWidth: string, expectedHeight: string) => {
-				const { container } = render(<OfficeScene session={session} team={team} />);
+				const { container } = render(<OfficeScene session={session} />);
 
 				resizeTo(width, height);
 
@@ -210,7 +207,7 @@ describe('OfficeScene', () => {
 			'should size the canvas buffer when the pixel ratio is %i',
 			(ratio: number, width: number, height: number) => {
 				vi.stubGlobal('devicePixelRatio', ratio);
-				const { container } = render(<OfficeScene session={session} team={team} />);
+				const { container } = render(<OfficeScene session={session} />);
 
 				resizeTo(1100, 700);
 
@@ -220,7 +217,7 @@ describe('OfficeScene', () => {
 		);
 
 		it('should create the sprites only once when it redraws', () => {
-			render(<OfficeScene session={session} team={team} />);
+			render(<OfficeScene session={session} />);
 
 			resizeTo(1100, 700);
 			resizeTo(600, 400);
@@ -232,7 +229,7 @@ describe('OfficeScene', () => {
 		it('should draw nothing when there is no 2d context', () => {
 			vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 
-			render(<OfficeScene session={session} team={team} />);
+			render(<OfficeScene session={session} />);
 
 			expect(drawOffice).not.toHaveBeenCalled();
 			expect(createOfficeSprites).not.toHaveBeenCalled();
@@ -241,7 +238,7 @@ describe('OfficeScene', () => {
 		it('should keep working when ResizeObserver is unavailable', () => {
 			vi.stubGlobal('ResizeObserver', undefined);
 
-			const { container } = render(<OfficeScene session={session} team={team} />);
+			const { container } = render(<OfficeScene session={session} />);
 
 			expect(canvasOf(container)).toHaveStyle({ width: '550px', height: '350px' });
 		});
@@ -249,7 +246,7 @@ describe('OfficeScene', () => {
 
 	describe('theme', () => {
 		it('should veil the scene with the light token when no theme is set', () => {
-			render(<OfficeScene session={session} team={team} />);
+			render(<OfficeScene session={session} />);
 
 			expect(lastFrame().shadeColor).toBe(tokens('light')['scene-shade']);
 		});
@@ -257,13 +254,13 @@ describe('OfficeScene', () => {
 		it('should veil the scene with the dark token when the dark theme is set', () => {
 			document.documentElement.dataset['theme'] = 'dark';
 
-			render(<OfficeScene session={session} team={team} />);
+			render(<OfficeScene session={session} />);
 
 			expect(lastFrame().shadeColor).toBe(tokens('dark')['scene-shade']);
 		});
 
 		it('should redraw with the new veil when the theme changes', async () => {
-			render(<OfficeScene session={session} team={team} />);
+			render(<OfficeScene session={session} />);
 
 			await setTheme('dark');
 			expect(lastFrame().shadeColor).toBe(tokens('dark')['scene-shade']);
@@ -274,52 +271,104 @@ describe('OfficeScene', () => {
 	});
 
 	describe('actors', () => {
-		it('should draw the agents never called in the lounge', () => {
-			render(<OfficeScene session={session} team={team} />);
+		it('should draw only the orchestrator when the session has no calls', () => {
+			render(<OfficeScene session={session} />);
 
-			expect(lastFrame().actors).toEqual([
-				expect.objectContaining({ agentType: 'alpha', pose: 'standing' }),
-				expect.objectContaining({ agentType: 'beta', pose: 'standing' }),
-			]);
-			expect(screen.getAllByText(texts.live.sceneStates.neverCalled)).toHaveLength(2);
+			expect(lastFrame().actors).toEqual([]);
+			expect(lastFrame().vacant).toBe(false);
+			expect(screen.queryByRole('status')).not.toBeInTheDocument();
 		});
 
-		it.each<[CallStatus, Actor['pose'], string]>([
-			['running', 'seated', 'ativo'],
-			['done', 'standing', 'concluído'],
-			['no_signal', 'off', 'sem sinal'],
+		it.each([
+			['the session defines one', 'tech-lead-agent'],
+			['the session defines none', undefined],
 		])(
-			'should draw and label the agent when its call is %s',
-			(status: CallStatus, pose: Actor['pose'], text: string) => {
-				render(<OfficeScene session={sessionWith('alpha', status)} team={['alpha']} />);
+			'should not write the orchestrator name in the scene when %s',
+			(_case: string, orchestratorType: string | undefined) => {
+				render(<OfficeScene session={{ ...session, orchestratorType }} />);
+
+				expect(screen.queryByText('tech-lead-agent')).not.toBeInTheDocument();
+				expect(screen.queryByText(texts.live.orchestrator)).not.toBeInTheDocument();
+			},
+		);
+
+		it.each<[CallStatus, Actor['pose']]>([
+			['running', 'seated'],
+			['done', 'standing'],
+			['no_signal', 'off'],
+		])(
+			'should draw the agent without name nor state labels when its call is %s',
+			(status: CallStatus, pose: Actor['pose']) => {
+				render(<OfficeScene session={sessionWith('alpha', status)} />);
 
 				expect(lastFrame().actors).toEqual([
 					expect.objectContaining({ agentType: 'alpha', pose }),
 				]);
-				expect(screen.getByText(text, { exact: true })).toBeInTheDocument();
+				expect(screen.queryByText('alpha')).not.toBeInTheDocument();
+				expect(screen.queryByText(/ativo|concluído|sem sinal/i)).not.toBeInTheDocument();
 			},
 		);
 
 		it('should redraw with the new pose when the session changes', () => {
-			const { rerender } = render(<OfficeScene session={session} team={['alpha']} />);
+			const { rerender } = render(<OfficeScene session={sessionWith('alpha', 'done')} />);
 
-			rerender(<OfficeScene session={sessionWith('alpha', 'running')} team={['alpha']} />);
+			rerender(<OfficeScene session={sessionWith('alpha', 'running')} />);
 
 			expect(lastFrame().actors).toEqual([
 				expect.objectContaining({ agentType: 'alpha', pose: 'seated' }),
 			]);
 		});
 
-		it('should draw and label only the robots that fit when the team exceeds the lounge', () => {
-			const crowd: string[] = Array.from(
-				{ length: 14 },
-				(_value: unknown, index: number): string => `agent-${index}`,
+		it('should show how many agents are out of the scene', () => {
+			const calls: AgentCall[] = Array.from(
+				{ length: 13 },
+				(_value: unknown, index: number): AgentCall => ({
+					id: `call-${index}`,
+					agentType: `agent-${index}`,
+					status: 'running',
+					startedAt: '2026-01-01T10:00:00.000Z',
+				}),
 			);
 
-			render(<OfficeScene session={session} team={crowd} />);
+			render(<OfficeScene session={{ ...session, calls }} />);
 
-			expect(lastFrame().actors).toHaveLength(10);
-			expect(screen.getAllByText(/^agent-\d+$/)).toHaveLength(10);
-		}, 30000);
+			expect(lastFrame().actors).toHaveLength(9);
+			expect(screen.getByText('+4')).toBeVisible();
+			expect(screen.getByText(texts.live.outOfScene(4))).toBeInTheDocument();
+		});
+	});
+
+	describe('lights off', () => {
+		it.each<[string, Session | null]>([
+			['there is no session', null],
+			['the session ended', { ...sessionWith('alpha', 'no_signal'), status: 'ended' }],
+		])(
+			'should darken the office without robots when %s',
+			(_case: string, shown: Session | null) => {
+				render(<OfficeScene session={shown} />);
+
+				expect(lastFrame().vacant).toBe(true);
+				expect(lastFrame().actors).toEqual([]);
+			},
+		);
+
+		it('should say that the session shows up by itself when nothing is running', () => {
+			render(<OfficeScene session={null} />);
+
+			expect(screen.getByRole('status')).toHaveTextContent(texts.live.empty);
+		});
+
+		it('should show the given text instead when the project cannot record sessions', () => {
+			render(
+				<OfficeScene
+					session={sessionWith('alpha', 'running')}
+					lightsOff
+					emptyText={texts.live.emptyNotConfigured}
+				/>,
+			);
+
+			expect(screen.getByRole('status')).toHaveTextContent(texts.live.emptyNotConfigured);
+			expect(screen.getByRole('status')).not.toHaveTextContent(texts.live.empty);
+		});
 	});
 });

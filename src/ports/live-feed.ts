@@ -1,8 +1,8 @@
 import type { Session } from '../domain/session';
 
 export interface LiveSnapshot {
-	team: readonly string[];
 	sessions: readonly Session[];
+	skippedFiles: number;
 }
 
 export type LiveUpdate = { status: 'ready'; snapshot: LiveSnapshot } | { status: 'error' };

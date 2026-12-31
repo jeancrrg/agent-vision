@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { sessionActivity, type Activity } from '../../../domain/session-activity';
 import { callDurationMs, type Session } from '../../../domain/session';
-import { callerLabel, formatClock, formatDuration } from '../../format';
+import { agentColors, callerLabel, formatClock, formatDuration } from '../../format';
+import type { AgentColor } from '../../kit/agent-avatar/agent-avatar';
 import { Button } from '../../kit/button/button';
 import { FeedItem } from '../../kit/feed-item/feed-item';
 import { ChevronDownIcon } from '../../kit/icons/icons';
@@ -29,6 +30,7 @@ export function ActivityFeed({
 	const titleId: string = useId();
 	const listId: string = useId();
 	const entries: Activity[] = sessionActivity(session);
+	const colors: ReadonlyMap<string, AgentColor | undefined> = agentColors(session);
 
 	return (
 		<section
@@ -61,6 +63,7 @@ export function ActivityFeed({
 							<li key={`${entry.kind}:${entry.call.id}`}>
 								<FeedItem
 									agentType={entry.call.agentType}
+									color={colors.get(entry.call.agentType)}
 									time={formatClock(entry.time)}
 									name={entry.call.agentType}
 									message={messageOf(session, entry)}

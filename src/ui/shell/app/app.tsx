@@ -3,6 +3,7 @@ import { createHashRouter, RouterProvider } from 'react-router';
 import type { OpenedProject, ProjectCatalog } from '../../../application/project-catalog';
 import { UnsupportedBrowser } from '../../screens/unsupported-browser/unsupported-browser';
 import { ProjectsContext } from '../../state/projects-context';
+import { SetupProvider } from '../../state/setup-provider';
 import { type Theme, type UiState, useUiStore } from '../../state/ui-store';
 import { routes } from '../routes';
 
@@ -28,7 +29,9 @@ export function App({ supported, catalog, demo }: AppProps): React.JSX.Element {
 
 	return (
 		<ProjectsContext value={{ catalog, demo }}>
-			<Router />
+			<SetupProvider>
+				<Router />
+			</SetupProvider>
 		</ProjectsContext>
 	);
 }

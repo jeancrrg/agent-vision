@@ -2,6 +2,7 @@ import { useId } from 'react';
 import { callDurationMs } from '../../../domain/session';
 import type { Roster, RosterEntry, RosterState } from '../../../domain/team-roster';
 import { formatDuration } from '../../format';
+import { toAgentColor } from '../../kit/agent-avatar/agent-avatar';
 import { SidebarGroup } from '../../kit/sidebar-group/sidebar-group';
 import { SidebarItem } from '../../kit/sidebar-item/sidebar-item';
 import type { BadgeState } from '../../kit/state-badge/state-badge';
@@ -10,24 +11,24 @@ import styles from './team-roster.module.css';
 
 export type RosterFilter = 'active' | 'noSignal';
 
-type Group = 'running' | 'waiting' | 'no_signal' | 'done' | 'never_called';
+type Group = 'running' | 'waiting' | 'no_signal' | 'done';
 
 interface TeamRosterProps {
 	roster: Roster;
 	now: Date;
+	orchestratorName?: string | undefined;
 	lastEventAt?: string | undefined;
 	filter?: RosterFilter | null | undefined;
 	selectedAgent?: string | null | undefined;
 	onSelect?: ((callId: string) => void) | undefined;
 }
 
-const groups: readonly Group[] = ['running', 'waiting', 'no_signal', 'done', 'never_called'];
+const groups: readonly Group[] = ['running', 'waiting', 'no_signal', 'done'];
 
 const badges: Record<RosterState, BadgeState> = {
 	running: 'active',
 	no_signal: 'noSignal',
 	done: 'done',
-	never_called: 'neverCalled',
 };
 
 const filters: Record<RosterFilter, (entry: RosterEntry) => boolean> = {
@@ -40,18 +41,23 @@ function actionOf(
 	now: Date,
 	lastEventAt: string | undefined,
 ): string {
-	if (state === 'never_called' || !call) return texts.live.neverCalled;
 	if (state === 'running') return call.description ?? texts.live.running;
 	if (state === 'done') return texts.live.finishedIn(formatDuration(callDurationMs(call, now)));
 	const since: number = now.getTime() - Date.parse(lastEventAt ?? call.startedAt);
 	return texts.live.lastEventAgo(formatDuration(Math.max(0, since)));
 }
 
-function Orchestrator({ waitingFor }: { waitingFor: number }): React.JSX.Element {
+function Orchestrator({
+	name,
+	waitingFor,
+}: {
+	name: string;
+	waitingFor: number;
+}): React.JSX.Element {
 	return (
 		<SidebarItem
 			agentType={null}
-			name={texts.live.orchestrator}
+			name={name}
 			action={waitingFor > 0 ? texts.live.waitingFor(waitingFor) : texts.live.mainSession}
 			state={waitingFor > 0 ? 'idle' : undefined}
 			interactive={false}
@@ -62,6 +68,7 @@ function Orchestrator({ waitingFor }: { waitingFor: number }): React.JSX.Element
 export function TeamRoster({
 	roster,
 	now,
+	orchestratorName = texts.live.orchestrator,
 	lastEventAt,
 	filter,
 	selectedAgent,
@@ -78,6 +85,7 @@ export function TeamRoster({
 			<SidebarItem
 				key={entry.agentType}
 				agentType={entry.agentType}
+				color={toAgentColor(entry.color)}
 				name={entry.agentType}
 				action={
 					entry.lost && entry.state !== 'no_signal'
@@ -85,10 +93,9 @@ export function TeamRoster({
 						: action
 				}
 				state={badges[entry.state]}
-				interactive={call !== undefined}
 				selected={entry.agentType === selectedAgent}
-				data-call-id={call?.id}
-				onClick={() => (call ? onSelect?.(call.id) : undefined)}
+				data-call-id={call.id}
+				onClick={() => onSelect?.(call.id)}
 			/>
 		);
 	}
@@ -101,12 +108,12 @@ export function TeamRoster({
 			{filter && agents.length === 0 ? (
 				<p className={styles.empty}>{texts.live.noneInFilter}</p>
 			) : null}
-			{!filter && !waiting ? <Orchestrator waitingFor={0} /> : null}
+			{!filter && !waiting ? <Orchestrator name={orchestratorName} waitingFor={0} /> : null}
 			{groups.map((group: Group) => {
 				if (group === 'waiting') {
 					return waiting && !filter ? (
 						<SidebarGroup key={group} label={`${texts.live.groups.waiting} · 1`}>
-							<Orchestrator waitingFor={roster.waitingFor} />
+							<Orchestrator name={orchestratorName} waitingFor={roster.waitingFor} />
 						</SidebarGroup>
 					) : null;
 				}

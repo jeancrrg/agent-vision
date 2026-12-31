@@ -1,6 +1,7 @@
 # agent-vision: arquitetura
 
-> Versão 2.22 · 2026-12-15 · Status: **aprovado**
+> Versão 2.23 · 2026-12-30 · Status: **aprovado**
+> 2.23: configuração pela raiz do projeto, hooks em `.claude/settings.local.json` e dados em `agent-vision/` (§1, §2.1, §4.3, §4.7, §5, §6, §7); só testes unitários e de aceitação (§8).
 > 2.22: chamadas em paralelo empilhadas na aba Sequência, uma por linha e cada uma com a tag "em paralelo", como na prancha; substitui o "lado a lado" da 2.17 (§4.5, US-15, decisão do usuário). `parallelGroup` e o domínio não mudam.
 > 2.21: ADR-021 aceito (escrita das instruções do agente em `agents/`, §1.3, §4.10, §5.2, §7): *Salvar* ou `Ctrl+S` basta, sem diálogo de diff; CRLF regravado como CRLF. RNF04 e RN-14 ainda precisam de texto novo do usuário.
 > 2.20: telas e rotas conforme o design system definitivo (§4.5, §4.6): sem Histórico, detalhe de sessão e Diagnóstico; select Sessão com sessões em andamento e encerradas do dia (D6); tokens em `src/ui/tokens/`; escrita das instruções do agente em `agents/` (§1.3, §4.10, §5.2, §7), como proposta (ADR-021).
@@ -21,16 +22,17 @@
 Dois artefatos, sem servidor de aplicação:
 
 1. **Coletor**: script Node.js sem dependências, instalado pelo app dentro do projeto. O Claude Code o executa a cada hook e ele grava eventos em JSONL.
-2. **App web**: site estático (SPA) que lê somente a pasta `.claude` do projeto (ADR-017) pela File System Access API, reconstrói as sessões a partir dos eventos e mostra time, ao vivo (escritório virtual, árvore e sequência de chamadas) e histórico.
+2. **App web**: site estático (SPA) que acessa a pasta `agent-vision/` do projeto pela File System Access API (a raiz do projeto só para configurar e remover), reconstrói as sessões a partir dos eventos e mostra ao vivo (escritório virtual, árvore e sequência de chamadas) e histórico.
 
-O único canal entre os dois é a pasta `.claude` do projeto.
+O único canal entre os dois é a pasta `agent-vision/`, na raiz do projeto.
 
 ### 1.1 Contexto (C4 nível 1)
 ```mermaid
 flowchart LR
   dev([Dev orquestrador])
   cc[Claude Code]
-  fs[(Pasta .claude do projeto)]
+  fs[(Pasta agent-vision/ do projeto)]
+  cfg[(.claude/settings.local.json)]
   app[agent-vision<br/>app web]
   host[Hospedagem estática]
 
@@ -39,7 +41,8 @@ flowchart LR
   host -- entrega HTML/JS/CSS uma vez --> app
   cc -- executa hooks --> col[Coletor]
   col -- grava eventos --> fs
-  app -- lê agentes e eventos<br/>grava settings e coletor --> fs
+  app -- lê eventos<br/>grava o coletor --> fs
+  app -- configura e remove<br/>grava hooks e regra --> cfg
 ```
 
 ### 1.2 Contêineres (C4 nível 2)
@@ -49,22 +52,24 @@ flowchart LR
 | App web: thread principal | React 19, TypeScript, Zustand | Interface, navegação, assistente de instalação |
 | App web: worker de leitura | Web Worker, TypeScript | Leitura incremental, parsing, projeção de sessões e métricas |
 | Armazenamento do navegador | IndexedDB | Handles das pastas, preferências (ex.: nome do orquestrador), cache de projeções |
-| Pasta `.claude` do projeto | Sistema de arquivos | Agentes, `settings.json`, eventos (fonte de verdade do histórico) |
+| `agent-vision/` na raiz do projeto | Sistema de arquivos | Coletor e eventos (fonte de verdade do histórico) |
+| `.claude/settings.local.json` | Sistema de arquivos | Hooks e regra de proteção, alterados só ao configurar e remover |
 
 ### 1.3 Arquivos no projeto do usuário
-O app só tem acesso à pasta `.claude` (ADR-017).
+A raiz do projeto é pedida só para configurar e remover. Depois, o app guarda só o acesso a `agent-vision/`.
 ```
-<projeto>/.claude/                       # raiz do acesso do app
-├── agents/*.md                          # time (do usuário; leitura, e escrita só das instruções do agente aberto, ADR-021 aceito)
-├── settings.json                        # app acrescenta hooks (com confirmação)
-└── agent-vision/
-    ├── .gitignore                       # ignora os arquivos locais abaixo
-    ├── collector.mjs                    # coletor (versionado no git, opcional)
-    ├── settings.json.agent-vision.bak   # local
-    ├── collector-errors.log             # local
-    └── events/                          # local
+<projeto>/                       # acesso só ao configurar e remover
+├── .claude/
+│   └── settings.local.json      # app acrescenta hooks e a regra Edit(/agent-vision/**) em permissions.deny
+└── agent-vision/                # único acesso guardado
+    ├── .gitignore               # "*": nada da pasta vai para o git
+    ├── collector.mjs            # coletor
+    ├── settings.local.json.bak  # temporário: apagado depois da conferência
+    ├── collector-errors.log
+    └── events/
         └── <session_id>.jsonl
 ```
+O `.claude/settings.json` não é tocado.
 
 ## 2. Coletor
 
@@ -80,7 +85,7 @@ O app só tem acesso à pasta `.claude` (ADR-017).
 | `Stop` | `turn_stop` | Tokens do orquestrador até o momento |
 | `SessionEnd` | `session_end` | Motivo do fim |
 
-Comando registrado, sem shell (Fase 0, P-06): `"command": "node", "args": ["${CLAUDE_PROJECT_DIR}/.claude/agent-vision/collector.mjs", "<Hook>"]`, com `timeout: 5`. Validado no Windows; Linux pendente.
+Comando registrado, sem shell (Fase 0, P-06): `"command": "node", "args": ["${CLAUDE_PROJECT_DIR}/agent-vision/collector.mjs", "<Hook>"]`, com `timeout: 5`. Validado no Windows; Linux pendente.
 
 ### 2.2 Pipeline interno
 ```
@@ -139,7 +144,7 @@ O schema fica em `src/contract` (TypeScript + Zod para o app; JSON Schema gerado
 src/
 ├── domain/            # puro: entidades, projeção de sessões, métricas. Sem React, sem DOM, sem I/O
 ├── application/       # casos de uso; dependem só de domain/ e das portas
-│   ├── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.json)
+│   ├── install/       # instalar, atualizar e remover o monitoramento (mesclagem de settings.local.json)
 │   └── live/          # motor de leitura incremental (`createLiveReader`) e nomes do time; sem timer (ADR-019)
 ├── ports/             # interfaces: ProjectFolder (inclui createDirectory), FolderPicker, EventSource, LiveFeed, Storage, Clock
 ├── adapters/
@@ -164,11 +169,11 @@ Em `domain/`, os tipos da sessão ficam em `session.ts` e a reconstrução em `p
 
 Regra de dependência: `ui → application → domain`; `adapters` implementam `ports`; nada importa `ui` ou `adapters` de dentro de `domain`. Verificada por regra de lint (`eslint-plugin-boundaries`).
 
-A porta `LiveFeed` entrega à interface o time e as sessões já projetadas:
+A porta `LiveFeed` entrega à interface as sessões já projetadas:
 ```ts
 interface LiveSnapshot {
-	team: readonly string[];
 	sessions: readonly Session[];
+	skippedFiles: number;
 }
 
 type LiveUpdate = { status: 'ready'; snapshot: LiveSnapshot } | { status: 'error' };
@@ -298,14 +303,14 @@ interface RosterEntry {
 sequenceDiagram
   participant UI as UI (thread principal)
   participant W as Worker
-  participant FS as Pasta .claude
+  participant FS as Pasta agent-vision
   participant DB as IndexedDB
   UI->>W: abrir(projeto, handle)
   W->>DB: cache de projeções (por arquivo: tamanho + offset)
-  W->>FS: listar events/*.jsonl, agents/*.md
+  W->>FS: listar events/*.jsonl
   W->>FS: ler só os bytes após o offset salvo
   W->>W: parse, dedup por id, projetar sessões
-  W-->>UI: snapshot (time, sessões)
+  W-->>UI: snapshot (sessões)
   loop a cada 2 s com aba visível
     W->>FS: listar events/
     W->>FS: getFile() dos arquivos novos e ativos (inativos: a cada 10 s)
@@ -317,7 +322,6 @@ sequenceDiagram
 ```
 - O handle da pasta é transferido ao worker (é serializável).
 - Uma linha sem `\n` final fica guardada até a próxima leitura.
-- Agentes são relidos quando `lastModified` muda.
 - O cache invalida sozinho se o arquivo encolher (apagado ou truncado).
 - Arquivo ativo é o de sessão `active`; os demais são inativos (ADR-005).
 - "Sem sinal" e "inativa" dependem só do tempo: o ciclo reavalia o estado mesmo sem bytes novos, e o cache não congela estados.
@@ -367,63 +371,55 @@ interface FolderGrant {
 	readonly name: string;
 	readonly handle: unknown;
 	isSameFolder(other: FolderGrant): Promise<boolean>;
-	hasAccess(): Promise<boolean>;
-	requestAccess(): Promise<boolean>;
+	child(name: string): Promise<FolderGrant | null>;
+	hasAccess(mode: AccessMode): Promise<boolean>;
+	requestAccess(mode: AccessMode): Promise<boolean>;
 	isAvailable(): Promise<boolean>;
 	open(): ProjectFolder;
 }
 ```
-`handle` é opaco: serve só para persistir (e, depois, transferir ao worker). `hasAccess` e `requestAccess` referem-se a leitura e escrita: devolvem `false` se o acesso é negado e podem rejeitar com `FolderMissingError` se a pasta foi movida ou apagada (no `fs-access`, `NotFoundError` ou `TypeMismatchError`). `application/project-catalog.ts` reexporta o erro para a interface.
+`handle` é opaco: serve só para persistir (e, depois, transferir ao worker). `hasAccess` e `requestAccess` recebem o modo (`read` ou `readwrite`): devolvem `false` se o acesso é negado e podem rejeitar com `FolderMissingError` se a pasta foi movida ou apagada (no `fs-access`, `NotFoundError` ou `TypeMismatchError`). `application/project-catalog.ts` reexporta o erro para a interface.
 
-Adicionar (RF01, ADR-017), nesta ordem:
-1. `pick` abre o seletor só com leitura; cancelamento ou recusa devolve `null`.
-2. Nome diferente de `.claude`: recusa (`wrong_folder`), sem chamar `open` nem outro método.
-   - Pasta global (ADR-017): `open` e, na raiz, só `exists` de `.credentials.json`, `history.jsonl` e `projects`. Havendo qualquer um, recusa (`global_folder`), antes de consultar os projetos salvos, de `requestAccess` e de gravar. Nenhuma outra operação é feita na pasta. Erro em `exists` não aceita a pasta.
-3. Pasta já salva (`isSameFolder`, sobre `isSameEntry`):
-   - com acesso (`hasAccess`): devolve `existing` e abre o projeto salvo;
-   - sem acesso, ou com o handle salvo rejeitando com `FolderMissingError`: devolve `access_required` com `id`, `name` e `confirm`. A tela pede um clique de confirmação ("Liberar acesso"); `confirm` chama `requestAccess` como primeira operação assíncrona. Concedida: o handle recém-escolhido substitui o handle salvo daquele projeto, e os demais registros não mudam. Negada ou cancelada: nada muda.
-4. Pasta nova: o usuário informa o nome; no clique de confirmação, `requestAccess` pede a escrita, como primeira operação assíncrona. Negada ou cancelada: nada é salvo.
-5. Pasta nova: grava o registro `{ id, name, handle }`.
+Adicionar (RF01), nesta ordem:
+1. `pick` abre o seletor só com leitura; cancelamento devolve `cancelled`.
+2. A pasta escolhida deve ser a raiz do projeto. São recusadas: pasta global do Claude Code (`global_folder`: `.credentials.json` ou `history.jsonl` nela ou na sua `.claude/`, ou `projects/` na `.claude/`), a própria `.claude` (`claude_folder`) e a `agent-vision/` (`own_folder`).
+3. Itens que não são do site, ou com outro nome ou tipo, são recusados (`foreign_content`, §5).
+4. A tela mostra a prévia (§5). A escrita é pedida no clique em *Configurar*.
+5. Concluída a gravação, o registro guarda o nome, o handle de `agent-vision/`, a versão dos hooks e o coletor gravado.
 
 `application/project-catalog.ts` é o único acesso da interface aos projetos. Os registros ficam na chave `projects` da porta `Storage`, implementada em `adapters/indexeddb/`. O modo demonstração não usa catálogo, seletor nem IndexedDB. A validação de caminho relativo (RNF31) fica em `domain/` e é usada por `fs-access` e `fs-memory`.
 
-Nas recusas (`wrong_folder` e `global_folder`), o navegador já concedeu a leitura da pasta antes da conferência; o app não lê o conteúdo nem guarda o handle. `ProjectFolder.exists(path)` responde se há uma entrada, arquivo ou pasta, naquele caminho, sem abrir o arquivo nem listar a pasta.
+Nas recusas, o navegador já concedeu a leitura da pasta antes da conferência; o app não guarda o handle.
 
 Reabrir (RF02, US-02):
 ```ts
 type OpenResult =
 	| { status: 'ready'; project: OpenedProject }
 	| { status: 'access_required'; reauthorization: ProjectReauthorization }
-	| { status: 'folder_missing'; name: string }
+	| { status: 'setup_required'; reason: SetupReason; name: string; target: SetupProject }
+	| { status: 'folder_missing'; name: string; target: SetupProject }
 	| { status: 'not_found' };
 
-type RelinkResult =
-	| { status: 'selected'; reauthorization: ProjectReauthorization }
-	| { status: 'wrong_folder'; folderName: string }
-	| { status: 'global_folder' }
-	| { status: 'other_project'; name: string }
-	| { status: 'cancelled' };
-
 interface ProjectCatalog {
-	list(): Promise<ProjectEntry[]>;
-	pick(): Promise<PickResult>;
+	list(): Promise<ListedProject[]>;
+	pickRoot(target?: SetupProject | null): Promise<PickRootResult>;
 	open(id: string): Promise<OpenResult>;
-	relink(id: string): Promise<RelinkResult>;
+	updateCollector(id: string): Promise<CollectorUpdateResult>;
 	remove(id: string): Promise<void>;
 	lastOpened(): Promise<string | null>;
 	markOpened(id: string): Promise<void>;
 }
 ```
-- `open` confere, nesta ordem: registro (`not_found`), `hasAccess` (`access_required`) e `isAvailable` (`folder_missing`). `open` não muda o último projeto, porque os cartões da lista também o chamam.
+- `open` confere o registro (`not_found`), o acesso (`access_required`) e se `agent-vision/` existe (`folder_missing`); projeto não configurado devolve `setup_required`. `open` não muda o último projeto, porque os cartões da lista também o chamam.
 - `FolderMissingError` em `hasAccess` faz `open` devolver `folder_missing`. Se for `requestAccess` que rejeita, no clique em "Reautorizar", o catálogo guarda o id em memória (não persiste), `confirm` repassa o erro e a tela reabre o projeto: `open` devolve `folder_missing`, mesmo que `hasAccess` responda `false`, e a tela mostra pasta não encontrada. Um `confirm` concedido esquece o id.
 - `reauthorization.confirm` chama `requestAccess` como primeira operação assíncrona do clique; o handle já foi restaurado por `open`.
-- `isAvailable` avança uma única entrada na raiz da `.claude` e descarta o resultado, sem guardar nomes. `NotFoundError` ou `TypeMismatchError` significa pasta movida ou apagada; uma `.claude` vazia ou sem `agents/` continua disponível.
-- `relink` chama `pick` como primeira operação assíncrona do clique e aplica as mesmas recusas da adição. Pasta de outro projeto salvo devolve `other_project`. Em `selected`, `confirm` pede a escrita e substitui o handle daquele registro, mantendo `id` e nome. O navegador não permite provar que é o mesmo repositório; vale a escolha do usuário.
+- `isAvailable` avança uma única entrada em `agent-vision/` e descarta o resultado, sem guardar nomes. `NotFoundError` ou `TypeMismatchError` significa pasta movida ou apagada.
+- `pickRoot` com um projeto informado configura ou remove aquele projeto. Raiz de outro projeto salvo devolve `other_project`. O navegador não permite provar que é o mesmo repositório.
 - `remove` apaga o registro e, se for o caso, o último projeto, sem acessar a pasta. A tela confirma antes e avisa que nenhum arquivo é apagado.
 - `markOpened` grava a chave `lastProject` na porta `Storage`, só para id salvo. Quem chama é a porta de entrada das rotas `/p/:id` (§4.5). `lastOpened` devolve `null` se o id não está mais na lista.
 - O redirecionamento acontece uma vez por carga do app, em `main.tsx`, antes de montar o roteador, e só quando o endereço é a raiz (`''`, `#` ou `#/`): `history.replaceState` para o último projeto. Voltar à lista dentro do app não redireciona. Falha na leitura abre a lista.
 
-As rotas `/p/:id` passam por um componente comum (`ui/screens/project-gate/`), que abre o projeto, mostra carregando, "Acesso expirado" com "Reautorizar", pasta não encontrada com "Escolher a pasta de novo" e "Remover projeto", ou projeto inexistente, e só então monta a tela, entregando o `OpenedProject` pelo contexto do roteador. O cartão da lista mostra o mesmo estado em texto, sem botões próprios.
+As rotas `/p/:id` passam por um componente comum (`ui/screens/project-gate/`), que abre o projeto, mostra carregando, "Acesso expirado" com "Reautorizar", projeto não configurado, pasta não encontrada ou projeto inexistente, e só então monta a tela, entregando o `OpenedProject` pelo contexto do roteador. O cartão da lista mostra o mesmo estado em texto, sem botões próprios.
 
 ### 4.8 Leitura de texto
 Regravar um arquivo lido com substituição de bytes inválidos o corrompe. Por isso, em `ProjectFolder`:
@@ -471,76 +467,77 @@ A tela Time lê e grava o `.md` do agente aberto por uma porta própria, `AgentI
 sequenceDiagram
   participant U as Usuário
   participant A as App
-  participant FS as Pasta
-  U->>A: Instalar monitoramento
-  A->>FS: ler settings.json (pode não existir)
+  participant FS as Raiz do projeto
+  U->>A: escolher a raiz
+  A->>FS: ler .claude/settings.local.json (pode não existir) e agent-vision/
   A->>A: calcular mesclagem (só acrescenta, RN-09)
-  A-->>U: prévia: diff do settings.json, arquivos novos
-  U->>A: confirmar
-  A->>FS: reler settings.json; se mudou, cancela e refaz a prévia
-  A->>FS: grava agent-vision/ (backup, collector.mjs, events/, .gitignore) e, por último, settings.json
-  A-->>U: instalado; próxima sessão do Claude Code já é registrada
+  A-->>U: prévia: linhas e arquivos
+  U->>A: Configurar
+  A->>FS: reler; se mudou, não grava e refaz a prévia
+  A->>FS: agent-vision/.gitignore e collector.mjs
+  A->>FS: cópia, settings.local.json, conferência, apaga a cópia
+  A-->>U: configurado; vale para sessões novas do Claude Code
 ```
-Atualizar (RF12) e desinstalar (RF13) seguem o mesmo caminho, com prévia e confirmação. Na remoção o `settings.json` é gravado primeiro, para nenhum hook apontar para um coletor apagado.
+Remover (RF13) segue o mesmo caminho: escolha da raiz, prévia e confirmação. O `settings.local.json` é gravado antes de apagar o coletor, para nenhum hook apontar para um arquivo apagado. Atualizar só o coletor (RF12) não pede a raiz: usa a pasta `agent-vision/` guardada.
 
 ### 5.1 Casos de uso
-`application/install/` expõe uma fábrica que recebe a pasta e o conteúdo do coletor:
+`application/install/` expõe:
 ```ts
-createMonitoringInstaller(folder: ProjectFolder, collector: string): MonitoringInstaller
+pickProjectRoot(dependencies, project?): Promise<PickRootResult>
 
-interface MonitoringInstaller {
-	describe(): Promise<MonitoringState>;
-	planInstall(): Promise<PlanResult>;
-	planRemoval(options: { deleteHistory: boolean }): Promise<PlanResult>;
-	apply(plan: ChangePlan, options: { gitignoreLines: string[] }): Promise<ApplyResult>;
+interface ProjectSetup {
+	planInstall(): Promise<SetupPlanResult>;
+	planRemoval(options: { deleteHistory: boolean }): Promise<SetupPlanResult>;
+	apply(name: string): Promise<ApplyResult>;
+	release(): void;
 }
 ```
-`planInstall` serve para instalar e atualizar. `apply` relê o `settings.json` e devolve `settings_changed`, com nova prévia, se ele difere do lido na prévia (RNF14).
+`pickProjectRoot` devolve o `ProjectSetup` quando aceita a pasta (`selected`). `planInstall` serve para configurar e reconfigurar. `apply` aplica a última prévia e devolve `settings_changed`, com nova prévia, se `settings.local.json`, `collector.mjs` ou `.gitignore` mudaram desde a prévia (RNF14). `release` solta o acesso à raiz.
 
-Arquivo que não é UTF-8 (§4.8):
-- `settings.json`: `describe` devolve o problema `{ kind: 'invalid_encoding' }`; `planInstall` e `planRemoval` devolvem `{ status: 'invalid_encoding' }`; nada é gravado. Se deixar de ser UTF-8 depois da prévia, `apply` o trata como mudado: não o grava e devolve `settings_changed` com esse resultado.
-- `agent-vision/.gitignore`: fica como está; o plano não o inclui nem sugere linhas. Não bloqueia.
-- `agent-vision/collector.mjs`: é arquivo do app; conta como coletor sem versão legível e é regravado.
-
-O BOM do `settings.json` permanece no arquivo editado e no backup. Arquivo só com BOM conta como vazio, e o conteúdo novo mantém o BOM.
+`settings.local.json` que não é UTF-8 devolve `invalid_encoding`; JSON inválido ou formato inesperado, `invalid_settings` com a linha. Nos dois casos nada é gravado. O BOM do arquivo é mantido.
 
 ### 5.2 Escrita
-- Só um serviço (`application/install/`) chama os métodos de escrita da porta (RNF04), com lista exata:
-  - gravar: `settings.json`, `agent-vision/collector.mjs`, `agent-vision/.gitignore`, `agent-vision/settings.json.agent-vision.bak`;
-  - criar pasta: `agent-vision/events`;
-  - remover: `agent-vision/collector.mjs`, `agent-vision/events`, `agent-vision/collector-errors.log` e `agent-vision` somente se vazia.
-- O `settings.json` é editado como texto: entradas próprias inseridas no início de cada objeto ou lista e removidas pelo seu trecho, sem reformatar o restante (RN-09). O leitor de JSON com posições e o diff de linhas são próprios, sem dependência.
-- Entrada própria: `command` ou `args` contém `.claude/agent-vision/collector.mjs` (RN-09). Uma entrada própria fora do formato registrado é substituída ao instalar, e a prévia mostra a linha removida.
+- Lista exata de escrita de `application/install/` (RNF04):
+  - gravar: `.claude/settings.local.json`, `agent-vision/.gitignore`, `agent-vision/collector.mjs`, `agent-vision/settings.local.json.bak`;
+  - remover: a cópia, o `collector.mjs`, os arquivos de evento, o log de erros, o `.gitignore`, `events/` e `agent-vision/` (pastas só se vazias).
+- A atualização do coletor (`application/project-catalog.ts`) grava só `agent-vision/collector.mjs`.
+- O `settings.local.json` é editado como texto: entradas próprias inseridas no início de cada objeto ou lista e removidas pelo seu trecho, sem reformatar o restante (RN-09). O leitor de JSON com posições é próprio, sem dependência.
+- Entrada própria: `command` ou um item de `args` é igual a `${CLAUDE_PROJECT_DIR}/agent-vision/collector.mjs` (RN-09). Uma entrada própria fora do formato registrado é substituída ao configurar, e a prévia mostra a linha removida.
+- Arquivo alheio nunca é apagado.
 
 - ADR-021 (aceito): um segundo serviço, `application/agents/`, grava somente `agents/<nome>.md` do agente aberto, por ação explícita (§4.10). Cada serviço tem a sua lista exata; o instalador não grava em `agents/`.
 
 ### 5.3 Coletor no app e versão
-- `main.tsx` importa `generated/collector.mjs?raw` e entrega o texto ao instalador. É só uma cadeia no bundle: sem requisição e sem mudança na CSP. `build:collector` precede `dev` e `build`.
-- A versão instalada vem da primeira linha do arquivo (`// agent-vision collector X.Y.Z`) e é comparada com `COLLECTOR_VERSION`. Toda mudança no coletor incrementa essa constante.
+- `main.tsx` importa `generated/collector.mjs?raw` e entrega o texto ao catálogo. É só uma cadeia no bundle: sem requisição e sem mudança na CSP. `build:collector` precede `dev` e `build`.
+- A versão do coletor vem da primeira linha do arquivo (`// agent-vision collector X.Y.Z`). Toda mudança no coletor incrementa `COLLECTOR_VERSION`.
 
 ### 5.4 Estado (RF10)
+O estado vem do registro salvo e do `collector.mjs`; o app não relê o `settings.local.json` fora da configuração e da remoção.
+
 | Estado | Condição, nesta ordem |
 |---|---|
-| Com problema | `settings.json` que não é UTF-8 |
-| Com problema | `settings.json` inválido |
-| Não instalado | nenhum hook próprio |
-| Desatualizado | versão instalada menor que a do app |
-| Com problema | falta algum hook, `collector.mjs` ausente ou sem versão legível |
-| Instalado | demais casos |
-
-Critérios de "Com problema" aprovados pelo usuário em 2026-12-11.
+| Não configurado | configuração removida com o histórico mantido |
+| Recarregue a página | projeto configurado por uma versão mais nova do site |
+| Coletor ausente | `collector.mjs` não existe |
+| Coletor alterado | conteúdo difere do que o site gravou e do atual |
+| Coletor desatualizado | conteúdo difere do coletor atual |
+| Hooks desatualizados | versão dos hooks menor que a do site |
+| Configurado | demais casos |
 
 ### 5.5 Remoção
-Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 também na remoção) e o `.gitignore` ficam. Apagar o histórico remove `events/` e `collector-errors.log`. Também ficam um `settings.json` com `{}`, quando ele não existia antes; já um `"hooks": {}` que existia vazio é removido. Aprovado pelo usuário em 2026-12-11.
+- Sempre saem os hooks próprios, a regra `Edit(/agent-vision/**)`, o `collector.mjs` e a cópia.
+- Com o histórico mantido (padrão), ficam `events/`, o log e o `.gitignore`.
+- Apagando o histórico, saem os eventos e o log. O `.gitignore` e a pasta só saem se não sobrar arquivo alheio.
+- A remoção é recusada se houver uma cópia diferente do `settings.local.json` atual, um item cujo nome difira do nome do site só em maiúsculas, ou `.gitignore` ou cópia com outro tipo.
 
 ## 6. Tratamento de erros
 | Situação | Comportamento |
 |---|---|
 | Permissão da pasta perdida | "Acesso expirado" e "Reautorizar" com um clique (§4.7); leitura pausada |
 | Pasta movida ou apagada | Aviso com "Escolher a pasta de novo" e "Remover projeto"; se só for percebido ao clicar em "Reautorizar", o clique leva a esse aviso (§4.7) |
-| `settings.json` com JSON inválido ou formato inesperado em `hooks` | Instalação e remoção bloqueadas com o erro e a linha; nada é gravado |
-| `settings.json` que não é UTF-8 | Instalação e remoção bloqueadas com mensagem própria; nada é gravado; "Verificar de novo" |
-| Pasta `.claude` global escolhida | Recusada com mensagem própria; nada é salvo (§4.7) |
+| `settings.local.json` com JSON inválido ou formato inesperado em `hooks` ou `permissions` | Configuração e remoção bloqueadas com o erro e a linha; nada é gravado |
+| `settings.local.json` que não é UTF-8 | Configuração e remoção bloqueadas com mensagem própria; nada é gravado; "Tentar de novo" |
+| Pasta global, `.claude` ou `agent-vision/` escolhida como raiz | Recusada com mensagem própria; nada é salvo (§4.7) |
 | Linha de evento inválida | Descartada e contada no diagnóstico |
 | Evento de versão desconhecida | Ignorado; aviso para atualizar o app (RN-11) |
 | Coletor desatualizado | Estado "desatualizado" com botão de atualizar |
@@ -548,7 +545,7 @@ Sempre saem os hooks próprios e o `collector.mjs`. O backup (exigido por RNF14 
 
 ## 7. Segurança
 - CSP via `<meta>` (e via cabeçalho, se a hospedagem permitir): `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'`.
-- O acesso concedido pelo navegador é só à pasta `.claude`; os caminhos das portas são relativos a ela, e `..` ou caminho absoluto são recusados (ADR-017, RNF31).
+- O acesso guardado é só à pasta `agent-vision/`; a raiz é pedida só para configurar e remover. Os caminhos das portas são relativos à pasta aberta, e `..` ou caminho absoluto são recusados (RNF31).
 - Toda escrita passa por um serviço com lista de caminhos permitidos (RNF04): `application/install/` e `application/agents/` (ADR-021, aceito; só o `.md` do agente aberto, por *Salvar* ou `Ctrl+S`).
 - Conteúdo lido dos arquivos é sempre exibido como texto (sem `dangerouslySetInnerHTML`; instruções em Markdown renderizadas com sanitização).
 
@@ -563,10 +560,9 @@ agent-vision/
 │   ├── ui/ · application/ · domain/ · ports/ · adapters/ · main.tsx   # camadas de §4.1
 │   ├── contract/                 # tipos, schemas Zod e JSON Schema dos eventos
 │   └── collector/                # fonte do coletor + testes; o build gera collector.mjs
-├── e2e/                          # testes Playwright (jornadas das histórias) e axe
 ├── fixtures/                     # eventos e agentes de exemplo, sintéticos e anonimizados
 ├── csp.ts · vercel.json          # CSP do build e cabeçalhos (ADR-015)
-├── vite.config.ts · vitest.config.ts · playwright.config.ts · eslint.config.js
+├── vite.config.ts · vitest.config.ts · eslint.config.js
 ├── tsconfig.json · tsconfig.node.json
 ├── docs/
 │   ├── refinements/              # requisitos, arquitetura, plano, relatório do spike

@@ -3,144 +3,148 @@ import {
 	createMemoryProjectFolder,
 	type MemoryProjectFolder,
 } from '../adapters/fs-memory/memory-project-folder';
-import { FolderMissingError, type FolderGrant, type FolderPicker } from '../ports/folder-picker';
+import {
+	FolderMissingError,
+	type AccessMode,
+	type FolderGrant,
+	type FolderPicker,
+} from '../ports/folder-picker';
 import type { LiveFeed } from '../ports/live-feed';
 import type { ProjectFolder } from '../ports/project-folder';
 import type { Storage } from '../ports/storage';
-import type { ChangePlan, PlanResult } from './install/types';
+import { HOOKS_VERSION } from './install/hooks';
 import {
 	createProjectCatalog,
-	type AddResult,
+	type ApplyResult,
+	type CollectorUpdateResult,
+	type ListedProject,
 	type OpenedProject,
 	type OpenResult,
-	type PickResult,
+	type PickRootResult,
 	type ProjectCatalog,
 	type ProjectReauthorization,
-	type ProjectSelection,
-	type RelinkResult,
+	type ProjectSetup,
+	type SetupProject,
 } from './project-catalog';
 
-const COLLECTOR: string = '// agent-vision collector 1.0.0\n';
+const COLLECTOR: string = '// agent-vision collector 1.1.0\n';
+const OLD_COLLECTOR: string = '// agent-vision collector 1.0.0\n';
+const SCRIPT: string = 'agent-vision/collector.mjs';
+const SETTINGS: string = '.claude/settings.local.json';
+const EVENT: string = 'agent-vision/events/s1.jsonl';
+const DATA: string = 'agent-vision';
 
-interface FakeFolder {
+interface Root {
 	key: string;
 	name: string;
-	folder: MemoryProjectFolder;
+	disk: MemoryProjectFolder;
 	granted: boolean;
 	allows: boolean;
 	available: boolean;
 	queryError: Error | null;
 	requestError: Error | null;
 	availabilityError: Error | null;
-	availabilityChecks: number;
-	accessRequests: number;
-	opens: number;
-	comparisons: number;
+	writeError: Error | null;
+	tampered: string | null;
+	onRequest: () => void;
+	requests: string[];
+	opens: string[];
 	writes: string[];
-	operations: string[];
 }
 
 interface Handle {
-	fake: FakeFolder;
+	root: Root;
+	path: string;
+}
+
+interface StoredRecord {
+	id: string;
+	name: string;
+	handle: Handle | null;
+	hooksVersion: number | null;
+	collector: { version: string; content: string } | null;
+	setup?: string;
 }
 
 let serial: number = 0;
 
-function fakeFolder(
-	files: Record<string, string> = { 'agents/alpha.md': 'a' },
-	name: string = '.claude',
-): FakeFolder {
+function createRoot(files: Record<string, string> = {}, name: string = 'loja'): Root {
 	serial += 1;
 	return {
-		key: `pasta-${serial}`,
+		key: `root-${serial}`,
 		name,
-		folder: createMemoryProjectFolder(name === '' ? 'vazio' : name, files),
-		granted: false,
+		disk: createMemoryProjectFolder(name, files),
+		granted: true,
 		allows: true,
 		available: true,
 		queryError: null,
 		requestError: null,
 		availabilityError: null,
-		availabilityChecks: 0,
-		accessRequests: 0,
-		opens: 0,
-		comparisons: 0,
+		writeError: null,
+		tampered: null,
+		onRequest: (): void => undefined,
+		requests: [],
+		opens: [],
 		writes: [],
-		operations: [],
 	};
 }
 
-function recording(fake: FakeFolder): ProjectFolder {
-	const folder: MemoryProjectFolder = fake.folder;
-	const note = (operation: string, path: string): void => {
-		fake.operations.push(`${operation} ${path}`);
-	};
+function viewOf(root: Root, base: string): ProjectFolder {
+	const { disk }: Root = root;
+	const full = (path: string): string =>
+		base === '' ? path : path === '' ? base : `${base}/${path}`;
 	return {
-		...folder,
-		list: (path: string) => {
-			note('list', path);
-			return folder.list(path);
-		},
-		exists: (path: string) => {
-			note('exists', path);
-			return folder.exists(path);
-		},
-		stat: (path: string) => {
-			note('stat', path);
-			return folder.stat(path);
-		},
-		readText: (path: string) => {
-			note('readText', path);
-			return folder.readText(path);
-		},
-		readBytes: (path: string, offset: number) => {
-			note('readBytes', path);
-			return folder.readBytes(path, offset);
-		},
+		name: base === '' ? root.name : base,
+		list: (path: string) => disk.list(full(path)),
+		listExisting: (path: string) => disk.listExisting(full(path)),
+		exists: (path: string) => disk.exists(full(path)),
+		entryKind: (path: string) => disk.entryKind(full(path)),
+		stat: (path: string) => disk.stat(full(path)),
+		readText: (path: string) => disk.readText(full(path)),
+		readBytes: (path: string, offset: number) => disk.readBytes(full(path), offset),
 		writeText: (path: string, content: string) => {
-			note('writeText', path);
-			fake.writes.push(path);
-			return folder.writeText(path, content);
+			if (root.writeError) return Promise.reject(root.writeError);
+			root.writes.push(full(path));
+			return disk.writeText(full(path), root.tampered ?? content);
 		},
-		createDirectory: (path: string) => {
-			note('createDirectory', path);
-			fake.writes.push(path);
-			return folder.createDirectory(path);
+		replaceText: (path: string, expected: string | null, content: string) => {
+			root.writes.push(full(path));
+			return disk.replaceText(full(path), expected, content);
 		},
-		remove: (path: string) => {
-			note('remove', path);
-			fake.writes.push(path);
-			return folder.remove(path);
-		},
+		createDirectory: (path: string) => disk.createDirectory(full(path)),
+		remove: (path: string) => disk.remove(full(path)),
 	};
 }
 
 function grantOf(handle: Handle): FolderGrant {
-	const { fake }: Handle = handle;
+	const { root, path }: Handle = handle;
 	return {
-		name: fake.name,
+		name: path === '' ? root.name : path,
 		handle,
 		isSameFolder: (other: FolderGrant) => {
-			fake.comparisons += 1;
-			return Promise.resolve((other.handle as Handle).fake.key === fake.key);
+			const target: Handle = other.handle as Handle;
+			return Promise.resolve(target.root.key === root.key && target.path === path);
 		},
 		hasAccess: () =>
-			fake.queryError ? Promise.reject(fake.queryError) : Promise.resolve(fake.granted),
-		isAvailable: () => {
-			fake.availabilityChecks += 1;
-			return fake.availabilityError
-				? Promise.reject(fake.availabilityError)
-				: Promise.resolve(fake.available);
+			root.queryError ? Promise.reject(root.queryError) : Promise.resolve(root.granted),
+		isAvailable: () =>
+			root.availabilityError
+				? Promise.reject(root.availabilityError)
+				: Promise.resolve(root.available),
+		requestAccess: (mode: AccessMode) => {
+			root.requests.push(`${path}:${mode}`);
+			root.onRequest();
+			if (root.requestError) return Promise.reject(root.requestError);
+			root.granted = root.allows;
+			return Promise.resolve(root.allows);
 		},
-		requestAccess: () => {
-			fake.accessRequests += 1;
-			if (fake.requestError) return Promise.reject(fake.requestError);
-			fake.granted = fake.allows;
-			return Promise.resolve(fake.allows);
-		},
+		child: async (name: string): Promise<FolderGrant | null> =>
+			(await viewOf(root, path).entryKind(name)) === 'directory'
+				? grantOf({ root, path: name })
+				: null,
 		open: () => {
-			fake.opens += 1;
-			return recording(fake);
+			root.opens.push(path);
+			return viewOf(root, path);
 		},
 	};
 }
@@ -150,10 +154,9 @@ interface Harness {
 	values: Map<string, unknown>;
 	get: Mock<(key: string) => Promise<unknown>>;
 	set: Mock<(key: string, value: unknown) => Promise<void>>;
-	remove: Mock<(key: string) => Promise<void>>;
 	pick: Mock<FolderPicker['pick']>;
-	choose(fake: FakeFolder | null): void;
-	handles: Handle[];
+	choose(root: Root | null): void;
+	reload(): ProjectCatalog;
 }
 
 function harness(initial?: unknown, createLiveFeed?: (grant: FolderGrant) => LiveFeed): Harness {
@@ -164,65 +167,97 @@ function harness(initial?: unknown, createLiveFeed?: (grant: FolderGrant) => Liv
 		values.set(key, value);
 		return Promise.resolve();
 	});
-	const remove: Harness['remove'] = vi.fn((key: string) => {
-		values.delete(key);
-		return Promise.resolve();
-	});
-	const storage: Storage = { get, set, delete: remove };
-	const handles: Handle[] = [];
-	let next: FakeFolder | null = null;
-	const pick: Harness['pick'] = vi.fn<FolderPicker['pick']>(() => {
-		if (!next) return Promise.resolve(null);
-		const handle: Handle = { fake: next };
-		handles.push(handle);
-		return Promise.resolve(grantOf(handle));
-	});
+	const storage: Storage = {
+		get,
+		set,
+		delete: (key: string) => {
+			values.delete(key);
+			return Promise.resolve();
+		},
+	};
+	let next: Root | null = null;
+	const pick: Harness['pick'] = vi.fn<FolderPicker['pick']>(() =>
+		Promise.resolve(next ? grantOf({ root: next, path: '' }) : null),
+	);
 	const picker: FolderPicker = {
 		pick,
 		restore: (handle: unknown) =>
-			typeof handle === 'object' && handle !== null && 'fake' in handle
+			typeof handle === 'object' && handle !== null && 'root' in handle
 				? grantOf(handle as Handle)
 				: null,
 	};
+	const reload = (): ProjectCatalog =>
+		createProjectCatalog({ picker, storage, collector: COLLECTOR, createLiveFeed });
 	return {
-		catalog: createProjectCatalog({ picker, storage, collector: COLLECTOR, createLiveFeed }),
+		catalog: reload(),
 		values,
 		get,
 		set,
-		remove,
 		pick,
-		handles,
-		choose: (fake: FakeFolder | null) => {
-			next = fake;
+		reload,
+		choose: (root: Root | null) => {
+			next = root;
 		},
 	};
 }
 
-const MARKER_CHECKS: string[] = [
-	'exists .credentials.json',
-	'exists history.jsonl',
-	'exists projects',
-];
+const records = ({ values }: Harness): StoredRecord[] => values.get('projects') as StoredRecord[];
 
-async function select({ catalog }: Harness): Promise<ProjectSelection> {
-	const result: PickResult = await catalog.pick();
+async function setupOf(
+	context: Harness,
+	root: Root,
+	target: SetupProject | null = null,
+): Promise<ProjectSetup> {
+	context.choose(root);
+	const result: PickRootResult = await context.catalog.pickRoot(target);
 	if (result.status !== 'selected') throw new Error(`esperado selected, veio ${result.status}`);
-	return result.selection;
+	return result.setup;
 }
 
-async function addProject(context: Harness, fake: FakeFolder, name: string): Promise<string> {
-	context.choose(fake);
-	const result: AddResult = await (await select(context)).add(name);
-	if (result.status !== 'added') throw new Error('não adicionado');
-	return result.id;
+async function configure(
+	context: Harness,
+	root: Root,
+	name: string = 'loja',
+	target: SetupProject | null = null,
+): Promise<string> {
+	const setup: ProjectSetup = await setupOf(context, root, target);
+	await setup.planInstall();
+	const result: ApplyResult = await setup.apply(name);
+	if (result.status !== 'applied') throw new Error(`não aplicado: ${result.status}`);
+	const again: ProjectSetup = await setupOf(context, root);
+	return again.project!.id;
 }
 
-async function reauthorizationOf({ catalog }: Harness): Promise<ProjectReauthorization> {
-	const result: PickResult = await catalog.pick();
-	if (result.status !== 'access_required') {
-		throw new Error(`esperado access_required, veio ${result.status}`);
-	}
-	return result.reauthorization;
+async function unconfigure(
+	context: Harness,
+	root: Root,
+	id: string,
+	deleteHistory: boolean,
+): Promise<ApplyResult> {
+	const [listed]: ListedProject[] = (await context.catalog.list()).filter(
+		(project: ListedProject) => project.id === id,
+	);
+	const setup: ProjectSetup = await setupOf(context, root, listed!.target);
+	await setup.planRemoval({ deleteHistory });
+	return setup.apply(listed!.name);
+}
+
+interface Configured {
+	context: Harness;
+	root: Root;
+	id: string;
+}
+
+async function configured(createLiveFeed?: (grant: FolderGrant) => LiveFeed): Promise<Configured> {
+	const context: Harness = harness(undefined, createLiveFeed);
+	const root: Root = createRoot();
+	const id: string = await configure(context, root);
+	root.requests = [];
+	root.opens = [];
+	root.writes = [];
+	context.set.mockClear();
+	context.pick.mockClear();
+	return { context, root, id };
 }
 
 async function openReady(catalog: ProjectCatalog, id: string): Promise<OpenedProject> {
@@ -231,189 +266,27 @@ async function openReady(catalog: ProjectCatalog, id: string): Promise<OpenedPro
 	return result.project;
 }
 
-describe('createProjectCatalog', () => {
+async function reauthorizationOf(
+	catalog: ProjectCatalog,
+	id: string,
+): Promise<ProjectReauthorization> {
+	const result: OpenResult = await catalog.open(id);
+	if (result.status !== 'access_required') {
+		throw new Error(`esperado access_required, veio ${result.status}`);
+	}
+	return result.reauthorization;
+}
+
+function change(context: Harness, changes: Partial<StoredRecord>): void {
+	context.values.set(
+		'projects',
+		records(context).map((record: StoredRecord) => ({ ...record, ...changes })),
+	);
+}
+
+describe('createProjectCatalog list', () => {
 	it('should list nothing when no project was saved', async () => {
 		await expect(harness().catalog.list()).resolves.toEqual([]);
-	});
-
-	it('should save the project with the given name only after access is confirmed', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder({ 'agents/a.md': '', 'agents/b.md': '' });
-		context.choose(fake);
-
-		const selection: ProjectSelection = await select(context);
-
-		expect(fake.accessRequests).toBe(0);
-		expect(fake.operations).toEqual(MARKER_CHECKS);
-		expect(context.set).not.toHaveBeenCalled();
-
-		const result: AddResult = await selection.add('loja');
-
-		expect(result).toMatchObject({ status: 'added', agentCount: 2 });
-		expect(fake.accessRequests).toBe(1);
-		const id: string = (result as { id: string }).id;
-		await expect(context.catalog.list()).resolves.toEqual([{ id, name: 'loja' }]);
-		expect(context.values.get('projects')).toEqual([
-			{ id, name: 'loja', handle: context.handles[0] },
-		]);
-		expect(fake.writes).toEqual([]);
-	});
-
-	it('should request access before any other asynchronous work when confirming', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		context.choose(fake);
-		const selection: ProjectSelection = await select(context);
-
-		const pending: Promise<AddResult> = selection.add('loja');
-
-		expect(fake.accessRequests).toBe(1);
-		await pending;
-	});
-
-	it('should save nothing and read nothing when access is denied', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		fake.allows = false;
-		context.choose(fake);
-
-		const result: AddResult = await (await select(context)).add('loja');
-
-		expect(result).toEqual({ status: 'cancelled' });
-		expect(context.set).not.toHaveBeenCalled();
-		expect(fake.operations).toEqual(MARKER_CHECKS);
-		await expect(context.catalog.list()).resolves.toEqual([]);
-	});
-
-	it('should report cancellation and save nothing when the picker is dismissed', async () => {
-		const context: Harness = harness();
-
-		await expect(context.catalog.pick()).resolves.toEqual({ status: 'cancelled' });
-
-		expect(context.get).not.toHaveBeenCalled();
-		expect(context.set).not.toHaveBeenCalled();
-	});
-
-	it.each(['meu-projeto', '.Claude', 'claude', '.claude-backup', 'agents', ''])(
-		'should refuse the folder "%s" without calling anything on it',
-		async (name: string) => {
-			const context: Harness = harness();
-			const fake: FakeFolder = fakeFolder({ 'agents/a.md': '' }, name);
-			context.choose(fake);
-
-			await expect(context.catalog.pick()).resolves.toEqual({
-				status: 'wrong_folder',
-				folderName: name,
-			});
-
-			expect([fake.accessRequests, fake.opens, fake.comparisons]).toEqual([0, 0, 0]);
-			expect(context.get).not.toHaveBeenCalled();
-			expect(context.set).not.toHaveBeenCalled();
-		},
-	);
-
-	it('should add a project with zero agents when there is no agents folder', async () => {
-		const context: Harness = harness();
-		context.choose(fakeFolder({ 'settings.json': '{}' }));
-
-		const result: AddResult = await (await select(context)).add('vazio');
-
-		expect(result).toMatchObject({ status: 'added', agentCount: 0 });
-		await expect(context.catalog.list()).resolves.toHaveLength(1);
-	});
-
-	it('should point to the existing project without duplicating when it has access', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		const id: string = await addProject(context, fake, 'loja');
-		context.set.mockClear();
-
-		await expect(context.catalog.pick()).resolves.toEqual({ status: 'existing', id });
-
-		expect(context.set).not.toHaveBeenCalled();
-		await expect(context.catalog.list()).resolves.toEqual([{ id, name: 'loja' }]);
-	});
-
-	it('should find the right project among several .claude folders', async () => {
-		const context: Harness = harness();
-		const first: FakeFolder = fakeFolder();
-		const second: FakeFolder = fakeFolder();
-		const firstId: string = await addProject(context, first, 'um');
-		const secondId: string = await addProject(context, second, 'dois');
-		expect(firstId).not.toBe(secondId);
-
-		context.choose(second);
-		await expect(context.catalog.pick()).resolves.toEqual({ status: 'existing', id: secondId });
-		context.choose(first);
-		await expect(context.catalog.pick()).resolves.toEqual({ status: 'existing', id: firstId });
-		await expect(context.catalog.list()).resolves.toHaveLength(2);
-	});
-
-	it('should ask for confirmation without requesting access when access was lost', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		const id: string = await addProject(context, fake, 'loja');
-		fake.granted = false;
-		fake.accessRequests = 0;
-		context.set.mockClear();
-
-		const reauthorization: ProjectReauthorization = await reauthorizationOf(context);
-
-		expect(reauthorization).toMatchObject({ id, name: 'loja' });
-		expect(fake.accessRequests).toBe(0);
-		expect(context.set).not.toHaveBeenCalled();
-	});
-
-	it('should replace only the handle of that project when access is granted again', async () => {
-		const context: Harness = harness();
-		const other: FakeFolder = fakeFolder();
-		const fake: FakeFolder = fakeFolder();
-		const otherId: string = await addProject(context, other, 'outro');
-		const id: string = await addProject(context, fake, 'loja');
-		fake.granted = false;
-		const reauthorization: ProjectReauthorization = await reauthorizationOf(context);
-
-		await expect(reauthorization.confirm()).resolves.toBe(true);
-
-		const stored: { id: string; name: string; handle: Handle }[] = context.values.get(
-			'projects',
-		) as { id: string; name: string; handle: Handle }[];
-		expect(stored.map((record: { id: string }) => record.id)).toEqual([otherId, id]);
-		expect(stored[0]!.handle).toBe(context.handles[0]);
-		expect(stored[1]!.handle).toBe(context.handles[2]);
-		expect(stored[1]!.name).toBe('loja');
-	});
-
-	it('should change nothing when access is denied again', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		await addProject(context, fake, 'loja');
-		fake.granted = false;
-		fake.allows = false;
-		const reauthorization: ProjectReauthorization = await reauthorizationOf(context);
-		context.set.mockClear();
-
-		await expect(reauthorization.confirm()).resolves.toBe(false);
-
-		expect(context.set).not.toHaveBeenCalled();
-	});
-
-	it('should ignore invalid records and keep the valid ones', async () => {
-		const fake: FakeFolder = fakeFolder();
-		const valid: unknown = { id: 'ok', name: 'loja', handle: { fake } };
-		const context: Harness = harness([
-			null,
-			'texto',
-			7,
-			{},
-			{ id: 1, name: 'x', handle: null },
-			{ id: 'sem-nome', handle: null },
-			{ id: 'sem-handle', name: 'x' },
-			valid,
-		]);
-
-		await expect(context.catalog.list()).resolves.toEqual([{ id: 'ok', name: 'loja' }]);
-		await expect(context.catalog.open('sem-handle')).resolves.toEqual({ status: 'not_found' });
 	});
 
 	it.each([[null], ['texto'], [7], [{ id: 'a' }]])(
@@ -423,208 +296,237 @@ describe('createProjectCatalog', () => {
 		},
 	);
 
-	it('should skip a record whose handle cannot be restored', async () => {
-		const context: Harness = harness([{ id: 'velho', name: 'velho', handle: 'perdido' }]);
-		context.choose(fakeFolder());
+	it('should ignore invalid records and keep the valid ones', async () => {
+		const context: Harness = harness([
+			null,
+			'texto',
+			{},
+			{ id: 1, name: 'x', handle: null },
+			{ id: 'sem-nome', handle: null },
+			{ id: 'sem-handle', name: 'x' },
+			{ id: 'ok', name: 'loja', handle: null },
+		]);
 
-		await expect(context.catalog.pick()).resolves.toMatchObject({ status: 'selected' });
-		await expect(context.catalog.open('velho')).resolves.toEqual({ status: 'not_found' });
+		const listed: ListedProject[] = await context.catalog.list();
+
+		expect(listed.map(({ id }: ListedProject) => id)).toEqual(['ok']);
+	});
+});
+
+describe('createProjectCatalog configuring', () => {
+	it('should save the project with only the data folder handle', async () => {
+		const { context, id }: Configured = await configured();
+
+		expect(records(context)).toEqual([
+			{
+				id,
+				name: 'loja',
+				handle: expect.objectContaining({ path: DATA }) as Handle,
+				hooksVersion: HOOKS_VERSION,
+				collector: { version: '1.1.0', content: COLLECTOR },
+			},
+		]);
 	});
 
-	it('should report not found when opening an unknown project', async () => {
+	it('should read the events after a reload without the root folder', async () => {
+		const { context, root, id }: Configured = await configured();
+
+		const project: OpenedProject = await openReady(context.reload(), id);
+
+		expect(project.monitoring).toEqual({ status: 'configured', collectorAlert: null });
+		expect(root.opens).toEqual([DATA]);
+		expect(root.requests).toEqual([]);
+		expect(context.pick).not.toHaveBeenCalled();
+	});
+
+	it('should not duplicate the project when it is configured again', async () => {
+		const { context, root, id }: Configured = await configured();
+
+		await expect(configure(context, root, 'outro nome')).resolves.toBe(id);
+
+		expect(records(context).map(({ name }: StoredRecord) => name)).toEqual(['loja']);
+	});
+
+	it('should save nothing when the picker is cancelled', async () => {
+		const context: Harness = harness();
+
+		await expect(context.catalog.pickRoot()).resolves.toEqual({ status: 'cancelled' });
+
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should save and write nothing when write access is denied', async () => {
+		const context: Harness = harness();
+		const root: Root = createRoot();
+		root.allows = false;
+		const setup: ProjectSetup = await setupOf(context, root);
+		await setup.planInstall();
+
+		await expect(setup.apply('loja')).resolves.toEqual({ status: 'access_denied' });
+
+		expect(root.writes).toEqual([]);
+		await expect(context.catalog.list()).resolves.toEqual([]);
+	});
+
+	it('should refuse the global folder without reading the storage', async () => {
+		const context: Harness = harness();
+		context.choose(createRoot({ 'history.jsonl': '{}\n' }));
+
+		await expect(context.catalog.pickRoot()).resolves.toEqual({ status: 'global_folder' });
+
+		expect(context.get).not.toHaveBeenCalled();
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should refuse the folder of another project and change nothing', async () => {
+		const { context, id }: Configured = await configured();
+		const other: Root = createRoot({}, 'api');
+		const otherId: string = await configure(context, other, 'api');
+		const before: StoredRecord[] = records(context);
+		const [first]: ListedProject[] = await context.catalog.list();
+		context.choose(other);
+
+		await expect(context.catalog.pickRoot(first!.target)).resolves.toEqual({
+			status: 'other_project',
+			name: 'api',
+		});
+
+		expect([id, otherId]).toEqual(before.map((record: StoredRecord) => record.id));
+		expect(records(context)).toBe(before);
+	});
+
+	it.each<[string, boolean, string]>([
+		['is still there', true, 'other_folder'],
+		['no longer exists', false, 'selected'],
+	])(
+		'should handle a new folder for a project whose folder %s',
+		async (_name: string, available: boolean, status: string) => {
+			const { context, root }: Configured = await configured();
+			root.available = available;
+			const [listed]: ListedProject[] = await context.catalog.list();
+			context.choose(createRoot());
+
+			await expect(context.catalog.pickRoot(listed!.target)).resolves.toMatchObject({
+				status,
+			});
+		},
+	);
+
+	it('should refuse to configure when the stored project is newer than the page', async () => {
+		const { context, root }: Configured = await configured();
+		change(context, { hooksVersion: HOOKS_VERSION + 1 });
+		const setup: ProjectSetup = await setupOf(context, root);
+		await setup.planInstall();
+
+		await expect(setup.apply('loja')).resolves.toEqual({ status: 'stale_app' });
+
+		expect(root.writes).toEqual([]);
+		expect(root.requests).toEqual([]);
+	});
+});
+
+describe('createProjectCatalog removing the setup', () => {
+	it('should keep the project as not configured with its history', async () => {
+		const { context, root, id }: Configured = await configured();
+		await root.disk.writeText(EVENT, '{}\n');
+
+		await expect(unconfigure(context, root, id, false)).resolves.toEqual({
+			status: 'applied',
+		});
+
+		await expect(context.catalog.list()).resolves.toMatchObject([
+			{ id, name: 'loja', setup: 'not_configured' },
+		]);
+		await expect(openReady(context.catalog, id)).resolves.toMatchObject({
+			monitoring: { status: 'not_configured', collectorAlert: null },
+		});
+		await expect(root.disk.exists(SCRIPT)).resolves.toBe(false);
+	});
+
+	it('should ask for the setup again when the removed project has no history', async () => {
+		const { context, root, id }: Configured = await configured();
+		await unconfigure(context, root, id, false);
+
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
+			status: 'setup_required',
+			reason: 'not_configured',
+		});
+	});
+
+	it('should take the project off the list when the history is erased', async () => {
+		const { context, root, id }: Configured = await configured();
+		await root.disk.writeText(EVENT, '{}\n');
+
+		await expect(unconfigure(context, root, id, true)).resolves.toEqual({ status: 'applied' });
+
+		await expect(context.catalog.list()).resolves.toEqual([]);
+		await expect(root.disk.exists(DATA)).resolves.toBe(false);
+	});
+
+	it('should delete nothing when the stored project became newer than the page', async () => {
+		const { context, root, id }: Configured = await configured();
+		const [listed]: ListedProject[] = await context.catalog.list();
+		const setup: ProjectSetup = await setupOf(context, root, listed!.target);
+		await setup.planRemoval({ deleteHistory: true });
+		change(context, { collector: { version: '2.0.0', content: 'novo' } });
+
+		await expect(setup.apply(listed!.name)).resolves.toEqual({ status: 'stale_app' });
+
+		expect(root.requests).toEqual([]);
+		await expect(root.disk.readText(SCRIPT)).resolves.toBe(COLLECTOR);
+		expect(records(context).map((record: StoredRecord) => record.id)).toEqual([id]);
+	});
+});
+
+describe('createProjectCatalog opening a project', () => {
+	it('should report not found for an unknown project', async () => {
 		await expect(harness().catalog.open('nada')).resolves.toEqual({ status: 'not_found' });
 	});
 
-	it('should require access without reading nor requesting it when opening', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		const id: string = await addProject(context, fake, 'loja');
-		fake.granted = false;
-		fake.accessRequests = 0;
-		fake.opens = 0;
+	it('should report not found when the saved handle cannot be restored', async () => {
+		const context: Harness = harness([{ id: 'velho', name: 'velho', handle: 'perdido' }]);
+
+		await expect(context.catalog.open('velho')).resolves.toEqual({ status: 'not_found' });
+	});
+
+	it('should ask for the setup when there is no saved folder', async () => {
+		const context: Harness = harness([{ id: 'a', name: 'loja', handle: null }]);
+
+		await expect(context.catalog.open('a')).resolves.toMatchObject({
+			status: 'setup_required',
+			reason: 'not_configured',
+		});
+	});
+
+	it('should require access without reading or requesting it', async () => {
+		const { context, root, id }: Configured = await configured();
+		root.granted = false;
 
 		await expect(context.catalog.open(id)).resolves.toMatchObject({
 			status: 'access_required',
 			reauthorization: { id, name: 'loja' },
 		});
 
-		expect([fake.accessRequests, fake.opens]).toEqual([0, 0]);
+		expect([root.requests, root.opens]).toEqual([[], []]);
 	});
 
-	it('should write only settings.json and agent-vision/ when installing and removing', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder({
-			'agents/a.md': 'agente',
-			'settings.json': '{}\n',
-			'outro.txt': 'intocado',
-		});
-		const id: string = await addProject(context, fake, 'loja');
-		const project: OpenedProject = await openReady(context.catalog, id);
-		expect(fake.writes).toEqual([]);
+	it('should open the project after read access is granted again', async () => {
+		const { context, root, id }: Configured = await configured();
+		root.granted = false;
 
-		const install: PlanResult = await project.installer.planInstall();
-		const installPlan: ChangePlan = (install as { plan: ChangePlan }).plan;
-		await project.installer.apply(installPlan, {
-			gitignoreLines: installPlan.gitignoreLines,
-		});
-		const removal: PlanResult = await project.installer.planRemoval({ deleteHistory: true });
-		await project.installer.apply((removal as { plan: ChangePlan }).plan, {
-			gitignoreLines: [],
-		});
+		await expect((await reauthorizationOf(context.catalog, id)).confirm()).resolves.toBe(true);
 
-		expect(fake.writes.length).toBeGreaterThan(3);
-		expect(
-			fake.writes.filter(
-				(path: string) => path !== 'settings.json' && !path.startsWith('agent-vision/'),
-			),
-		).toEqual([]);
-		await expect(fake.folder.readText('agents/a.md')).resolves.toBe('agente');
-		await expect(fake.folder.readText('outro.txt')).resolves.toBe('intocado');
-	});
-});
-
-describe('createProjectCatalog with the global .claude folder', () => {
-	it.each<Record<string, string>>([
-		{ '.credentials.json': 'segredo sintético' },
-		{ 'history.jsonl': '{}\n' },
-		{ 'projects/p/sessao.jsonl': '{}\n' },
-		{ projects: 'arquivo' },
-		{ '.credentials.json/a': 'x' },
-		{ 'history.jsonl/a': 'x' },
-		{ '.credentials.json': '', 'history.jsonl': '', 'projects/a': '' },
-	])(
-		'should refuse it without reading, asking for write or saving: %j',
-		async (marker: Record<string, string>) => {
-			const context: Harness = harness();
-			const fake: FakeFolder = fakeFolder({ 'agents/a.md': '', ...marker });
-			context.choose(fake);
-
-			await expect(context.catalog.pick()).resolves.toEqual({ status: 'global_folder' });
-
-			expect(fake.operations.length).toBeGreaterThan(0);
-			expect(MARKER_CHECKS).toEqual(expect.arrayContaining(fake.operations));
-			expect([fake.accessRequests, fake.comparisons]).toEqual([0, 0]);
-			expect(context.get).not.toHaveBeenCalled();
-			expect(context.set).not.toHaveBeenCalled();
-		},
-	);
-
-	it('should refuse it when the projects folder is empty', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		await fake.folder.createDirectory('projects');
-		context.choose(fake);
-
-		await expect(context.catalog.pick()).resolves.toEqual({ status: 'global_folder' });
-	});
-
-	it.each<Record<string, string>>([
-		{ 'agents/history.jsonl': '' },
-		{ 'agent-vision/projects/a': '' },
-		{ 'agents/.credentials.json': '' },
-		{ 'credentials.json': '', 'history.json': '', 'projects.json': '', 'project/a': '' },
-	])(
-		'should accept the folder when no marker is at its root: %j',
-		async (files: Record<string, string>) => {
-			const context: Harness = harness();
-			context.choose(fakeFolder(files));
-
-			await expect(context.catalog.pick()).resolves.toMatchObject({ status: 'selected' });
-		},
-	);
-
-	it('should refuse a saved project when its folder now has a marker', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		await addProject(context, fake, 'loja');
-		await fake.folder.writeText('history.jsonl', '');
-		context.set.mockClear();
-		context.get.mockClear();
-		fake.accessRequests = 0;
-
-		await expect(context.catalog.pick()).resolves.toEqual({ status: 'global_folder' });
-
-		expect(fake.accessRequests).toBe(0);
-		expect(context.get).not.toHaveBeenCalled();
-		expect(context.set).not.toHaveBeenCalled();
-	});
-
-	it('should not accept the folder when the check fails', async () => {
-		const context: Harness = harness();
-		const fake: FakeFolder = fakeFolder();
-		fake.folder.exists = () => Promise.reject(new DOMException('negado', 'NotAllowedError'));
-		context.choose(fake);
-
-		await expect(context.catalog.pick()).rejects.toThrow('negado');
-
-		expect(fake.accessRequests).toBe(0);
-		expect(context.get).not.toHaveBeenCalled();
-		expect(context.set).not.toHaveBeenCalled();
-	});
-});
-
-interface StoredRecord {
-	id: string;
-	name: string;
-	handle: Handle;
-}
-
-interface Saved {
-	context: Harness;
-	fake: FakeFolder;
-	id: string;
-}
-
-async function saved(): Promise<Saved> {
-	const context: Harness = harness();
-	const fake: FakeFolder = fakeFolder();
-	const id: string = await addProject(context, fake, 'loja');
-	fake.accessRequests = 0;
-	fake.opens = 0;
-	fake.availabilityChecks = 0;
-	fake.operations = [];
-	context.set.mockClear();
-	context.get.mockClear();
-	return { context, fake, id };
-}
-
-const stored = ({ values }: Harness): StoredRecord[] => values.get('projects') as StoredRecord[];
-
-async function expiredOf(catalog: ProjectCatalog, id: string): Promise<ProjectReauthorization> {
-	const result: OpenResult = await catalog.open(id);
-	if (result.status !== 'access_required') {
-		throw new Error(`esperado access_required, veio ${result.status}`);
-	}
-	return result.reauthorization;
-}
-
-async function relinked(catalog: ProjectCatalog, id: string): Promise<ProjectReauthorization> {
-	const result: RelinkResult = await catalog.relink(id);
-	if (result.status !== 'selected') throw new Error(`esperado selected, veio ${result.status}`);
-	return result.reauthorization;
-}
-
-describe('createProjectCatalog when reopening a project', () => {
-	it('should open without picking a folder again when access is granted again', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.granted = false;
-		context.pick.mockClear();
-		const reauthorization: ProjectReauthorization = await expiredOf(context.catalog, id);
-
-		const pending: Promise<boolean> = reauthorization.confirm();
-
-		expect(fake.accessRequests).toBe(1);
-		await expect(pending).resolves.toBe(true);
+		expect(root.requests).toEqual([`${DATA}:read`]);
 		await expect(context.catalog.open(id)).resolves.toMatchObject({ status: 'ready' });
 		expect(context.pick).not.toHaveBeenCalled();
 	});
 
-	it('should stay expired and save nothing when access is denied', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.granted = false;
-		fake.allows = false;
+	it('should stay without access and save nothing when it is denied', async () => {
+		const { context, root, id }: Configured = await configured();
+		root.granted = false;
+		root.allows = false;
 
-		await expect((await expiredOf(context.catalog, id)).confirm()).resolves.toBe(false);
+		await expect((await reauthorizationOf(context.catalog, id)).confirm()).resolves.toBe(false);
 
 		expect(context.set).not.toHaveBeenCalled();
 		await expect(context.catalog.open(id)).resolves.toMatchObject({
@@ -633,69 +535,64 @@ describe('createProjectCatalog when reopening a project', () => {
 	});
 
 	it('should report a missing folder without opening it when it is not available', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.available = false;
+		const { context, root, id }: Configured = await configured();
+		root.available = false;
 
-		await expect(context.catalog.open(id)).resolves.toEqual({
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
 			status: 'folder_missing',
 			name: 'loja',
 		});
 
-		expect([fake.opens, fake.accessRequests]).toEqual([0, 0]);
-		expect(context.set).not.toHaveBeenCalled();
+		expect(root.opens).toEqual([]);
 	});
 
 	it('should report a missing folder when querying the permission finds nothing', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.queryError = new FolderMissingError();
+		const { context, root, id }: Configured = await configured();
+		root.queryError = new FolderMissingError();
 
-		await expect(context.catalog.open(id)).resolves.toEqual({
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
 			status: 'folder_missing',
-			name: 'loja',
 		});
-
-		expect([fake.opens, fake.availabilityChecks]).toEqual([0, 0]);
 	});
 
 	it('should remember the missing folder when requesting access finds nothing', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.granted = false;
-		fake.requestError = new FolderMissingError();
-		const reauthorization: ProjectReauthorization = await expiredOf(context.catalog, id);
+		const { context, root, id }: Configured = await configured();
+		root.granted = false;
+		root.requestError = new FolderMissingError();
+		const reauthorization: ProjectReauthorization = await reauthorizationOf(
+			context.catalog,
+			id,
+		);
 
 		await expect(reauthorization.confirm()).rejects.toBeInstanceOf(FolderMissingError);
 
-		await expect(context.catalog.open(id)).resolves.toEqual({
+		await expect(context.catalog.open(id)).resolves.toMatchObject({
 			status: 'folder_missing',
-			name: 'loja',
 		});
-		expect(context.set).not.toHaveBeenCalled();
 	});
 
-	it('should forget the missing folder when a new one is released', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.granted = false;
-		fake.requestError = new FolderMissingError();
-		await expect((await expiredOf(context.catalog, id)).confirm()).rejects.toBeInstanceOf(
-			FolderMissingError,
+	it('should request access before any other work when confirming', async () => {
+		const { context, root, id }: Configured = await configured();
+		root.granted = false;
+		const reauthorization: ProjectReauthorization = await reauthorizationOf(
+			context.catalog,
+			id,
 		);
-		const moved: FakeFolder = fakeFolder();
-		context.choose(moved);
+		context.get.mockClear();
 
-		await expect((await relinked(context.catalog, id)).confirm()).resolves.toBe(true);
-		moved.granted = false;
+		const pending: Promise<boolean> = reauthorization.confirm();
 
-		await expect(context.catalog.open(id)).resolves.toMatchObject({
-			status: 'access_required',
-		});
+		expect(root.requests).toEqual([`${DATA}:read`]);
+		expect(context.get).not.toHaveBeenCalled();
+		await pending;
 	});
 
 	it('should not mark the folder as missing when requesting access fails otherwise', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.granted = false;
-		fake.requestError = new Error('inesperado');
+		const { context, root, id }: Configured = await configured();
+		root.granted = false;
+		root.requestError = new Error('inesperado');
 
-		await expect((await expiredOf(context.catalog, id)).confirm()).rejects.toThrow(
+		await expect((await reauthorizationOf(context.catalog, id)).confirm()).rejects.toThrow(
 			'inesperado',
 		);
 
@@ -704,198 +601,289 @@ describe('createProjectCatalog when reopening a project', () => {
 		});
 	});
 
+	it.each<[string, boolean]>([
+		['the record is still saved', false],
+		['the record was dropped from the storage meanwhile', true],
+	])(
+		'should forget the missing folder when the project is configured again and %s',
+		async (_name: string, isDropped: boolean) => {
+			const { context, root, id }: Configured = await configured();
+			root.granted = false;
+			root.requestError = new FolderMissingError();
+			await expect(
+				(await reauthorizationOf(context.catalog, id)).confirm(),
+			).rejects.toBeInstanceOf(FolderMissingError);
+			const [listed]: ListedProject[] = await context.catalog.list();
+			const moved: Root = createRoot();
+			const setup: ProjectSetup = await setupOf(context, moved, listed!.target);
+			await setup.planInstall();
+			if (isDropped) context.values.set('projects', []);
+
+			await expect(setup.apply('loja')).resolves.toEqual({ status: 'applied' });
+			moved.granted = false;
+
+			await expect(context.catalog.open(id)).resolves.toMatchObject({
+				status: 'access_required',
+			});
+		},
+	);
+
 	it.each<['queryError' | 'availabilityError']>([['queryError'], ['availabilityError']])(
 		'should reject when the check fails with an unexpected %s',
 		async (field: 'queryError' | 'availabilityError') => {
-			const { context, fake, id }: Saved = await saved();
-			fake[field] = new Error('inesperado');
+			const { context, root, id }: Configured = await configured();
+			root[field] = new Error('inesperado');
 
 			await expect(context.catalog.open(id)).rejects.toThrow('inesperado');
 		},
 	);
 
-	it('should offer to release access when the same folder is picked and the saved one is gone', async () => {
-		const { context, fake, id }: Saved = await saved();
-		fake.queryError = new FolderMissingError();
-		context.choose(fake);
+	it.each<[string, string | null, string]>([
+		['changed', 'alterado', 'collector_changed'],
+		['missing', null, 'missing_collector'],
+	])(
+		'should report the collector as %s',
+		async (_name: string, content: string | null, status: string) => {
+			const { context, root, id }: Configured = await configured();
+			if (content === null) await root.disk.remove(SCRIPT);
+			else await root.disk.writeText(SCRIPT, content);
 
-		await expect(context.catalog.pick()).resolves.toMatchObject({
-			status: 'access_required',
-			reauthorization: { id, name: 'loja' },
+			await expect(openReady(context.catalog, id)).resolves.toMatchObject({
+				monitoring: { status, collectorAlert: status },
+			});
+		},
+	);
+
+	it('should report the page as outdated when the stored project is newer', async () => {
+		const { context, id }: Configured = await configured();
+		change(context, { hooksVersion: HOOKS_VERSION + 1 });
+
+		await expect(openReady(context.catalog, id)).resolves.toMatchObject({
+			monitoring: { status: 'stale_app' },
 		});
+		expect(context.set).not.toHaveBeenCalled();
+	});
+
+	it('should bring the record up to date when the file is already current', async () => {
+		const { context, id }: Configured = await configured();
+		change(context, { collector: { version: '1.0.0', content: OLD_COLLECTOR } });
+
+		await openReady(context.catalog, id);
+
+		expect(records(context)[0]!.collector).toEqual({ version: '1.1.0', content: COLLECTOR });
 	});
 });
 
-describe('createProjectCatalog relink', () => {
-	it('should open the picker before reading the storage', async () => {
-		const { context, id }: Saved = await saved();
-		context.choose(fakeFolder());
-		context.pick.mockClear();
-
-		const pending: Promise<RelinkResult> = context.catalog.relink(id);
-
-		expect(context.pick).toHaveBeenCalledOnce();
-		expect(context.get).not.toHaveBeenCalled();
-		await pending;
-	});
-
-	it('should change nothing when the picker is cancelled', async () => {
-		const { context, id }: Saved = await saved();
-		context.choose(null);
-
-		await expect(context.catalog.relink(id)).resolves.toEqual({ status: 'cancelled' });
-
-		expect(context.set).not.toHaveBeenCalled();
-	});
-
-	it('should refuse a folder not named .claude without calling anything on it', async () => {
-		const { context, id }: Saved = await saved();
-		const other: FakeFolder = fakeFolder({ 'agents/a.md': '' }, 'loja');
-		context.choose(other);
-
-		await expect(context.catalog.relink(id)).resolves.toEqual({
-			status: 'wrong_folder',
-			folderName: 'loja',
-		});
-
-		expect([other.accessRequests, other.opens, other.comparisons]).toEqual([0, 0, 0]);
-		expect(context.set).not.toHaveBeenCalled();
-	});
-
-	it('should refuse the global folder without reading, asking for write or saving', async () => {
-		const { context, id }: Saved = await saved();
-		const global: FakeFolder = fakeFolder({ 'history.jsonl': '{}\n' });
-		context.choose(global);
-
-		await expect(context.catalog.relink(id)).resolves.toEqual({ status: 'global_folder' });
-
-		expect(MARKER_CHECKS).toEqual(expect.arrayContaining(global.operations));
-		expect([global.accessRequests, global.comparisons]).toEqual([0, 0]);
-		expect(context.set).not.toHaveBeenCalled();
-	});
-
-	it('should refuse a folder that belongs to another project and name it', async () => {
-		const { context, id }: Saved = await saved();
-		const other: FakeFolder = fakeFolder();
-		await addProject(context, other, 'api');
-		const before: StoredRecord[] = stored(context);
-		context.set.mockClear();
-		context.choose(other);
-
-		await expect(context.catalog.relink(id)).resolves.toEqual({
-			status: 'other_project',
-			name: 'api',
-		});
-
-		expect(context.set).not.toHaveBeenCalled();
-		expect(stored(context)).toBe(before);
-	});
-
-	it('should replace only the folder of the project when access to the new one is granted', async () => {
-		const { context, id }: Saved = await saved();
-		const otherId: string = await addProject(context, fakeFolder(), 'api');
-		const moved: FakeFolder = fakeFolder({ 'agents/a.md': '', 'agents/b.md': '' });
-		context.set.mockClear();
-		context.choose(moved);
-
-		const reauthorization: ProjectReauthorization = await relinked(context.catalog, id);
-
-		expect(moved.accessRequests).toBe(0);
-		expect(context.set).not.toHaveBeenCalled();
-
-		const pending: Promise<boolean> = reauthorization.confirm();
-		expect(moved.accessRequests).toBe(1);
-		await expect(pending).resolves.toBe(true);
-
-		expect(stored(context).map(({ id, name }: StoredRecord) => [id, name])).toEqual([
-			[id, 'loja'],
-			[otherId, 'api'],
+describe('createProjectCatalog migrating the old access', () => {
+	function oldAccess(): { context: Harness; other: object } {
+		const old: Root = createRoot({}, 'x');
+		const other: object = { id: 7, extra: 'preservado' };
+		const context: Harness = harness([
+			{
+				id: 'a',
+				name: 'loja',
+				handle: { root: { ...old, name: '.claude' }, path: '' },
+				hooksVersion: 1,
+				collector: { version: '1.0.0', content: OLD_COLLECTOR },
+			},
+			other,
 		]);
-		expect(stored(context)[0]!.handle.fake).toBe(moved);
-		await expect(openReady(context.catalog, id)).resolves.toMatchObject({ agentCount: 2 });
-		expect(moved.writes).toEqual([]);
+		return { context, other };
+	}
+
+	it('should drop the access to the old folder and mark the project', async () => {
+		const { context, other }: { context: Harness; other: object } = oldAccess();
+
+		await expect(context.catalog.list()).resolves.toMatchObject([
+			{ id: 'a', name: 'loja', setup: 'old_access', target: { folder: null } },
+		]);
+
+		expect(context.values.get('projects')).toEqual([
+			{
+				id: 'a',
+				name: 'loja',
+				handle: null,
+				hooksVersion: null,
+				collector: null,
+				setup: 'old_access',
+			},
+			other,
+		]);
 	});
 
-	it('should accept the folder the project already has', async () => {
-		const { context, fake, id }: Saved = await saved();
-		context.choose(fake);
+	it('should ask for the setup when the migrated project is opened', async () => {
+		const { context }: { context: Harness } = oldAccess();
 
-		await expect(context.catalog.relink(id)).resolves.toMatchObject({
-			status: 'selected',
-			reauthorization: { id, name: 'loja' },
+		await expect(context.catalog.open('a')).resolves.toMatchObject({
+			status: 'setup_required',
+			reason: 'old_access',
+			name: 'loja',
 		});
 	});
 
-	it('should save nothing when access to the new folder is denied', async () => {
-		const { context, id }: Saved = await saved();
-		const moved: FakeFolder = fakeFolder();
-		moved.allows = false;
-		context.choose(moved);
+	it('should keep the identity when the migrated project is configured again', async () => {
+		const { context }: { context: Harness } = oldAccess();
+		const [listed]: ListedProject[] = await context.catalog.list();
+		const setup: ProjectSetup = await setupOf(context, createRoot(), listed!.target);
+		await setup.planInstall();
 
-		await expect((await relinked(context.catalog, id)).confirm()).resolves.toBe(false);
+		await expect(setup.apply('outro')).resolves.toEqual({ status: 'applied' });
 
-		expect(context.set).not.toHaveBeenCalled();
+		await expect(context.catalog.list()).resolves.toMatchObject([
+			{ id: 'a', name: 'loja', setup: null },
+		]);
+	});
+});
+
+describe('createProjectCatalog updating the collector', () => {
+	async function outdated(): Promise<Configured> {
+		const made: Configured = await configured();
+		await made.root.disk.writeText(SCRIPT, OLD_COLLECTOR);
+		change(made.context, { collector: { version: '1.0.0', content: OLD_COLLECTOR } });
+		made.root.granted = false;
+		return made;
+	}
+
+	it('should replace only the collector after write access to the data folder', async () => {
+		const { context, root, id }: Configured = await outdated();
+
+		await expect(context.catalog.updateCollector(id)).resolves.toEqual({ status: 'applied' });
+
+		expect(root.requests).toEqual([`${DATA}:readwrite`]);
+		expect(root.writes).toEqual([SCRIPT]);
+		await expect(root.disk.readText(SCRIPT)).resolves.toBe(COLLECTOR);
+		expect(records(context)[0]!.collector).toEqual({ version: '1.1.0', content: COLLECTOR });
+		await expect(openReady(context.catalog, id)).resolves.toMatchObject({
+			monitoring: { status: 'configured' },
+		});
+	});
+
+	it('should write nothing when write access is denied', async () => {
+		const { context, root, id }: Configured = await outdated();
+		root.allows = false;
+
+		await expect(context.catalog.updateCollector(id)).resolves.toEqual({
+			status: 'access_denied',
+		});
+
+		expect(root.writes).toEqual([]);
+	});
+
+	it.each<[string, Partial<StoredRecord>, CollectorUpdateResult['status']]>([
+		['the project is newer than the page', { hooksVersion: HOOKS_VERSION + 1 }, 'stale_app'],
+		['the hooks are old', { hooksVersion: HOOKS_VERSION - 1 }, 'needs_root'],
+		['the project is not configured', { setup: 'not_configured' }, 'needs_root'],
+		['there is no saved folder', { handle: null }, 'needs_root'],
+	])(
+		'should not ask for access when %s',
+		async (
+			_name: string,
+			changes: Partial<StoredRecord>,
+			status: CollectorUpdateResult['status'],
+		) => {
+			const { context, root, id }: Configured = await outdated();
+			change(context, changes);
+
+			await expect(context.catalog.updateCollector(id)).resolves.toEqual({ status });
+
+			expect([root.requests, root.writes]).toEqual([[], []]);
+		},
+	);
+
+	it.each<[string, (context: Harness) => void, CollectorUpdateResult['status']]>([
+		[
+			'became newer than the page',
+			(context: Harness) => change(context, { hooksVersion: HOOKS_VERSION + 1 }),
+			'stale_app',
+		],
+		[
+			'stopped being configured',
+			(context: Harness) => change(context, { setup: 'not_configured' }),
+			'needs_root',
+		],
+		[
+			'was removed',
+			(context: Harness) => void context.values.set('projects', []),
+			'needs_root',
+		],
+	])(
+		'should write nothing when the project %s while access was being asked',
+		async (
+			_name: string,
+			meanwhile: (context: Harness) => void,
+			status: CollectorUpdateResult['status'],
+		) => {
+			const { context, root, id }: Configured = await outdated();
+			root.onRequest = (): void => meanwhile(context);
+
+			await expect(context.catalog.updateCollector(id)).resolves.toEqual({ status });
+
+			expect(root.requests).toEqual([`${DATA}:readwrite`]);
+			expect(root.writes).toEqual([]);
+		},
+	);
+
+	it('should report a failed verification and keep the record when the content differs', async () => {
+		const { context, root, id }: Configured = await outdated();
+		root.tampered = 'outro conteúdo';
+
+		await expect(context.catalog.updateCollector(id)).resolves.toEqual({
+			status: 'verification_failed',
+		});
+
+		expect(records(context)[0]!.collector).toEqual({
+			version: '1.0.0',
+			content: OLD_COLLECTOR,
+		});
+	});
+
+	it('should report a failed verification when the write fails', async () => {
+		const { context, root, id }: Configured = await outdated();
+		root.writeError = new Error('disco cheio');
+
+		await expect(context.catalog.updateCollector(id)).resolves.toEqual({
+			status: 'verification_failed',
+		});
 	});
 
 	it('should reject when the project is no longer saved', async () => {
-		const { context, id }: Saved = await saved();
-		await context.catalog.remove(id);
-		context.choose(fakeFolder());
-
-		await expect(context.catalog.relink(id)).rejects.toThrow('não está mais salvo');
+		await expect(harness().catalog.updateCollector('nada')).rejects.toThrow(
+			'não está mais salvo',
+		);
 	});
 });
 
-describe('createProjectCatalog remove', () => {
+describe('createProjectCatalog remove and last opened', () => {
 	it('should take only that project off the list without touching any folder', async () => {
-		const { context, fake, id }: Saved = await saved();
-		const other: FakeFolder = fakeFolder();
-		const otherId: string = await addProject(context, other, 'api');
-		fake.operations = [];
-		fake.accessRequests = 0;
-		fake.availabilityChecks = 0;
-
-		await context.catalog.remove(id);
-
-		await expect(context.catalog.list()).resolves.toEqual([{ id: otherId, name: 'api' }]);
-		expect(fake.operations).toEqual([]);
-		expect([fake.accessRequests, fake.availabilityChecks, fake.opens]).toEqual([0, 0, 0]);
-		await expect(fake.folder.readText('agents/alpha.md')).resolves.toBe('a');
-		await expect(context.catalog.open(id)).resolves.toEqual({ status: 'not_found' });
-	});
-
-	it('should forget the last project when that project is removed', async () => {
-		const { context, id }: Saved = await saved();
+		const { context, root, id }: Configured = await configured();
+		const otherId: string = await configure(context, createRoot({}, 'api'), 'api');
 		await context.catalog.markOpened(id);
+		root.opens = [];
+		root.requests = [];
 
 		await context.catalog.remove(id);
 
-		expect(context.values.has('lastProject')).toBe(false);
+		const listed: ListedProject[] = await context.catalog.list();
+		expect(listed.map((project: ListedProject) => project.id)).toEqual([otherId]);
+		expect([root.opens, root.requests]).toEqual([[], []]);
 		await expect(context.catalog.lastOpened()).resolves.toBeNull();
+		expect(context.values.has('lastProject')).toBe(false);
 	});
 
-	it('should keep the last project when another one is removed', async () => {
-		const { context, id }: Saved = await saved();
-		const otherId: string = await addProject(context, fakeFolder(), 'api');
+	it('should keep the last opened project when another one is removed', async () => {
+		const { context, id }: Configured = await configured();
+		const otherId: string = await configure(context, createRoot({}, 'api'), 'api');
 		await context.catalog.markOpened(otherId);
 
 		await context.catalog.remove(id);
 
-		expect(context.remove).not.toHaveBeenCalled();
 		await expect(context.catalog.lastOpened()).resolves.toBe(otherId);
-	});
-});
-
-describe('createProjectCatalog last opened project', () => {
-	it('should be unknown when no project was opened', async () => {
-		const { context }: Saved = await saved();
-
-		await expect(context.catalog.lastOpened()).resolves.toBeNull();
+		expect(context.values.get('lastProject')).toBe(otherId);
 	});
 
-	it('should be the project marked most recently', async () => {
-		const { context, id }: Saved = await saved();
-		const otherId: string = await addProject(context, fakeFolder(), 'api');
+	it('should remember the project marked most recently', async () => {
+		const { context, id }: Configured = await configured();
+		const otherId: string = await configure(context, createRoot({}, 'api'), 'api');
 
 		await context.catalog.markOpened(otherId);
 		await context.catalog.markOpened(id);
@@ -903,17 +891,8 @@ describe('createProjectCatalog last opened project', () => {
 		await expect(context.catalog.lastOpened()).resolves.toBe(id);
 	});
 
-	it('should not change when a project is opened without being marked', async () => {
-		const { context, id }: Saved = await saved();
-
-		await context.catalog.open(id);
-
-		expect(context.set).not.toHaveBeenCalled();
-		await expect(context.catalog.lastOpened()).resolves.toBeNull();
-	});
-
 	it('should ignore a project that is not saved', async () => {
-		const { context }: Saved = await saved();
+		const { context }: Configured = await configured();
 
 		await context.catalog.markOpened('nada');
 
@@ -921,9 +900,9 @@ describe('createProjectCatalog last opened project', () => {
 	});
 
 	it.each([['nada'], [7], [{ id: 'a' }]])(
-		'should be unknown when the stored value is %j',
+		'should not know the last project when the stored value is %j',
 		async (value: unknown) => {
-			const { context }: Saved = await saved();
+			const { context }: Configured = await configured();
 			context.values.set('lastProject', value);
 
 			await expect(context.catalog.lastOpened()).resolves.toBeNull();
@@ -932,102 +911,51 @@ describe('createProjectCatalog last opened project', () => {
 });
 
 describe('createProjectCatalog live feed', () => {
-	interface LiveContext {
-		context: Harness;
-		fake: FakeFolder;
-		id: string;
-		feed: LiveFeed;
-		create: Mock<(grant: FolderGrant) => LiveFeed>;
-	}
+	const feed: LiveFeed = { subscribe: (): (() => void) => (): void => undefined };
 
-	async function liveContext(): Promise<LiveContext> {
-		const feed: LiveFeed = { subscribe: (): (() => void) => (): void => undefined };
+	it('should create the live feed with the data folder when the project opens', async () => {
 		const create: Mock<(grant: FolderGrant) => LiveFeed> = vi.fn<
 			(grant: FolderGrant) => LiveFeed
 		>((): LiveFeed => feed);
-		const context: Harness = harness(undefined, create);
-		const fake: FakeFolder = fakeFolder();
-		const id: string = await addProject(context, fake, 'loja');
-		return { context, fake, id, feed, create };
-	}
-
-	it('should create the live feed with the restored grant and expose it when the project opens', async () => {
-		const { context, id, feed, create }: LiveContext = await liveContext();
+		const { context, id }: Configured = await configured(create);
 
 		const project: OpenedProject = await openReady(context.catalog, id);
 
 		expect(create).toHaveBeenCalledTimes(1);
-		const grant: FolderGrant | undefined = create.mock.calls[0]?.[0];
-		expect(grant?.handle).toBe(context.handles[0]);
-		expect(grant?.name).toBe('.claude');
+		expect(create.mock.calls[0]?.[0].name).toBe(DATA);
 		expect(project.live).toBe(feed);
 	});
 
-	it('should create a new live feed when the project opens again', async () => {
-		const { context, id, create }: LiveContext = await liveContext();
-
-		await openReady(context.catalog, id);
-		await openReady(context.catalog, id);
-
-		expect(create).toHaveBeenCalledTimes(2);
-	});
-
 	it('should leave the live feed undefined when the dependency is not given', async () => {
-		const context: Harness = harness();
-		const id: string = await addProject(context, fakeFolder(), 'loja');
+		const { context, id }: Configured = await configured();
 
-		const project: OpenedProject = await openReady(context.catalog, id);
-
-		expect(project.live).toBeUndefined();
+		await expect(openReady(context.catalog, id)).resolves.toMatchObject({ live: undefined });
 	});
 
-	it('should not create the live feed when access expired', async () => {
-		const { context, fake, id, create }: LiveContext = await liveContext();
-		fake.granted = false;
+	it.each<[string, (root: Root) => void]>([
+		['access was lost', (root: Root) => void (root.granted = false)],
+		['the folder is gone', (root: Root) => void (root.available = false)],
+	])(
+		'should not create the live feed when %s',
+		async (_name: string, lose: (root: Root) => void) => {
+			const create: Mock<(grant: FolderGrant) => LiveFeed> = vi.fn<
+				(grant: FolderGrant) => LiveFeed
+			>((): LiveFeed => feed);
+			const { context, root, id }: Configured = await configured(create);
+			lose(root);
 
-		await expect(context.catalog.open(id)).resolves.toMatchObject({
-			status: 'access_required',
+			await context.catalog.open(id);
+
+			expect(create).not.toHaveBeenCalled();
+		},
+	);
+
+	it('should not use the settings of the root when opening', async () => {
+		const { context, root, id }: Configured = await configured();
+		await root.disk.writeText(SETTINGS, 'quebrado');
+
+		await expect(openReady(context.catalog, id)).resolves.toMatchObject({
+			monitoring: { status: 'configured' },
 		});
-
-		expect(create).not.toHaveBeenCalled();
-	});
-
-	it('should not create the live feed when the folder is no longer available', async () => {
-		const { context, fake, id, create }: LiveContext = await liveContext();
-		fake.available = false;
-
-		await expect(context.catalog.open(id)).resolves.toMatchObject({ status: 'folder_missing' });
-
-		expect(create).not.toHaveBeenCalled();
-	});
-
-	it('should not create the live feed when querying the permission finds no folder', async () => {
-		const { context, fake, id, create }: LiveContext = await liveContext();
-		fake.queryError = new FolderMissingError();
-
-		await expect(context.catalog.open(id)).resolves.toMatchObject({ status: 'folder_missing' });
-
-		expect(create).not.toHaveBeenCalled();
-	});
-
-	it('should not create the live feed when the project is not found', async () => {
-		const { context, create }: LiveContext = await liveContext();
-
-		await expect(context.catalog.open('nada')).resolves.toEqual({ status: 'not_found' });
-
-		expect(create).not.toHaveBeenCalled();
-	});
-
-	it('should not create the live feed when the saved handle cannot be restored', async () => {
-		const create: Mock<(grant: FolderGrant) => LiveFeed> =
-			vi.fn<(grant: FolderGrant) => LiveFeed>();
-		const context: Harness = harness(
-			[{ id: 'velho', name: 'velho', handle: 'perdido' }],
-			create,
-		);
-
-		await expect(context.catalog.open('velho')).resolves.toEqual({ status: 'not_found' });
-
-		expect(create).not.toHaveBeenCalled();
 	});
 });

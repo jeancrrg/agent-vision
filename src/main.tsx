@@ -2,12 +2,9 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createFsAccessFolderPicker } from './adapters/fs-access/fs-access-folder-picker';
 import { createDemoLiveFeed } from './adapters/fs-memory/demo-live-feed';
-import { createDemoProjectFolder } from './adapters/fs-memory/demo-project';
-import type { MemoryProjectFolder } from './adapters/fs-memory/memory-project-folder';
+import { DEMO_PROJECT_NAME } from './adapters/fs-memory/demo-project';
 import { createIndexedDbStorage } from './adapters/indexeddb/indexeddb-storage';
 import { createLiveWorkerFeed, type WorkerLike } from './adapters/live-worker/live-worker-feed';
-import { describeProject, type ProjectSummary } from './application/describe-project';
-import { createMonitoringInstaller } from './application/install/monitoring-installer';
 import {
 	createProjectCatalog,
 	type OpenedProject,
@@ -26,19 +23,19 @@ const container: HTMLElement | null = document.getElementById('root');
 if (!container) throw new Error(texts.app.rootMissing);
 
 const previewOffice: boolean = import.meta.env.DEV;
-const demoFolder: MemoryProjectFolder | undefined =
-	isDemoMode(window.location.search) || previewOffice ? createDemoProjectFolder() : undefined;
-const demoSummary: ProjectSummary | undefined = demoFolder && (await describeProject(demoFolder));
-const demo: OpenedProject | undefined = demoFolder &&
-	demoSummary && {
-		...demoSummary,
-		id: DEMO_PROJECT_ID,
-		installer: createMonitoringInstaller(demoFolder, collector),
-		live: createDemoLiveFeed({ now: (): Date => new Date() }),
-	};
+const demo: OpenedProject | undefined =
+	isDemoMode(window.location.search) || previewOffice
+		? {
+				id: DEMO_PROJECT_ID,
+				name: DEMO_PROJECT_NAME,
+				monitoring: { status: 'configured', collectorAlert: null },
+				target: { id: DEMO_PROJECT_ID, name: DEMO_PROJECT_NAME, folder: null },
+				live: createDemoLiveFeed({ now: (): Date => new Date() }),
+			}
+		: undefined;
 const supported: boolean = hasDirectoryPicker(window);
 const catalog: ProjectCatalog | undefined =
-	supported && !demoFolder
+	supported && !demo
 		? createProjectCatalog({
 				picker: createFsAccessFolderPicker(window),
 				storage: createIndexedDbStorage(),

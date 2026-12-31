@@ -1,10 +1,15 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { callTreeByRequest, type RequestTree, type TreeNode } from '../../../domain/call-tree';
 import { callDurationMs, type Session } from '../../../domain/session';
-import type { Roster, RosterEntry } from '../../../domain/team-roster';
-import { callBadge, callTime, callTokensLabel, requestTitle } from '../../format';
-import { AgentAvatar } from '../../kit/agent-avatar/agent-avatar';
-import { StateBadge } from '../../kit/state-badge/state-badge';
+import {
+	agentColors,
+	callBadge,
+	callTime,
+	callTokensLabel,
+	orchestratorName,
+	requestTitle,
+} from '../../format';
+import type { AgentColor } from '../../kit/agent-avatar/agent-avatar';
 import { TreeNode as Node } from '../../kit/tree-node/tree-node';
 import { texts } from '../../texts';
 import { RequestHeader } from '../request-header/request-header';
@@ -14,12 +19,13 @@ interface Selection {
 	now: Date;
 	selectedId: string | null;
 	onSelect: (id: string) => void;
+	orchestrator: string;
+	colors: ReadonlyMap<string, AgentColor | undefined>;
 }
 
-interface CallTreeProps extends Selection {
+type CallTreeProps = Omit<Selection, 'orchestrator' | 'colors'> & {
 	session: Session;
-	roster?: Roster | undefined;
-}
+};
 
 interface Row {
 	id: string;
@@ -49,7 +55,7 @@ function Tree({
 	label,
 	nodes,
 	withRoot,
-	selection: { now, selectedId, onSelect },
+	selection: { now, selectedId, onSelect, orchestrator, colors },
 }: {
 	label: string;
 	nodes: readonly TreeNode[];
@@ -121,8 +127,9 @@ function Tree({
 							else items.current.delete(row.id);
 						}}
 						agentType={call ? call.agentType : null}
+						color={call ? colors.get(call.agentType) : undefined}
 						level={row.level}
-						name={call ? call.agentType : texts.live.orchestrator}
+						name={call ? call.agentType : orchestrator}
 						state={call ? callBadge(call.status, ms).state : undefined}
 						time={call ? callTime(call.status, ms) : undefined}
 						meta={call ? (callTokensLabel(call) ?? undefined) : texts.live.mainSession}
@@ -184,44 +191,21 @@ function RequestBlock({
 	);
 }
 
-function Uncalled({ roster }: { roster: Roster }): React.JSX.Element | null {
-	const titleId: string = useId();
-	const agents: RosterEntry[] = roster.agents.filter(
-		(entry: RosterEntry): boolean => entry.state === 'never_called',
-	);
-	if (agents.length === 0) return null;
-
-	return (
-		<div className={styles.uncalled}>
-			<h3 id={titleId} className={styles.caps}>
-				{texts.live.uncalled}
-			</h3>
-			<ul aria-labelledby={titleId} className={styles.list}>
-				{agents.map(({ agentType }: RosterEntry) => (
-					<li key={agentType} className={styles.agent}>
-						<AgentAvatar agentType={agentType} size="sm" />
-						<span className={styles.name}>{agentType}</span>
-						<StateBadge state="neverCalled" variant="icon" />
-					</li>
-				))}
-			</ul>
-		</div>
-	);
-}
-
-export function CallTree({
-	session,
-	roster,
-	now,
-	selectedId,
-	onSelect,
-}: CallTreeProps): React.JSX.Element {
-	const selection: Selection = { now, selectedId, onSelect };
+export function CallTree({ session, now, selectedId, onSelect }: CallTreeProps): React.JSX.Element {
+	const selection: Selection = {
+		now,
+		selectedId,
+		onSelect,
+		orchestrator: orchestratorName(session),
+		colors: agentColors(session),
+	};
 	const requests: RequestTree[] = callTreeByRequest(session);
 
 	return (
 		<section aria-label={texts.live.tree} className={styles.panel}>
-			{requests.length === 0 ? <p className={styles.empty}>{texts.live.noCalls}</p> : null}
+			{session.calls.length === 0 ? (
+				<p className={styles.empty}>{texts.live.noCalls}</p>
+			) : null}
 			<ul className={styles.requests}>
 				{requests.map((entry: RequestTree) => (
 					<RequestBlock
@@ -231,7 +215,6 @@ export function CallTree({
 					/>
 				))}
 			</ul>
-			{roster ? <Uncalled roster={roster} /> : null}
 		</section>
 	);
 }

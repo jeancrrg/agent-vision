@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { useDocumentTitle } from '../../state/use-document-title';
 import { texts } from '../../texts';
 import styles from './screen.module.css';
 
@@ -9,9 +10,7 @@ export function Screen({
 	title: string;
 	children?: ReactNode;
 }): React.JSX.Element {
-	useEffect(() => {
-		document.title = texts.app.title(title);
-	}, [title]);
+	useDocumentTitle(title);
 
 	return (
 		<div className={styles.screen}>

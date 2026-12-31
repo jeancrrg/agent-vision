@@ -8,7 +8,7 @@ describe('SidebarItem', () => {
 		['active', 'Ativo'],
 		['done', 'Concluído'],
 		['noSignal', 'Sem sinal'],
-		['idle', 'Aguardando'],
+		['idle', 'Esperando agentes'],
 		['neverCalled', 'Nunca chamado'],
 	])(
 		'should include name, action and state text in the accessible name when the state is %s',

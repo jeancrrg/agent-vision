@@ -35,8 +35,8 @@ interface Setup {
 	active: () => FakeTimer[];
 }
 
-function snapshot(...team: string[]): LiveSnapshot {
-	return { team, sessions: [] };
+function snapshot(skippedFiles: number = 0): LiveSnapshot {
+	return { sessions: [], skippedFiles };
 }
 
 async function flush(): Promise<void> {
@@ -305,28 +305,28 @@ describe('createLiveLoop', () => {
 	it('should not post again when the snapshot is equal', async () => {
 		const s: Setup = setup();
 		s.loop.start();
-		await s.settle(snapshot('a'));
+		await s.settle(snapshot(1));
 		await s.fire();
-		await s.settle(snapshot('a'));
-		expect(s.posted).toEqual([{ status: 'ready', snapshot: snapshot('a') }]);
+		await s.settle(snapshot(1));
+		expect(s.posted).toEqual([{ status: 'ready', snapshot: snapshot(1) }]);
 	});
 
 	it('should post again when the snapshot changes', async () => {
 		const s: Setup = setup();
 		s.loop.start();
-		await s.settle(snapshot('a'));
+		await s.settle(snapshot(1));
 		await s.fire();
-		await s.settle(snapshot('a', 'b'));
+		await s.settle(snapshot(2));
 		expect(s.posted).toHaveLength(2);
-		expect(s.posted[1]).toEqual({ status: 'ready', snapshot: snapshot('a', 'b') });
+		expect(s.posted[1]).toEqual({ status: 'ready', snapshot: snapshot(2) });
 	});
 
 	it('should not post when a refresh brings no change', async () => {
 		const s: Setup = setup();
 		s.loop.start();
-		await s.settle(snapshot('a'));
+		await s.settle(snapshot(1));
 		s.loop.refresh();
-		await s.settle(snapshot('a'));
+		await s.settle(snapshot(1));
 		expect(s.posted).toHaveLength(1);
 	});
 
@@ -357,12 +357,9 @@ describe('createLiveLoop', () => {
 		const s: Setup = setup();
 		s.loop.start();
 		s.loop.refresh();
-		await s.settle(snapshot('a'));
+		await s.settle(snapshot(1));
 		await s.fail();
-		expect(s.posted).toEqual([
-			{ status: 'ready', snapshot: snapshot('a') },
-			{ status: 'error' },
-		]);
+		expect(s.posted).toEqual([{ status: 'ready', snapshot: snapshot(1) }, { status: 'error' }]);
 		expect(s.timers).toHaveLength(0);
 	});
 
@@ -370,7 +367,7 @@ describe('createLiveLoop', () => {
 		const s: Setup = setup();
 		s.loop.start();
 		s.loop.stop();
-		await s.settle(snapshot('a'));
+		await s.settle(snapshot(1));
 		expect(s.posted).toHaveLength(0);
 		expect(s.timers).toHaveLength(0);
 	});

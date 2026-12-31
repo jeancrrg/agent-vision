@@ -1,10 +1,13 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { LiveFeed, LiveUpdate } from '../../../application/live-feed';
-import type { OpenedProject } from '../../../application/project-catalog';
+import type { Monitoring, OpenedProject } from '../../../application/project-catalog';
 import type { AgentCall, Session } from '../../../domain/session';
 import { ProjectsContext, type ProjectsValue } from '../../state/projects-context';
+import { App } from '../../shell/app/app';
+import { fakeCatalog, listed, openedProject, type FakeCatalog } from '../../test-support';
+import { texts } from '../../texts';
 import { Live } from './live';
 
 const NOW: Date = new Date(2026, 0, 2, 15, 0, 0);
@@ -47,7 +50,11 @@ function session(id: string, calls: AgentCall[], overrides: Partial<Session> = {
 }
 
 function ready(...sessions: Session[]): LiveUpdate {
-	return { status: 'ready', snapshot: { team: ['alpha', 'beta'], sessions } };
+	return { status: 'ready', snapshot: { sessions, skippedFiles: 0 } };
+}
+
+function skipping(...sessions: Session[]): LiveUpdate {
+	return { status: 'ready', snapshot: { sessions, skippedFiles: 2 } };
 }
 
 function fakeFeed(): FakeFeed {
@@ -71,14 +78,9 @@ function show(
 	live: LiveFeed | undefined,
 	search: string = '',
 	projects: ProjectsValue = {},
+	monitoring: Partial<Monitoring> = {},
 ): Router {
-	const project: OpenedProject = {
-		id: 'p1',
-		name: 'loja',
-		agentCount: 2,
-		installer: {} as OpenedProject['installer'],
-		live,
-	};
+	const project: OpenedProject = openedProject(monitoring, { live });
 	const router: Router = createMemoryRouter(
 		[
 			{
@@ -140,7 +142,7 @@ describe('Live', () => {
 		expect(
 			screen.getByRole('heading', { level: 2, name: 'Leitura ainda não disponível' }),
 		).toBeVisible();
-		expect(screen.getByRole('link', { name: 'Configurar monitoramento' })).toHaveAttribute(
+		expect(screen.getByRole('link', { name: 'Configuração' })).toHaveAttribute(
 			'href',
 			'/p/p1/monitoramento',
 		);
@@ -150,7 +152,7 @@ describe('Live', () => {
 	it('should announce the loading state until the first reading arrives', () => {
 		show(fakeFeed());
 
-		expect(screen.getByRole('status')).toHaveTextContent('Carregando as sessões…');
+		expect(screen.getByText('Carregando as sessões…')).toHaveAttribute('role', 'status');
 		expect(screen.getByRole('heading', { level: 1, name: 'Ao vivo' })).toBeInTheDocument();
 		expect(document.title).toBe('Ao vivo · agent-vision');
 	});
@@ -159,7 +161,7 @@ describe('Live', () => {
 		const feed: FakeFeed = fakeFeed();
 		show(feed);
 
-		feed.emit(ready(session('s1', [], { status: 'ended' })));
+		feed.emit(ready());
 
 		expect(screen.getByRole('heading', { level: 2, name: 'Luzes apagadas' })).toBeVisible();
 		expect(screen.getByRole('link', { name: 'Trocar de projeto' })).toHaveAttribute(
@@ -485,13 +487,7 @@ describe('Live', () => {
 
 	it('should open the screen of the other project only after Enter when browsing by keyboard', () => {
 		const feed: FakeFeed = fakeFeed();
-		const demo: OpenedProject = {
-			id: 'p2',
-			name: 'blog',
-			agentCount: 0,
-			installer: {} as OpenedProject['installer'],
-			live: undefined,
-		};
+		const demo: OpenedProject = openedProject({}, { id: 'p2', name: 'blog' });
 		const router: Router = show(feed, '', { demo });
 		feed.emit(ready(session('s1', [])));
 		const project: HTMLElement = screen.getByRole('combobox', { name: 'Projeto' });
@@ -544,7 +540,10 @@ describe('Live', () => {
 
 		expect(announced()).toEqual(['alpha concluiu']);
 		expect(document.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
-		expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'off');
+		expect(screen.getByText('ding!').closest('[role="status"]')).toHaveAttribute(
+			'aria-live',
+			'off',
+		);
 	});
 
 	it('should announce nothing on the first reading', () => {
@@ -595,5 +594,310 @@ describe('Live', () => {
 		expect(announced()).toHaveLength(20);
 		expect(announced()[0]).toBe('agent-5 começou');
 		expect(announced()[19]).toBe('agent-24 começou');
+	});
+
+	const office = (): HTMLElement => screen.getByRole('region', { name: texts.live.office });
+	const darkOffice = (): HTMLElement =>
+		screen.getByRole('heading', { name: texts.live.emptyTitle }).parentElement!;
+	const idle: Session = session('s1', [call('a', 30)], { status: 'ended' });
+
+	it.each<[string, Session[]]>([
+		['there is no session', []],
+		['only finished sessions exist', [idle]],
+	])(
+		'should say that the session shows up by itself when %s',
+		(_case: string, sessions: Session[]) => {
+			const feed: FakeFeed = fakeFeed();
+			show(feed);
+
+			feed.emit(ready(...sessions));
+
+			expect(darkOffice()).toHaveTextContent(texts.live.empty);
+			expect(office()).toBeInTheDocument();
+		},
+	);
+
+	it.each<[string, Partial<Monitoring>, string]>([
+		['is not configured', { status: 'not_configured' }, texts.live.emptyNotConfigured],
+		[
+			'lost the collector',
+			{ status: 'missing_collector', collectorAlert: 'missing_collector' },
+			texts.live.emptyMissingCollector,
+		],
+		[
+			'lost the collector and the page is old',
+			{ status: 'stale_app', collectorAlert: 'missing_collector' },
+			'Nenhuma sessão em andamento. Recarregue a página primeiro: o coletor precisa ser restaurado.',
+		],
+	])(
+		'should say what to do first when the project %s',
+		(_case: string, monitoring: Partial<Monitoring>, text: string) => {
+			for (const sessions of [[], [idle]]) {
+				const feed: FakeFeed = fakeFeed();
+				show(feed, '', {}, monitoring);
+
+				feed.emit(ready(...sessions));
+
+				expect(darkOffice()).toHaveTextContent(text);
+				expect(screen.queryByText(texts.live.empty)).not.toBeInTheDocument();
+				expect(screen.queryByText(texts.live.notShowingUp)).not.toBeInTheDocument();
+				cleanup();
+			}
+		},
+	);
+
+	it('should keep the current text when the page is old and the collector exists', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed, '', {}, { status: 'stale_app' });
+
+		feed.emit(ready());
+
+		expect(darkOffice()).toHaveTextContent(texts.live.empty);
+		expect(screen.getByText(texts.live.notShowingUp)).toBeVisible();
+	});
+
+	it('should keep the collector warning visible when reading fails', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed, '', {}, { status: 'missing_collector', collectorAlert: 'missing_collector' });
+
+		feed.emit({ status: 'error' });
+
+		expect(screen.getByText(texts.monitoring.missingText)).toBeVisible();
+		expect(screen.getByRole('button', { name: texts.live.retry })).toBeVisible();
+		expect(screen.getByRole('button', { name: texts.live.reopen })).toBeVisible();
+	});
+
+	it('should fill a live region that was already there when files are skipped', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		const region: HTMLElement | undefined = screen
+			.getAllByRole('status')
+			.find((item: HTMLElement): boolean => item.textContent === '');
+		expect(region).toBeDefined();
+
+		for (const sessions of [[], [session('s1', [call('a', 10)])]]) {
+			feed.emit(skipping(...sessions));
+
+			expect(region).toBeInTheDocument();
+			expect(region).toHaveTextContent(texts.live.skippedFiles);
+			const announcing: HTMLElement[] = screen
+				.getAllByText(texts.live.skippedFiles)
+				.filter((item: HTMLElement): boolean =>
+					Boolean(item.closest('[role="status"], [role="alert"], [aria-live]')),
+				);
+			expect(announcing).toEqual([region]);
+		}
+
+		feed.emit(ready());
+
+		expect(region).toBeEmptyDOMElement();
+		expect(screen.queryByText(texts.live.skippedFiles)).not.toBeInTheDocument();
+	});
+
+	it('should show the orchestrator of the session by name when no call was made', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+
+		feed.emit(ready(session('s1', [], { orchestratorType: 'tech-lead-agent' })));
+
+		expect(team()).toHaveTextContent('tech-lead-agent');
+		expect(within(team()).queryByRole('button')).not.toBeInTheDocument();
+		expect(screen.queryByText(texts.live.emptyTitle)).not.toBeInTheDocument();
+	});
+
+	it('should name the main character generically when the session defines none', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+
+		feed.emit(ready(session('s1', [])));
+
+		expect(team()).toHaveTextContent(texts.live.orchestrator);
+		expect(screen.getByRole('combobox', { name: texts.live.team })).toHaveValue(
+			texts.live.orchestrator,
+		);
+	});
+
+	it('should keep one item per agent when it is called again', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		const first: AgentCall = call('a', 90, { status: 'done', endedAt: ago(60) });
+		feed.emit(ready(session('s1', [first])));
+		expect(inTeam(/alpha/)).toHaveTextContent('Concluído');
+
+		feed.emit(ready(session('s1', [first, call('b', 5, { description: 'Segunda vez' })])));
+
+		expect(within(team()).getAllByRole('button', { name: /alpha/ })).toHaveLength(1);
+		expect(inTeam(/alpha/)).toHaveTextContent('Ativo');
+		expect(inTeam(/alpha/)).toHaveTextContent('Segunda vez');
+		expect(within(tree()).getAllByRole('treeitem', { name: /^alpha/ })).toHaveLength(2);
+		openTab('Sequência');
+		expect(within(sequence()).getAllByRole('button', { name: /alpha/ })).toHaveLength(2);
+	});
+
+	it('should show parallel and nested agents, whatever their origin, the same way', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+
+		feed.emit(
+			ready(
+				session('s1', [
+					call('a', 30, { agentType: 'global-agent' }),
+					call('b', 30, { agentType: 'project-agent' }),
+					call('c', 20, { agentType: 'general-purpose', callerId: 'b' }),
+				]),
+			),
+		);
+
+		for (const name of [/global-agent/, /project-agent/, /general-purpose/]) {
+			expect(inTeam(name)).toHaveTextContent('Ativo');
+		}
+		expect(within(team()).getAllByRole('button')).toHaveLength(3);
+		expect(inTree(/^project-agent/)).toHaveAttribute('aria-level', '2');
+		expect(inTree(/^general-purpose/)).toHaveAttribute('aria-level', '3');
+		expect(team()).not.toHaveTextContent(/global |projeto|embutido/i);
+	});
+
+	it('should keep the ended session selectable and mark its open call as without signal', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		feed.emit(ready(session('s1', [call('a', 30)])));
+
+		feed.emit(
+			ready(
+				session('s1', [call('a', 30, { status: 'no_signal' })], {
+					status: 'ended',
+					endedAt: ago(0),
+				}),
+			),
+		);
+
+		expect(darkOffice()).toHaveTextContent(texts.live.empty);
+		expect(select()).toHaveTextContent(/encerrada/);
+		expect(inTree(/alpha/)).toHaveTextContent('Sem sinal');
+		expect(counters()).toContain('12,3 mil tokens');
+		openTab('Sequência');
+		expect(inSequence(/alpha/)).toHaveTextContent('Sem sinal');
+	});
+
+	it('should move to the session in progress when the automatic one ends', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		const second: Session = session('s2', [], { lastEventAt: ago(60) });
+		feed.emit(ready(session('s1', []), second));
+		expect(select().value).toBe('s1');
+
+		feed.emit(ready(session('s1', [], { status: 'ended' }), second));
+
+		expect(select().value).toBe('s2');
+	});
+
+	it('should list only the sessions of the chosen team', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		const lead: Partial<Session> = { orchestratorType: 'tech-lead-agent' };
+		feed.emit(
+			ready(
+				session('s1', [], lead),
+				session('s2', [], { ...lead, lastEventAt: ago(60) }),
+				session('s3', [], { lastEventAt: ago(90) }),
+			),
+		);
+		const teams: HTMLElement = screen.getByRole('combobox', { name: texts.live.team });
+		const options = (field: HTMLElement): number => within(field).getAllByRole('option').length;
+		expect(options(teams)).toBe(2);
+		expect(options(select())).toBe(2);
+
+		fireEvent.change(teams, { target: { value: texts.live.orchestrator } });
+
+		expect(select().value).toBe('s3');
+		expect(options(select())).toBe(1);
+	});
+
+	it('should keep the user choice when a new session arrives', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		const first: Session = session('s1', []);
+		const second: Session = session('s2', [], { lastEventAt: ago(60) });
+		feed.emit(ready(first, second));
+		fireEvent.change(select(), { target: { value: 's2' } });
+
+		feed.emit(ready(session('s3', []), first, second));
+
+		expect(select().value).toBe('s2');
+		expect(within(select()).getAllByRole('option')).toHaveLength(3);
+	});
+
+	it('should list all thirteen agents and count the ones out of the scene', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+
+		feed.emit(
+			ready(
+				session(
+					's1',
+					Array.from({ length: 13 }, (_: unknown, index: number): AgentCall =>
+						call(`c${index}`, 100 - index, { agentType: `agent-${index}` }),
+					),
+				),
+			),
+		);
+
+		expect(within(team()).getAllByRole('button')).toHaveLength(13);
+		expect(within(tree()).getAllByRole('treeitem', { name: /^agent-/ })).toHaveLength(13);
+		expect(screen.getByText('+4')).toBeVisible();
+		openTab('Sequência');
+		expect(within(sequence()).getAllByRole('button', { name: /agent-/ })).toHaveLength(13);
+	});
+});
+
+describe('Live when the project is changed', () => {
+	afterEach(() => {
+		window.location.hash = '';
+	});
+
+	function feedOf(...sessions: Session[]): LiveFeed {
+		return {
+			subscribe: (listener: (update: LiveUpdate) => void): (() => void) => {
+				listener(ready(...sessions));
+				return (): void => undefined;
+			},
+		};
+	}
+
+	const optionsOf = (name: string): (string | null)[] =>
+		within(screen.getByRole('combobox', { name }))
+			.getAllByRole('option')
+			.map((option: HTMLElement): string | null => option.getAttribute('value'));
+
+	it('should replace both the team and the session lists', async () => {
+		const feeds: Record<string, LiveFeed> = {
+			p1: feedOf(
+				session('s1', [], { orchestratorType: 'tech-lead-agent' }),
+				session('s2', [], { lastEventAt: ago(60) }),
+			),
+			p2: feedOf(session('s3', [], { orchestratorType: 'release-agent' })),
+		};
+		const catalog: FakeCatalog = fakeCatalog();
+		catalog.list.mockResolvedValue([listed('p1', 'loja'), listed('p2', 'api')]);
+		catalog.open.mockImplementation((id: string) =>
+			Promise.resolve({
+				status: 'ready',
+				project: openedProject({}, { id, live: feeds[id] }),
+			}),
+		);
+		window.location.hash = '#/p/p1/ao-vivo';
+		render(<App supported catalog={catalog} />);
+		await screen.findByRole('option', { name: 'api' });
+		expect(optionsOf(texts.live.team)).toEqual(['tech-lead-agent', texts.live.orchestrator]);
+		expect(optionsOf(texts.live.session)).toEqual(['s1']);
+
+		fireEvent.change(screen.getByRole('combobox', { name: texts.live.project }), {
+			target: { value: 'p2' },
+		});
+
+		await screen.findByDisplayValue('api');
+		expect(window.location.hash).toBe('#/p/p2/ao-vivo');
+		expect(optionsOf(texts.live.team)).toEqual(['release-agent']);
+		expect(optionsOf(texts.live.session)).toEqual(['s3']);
 	});
 });

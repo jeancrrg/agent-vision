@@ -9,7 +9,7 @@ Rodapé: botão primário de 44 *Abrir escritório* + a frase explicando que só
 ## Instalação do monitoramento (`reference/Instalacao.dc.html`)
 Cinco passos em caixas de 560: número mono, título 14/700, descrição 12 e badge de situação
 (Feito / Agora / Pendente). Ao lado, o diálogo de confirmação com a prévia do diff de
-`.claude/settings.json`. Nada é escrito sem o clique em *Instalar*.
+`.claude/settings.local.json`. Nada é escrito sem o clique em *Instalar*.
 
 ## Navegador sem suporte (`reference/Navegador.dc.html`)
 Tela centrada: cena com as luzes apagadas, badge `⚠ Navegador sem suporte`, título, o parágrafo

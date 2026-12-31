@@ -34,14 +34,16 @@
 | Este arquivo | Fases, entregas, critérios de saída, rastreabilidade, riscos, verificação e time de agentes de desenvolvimento |
 
 ## 2. Resumo da solução
-- Site estático (React + TypeScript), sem backend, a ser hospedado na Vercel ao fim do MVP (ADR-015, §9); abre no Chrome ou Edge e lê somente a pasta `.claude` do projeto pela File System Access API (ADR-017).
-- Um coletor Node.js sem dependências, instalado pelo próprio app como hook do Claude Code, grava eventos sem conteúdo sensível em `.claude/agent-vision/events/`.
+- Site estático (React + TypeScript), sem backend, a ser hospedado na Vercel ao fim do MVP (ADR-015, §9); abre no Chrome ou Edge e acessa a pasta `agent-vision/` do projeto pela File System Access API (a raiz só para configurar e remover).
+- Um coletor Node.js sem dependências, instalado pelo próprio app como hook do Claude Code, grava eventos sem conteúdo sensível em `agent-vision/events/`.
 - Um Web Worker lê os eventos de forma incremental e reconstrói as sessões: árvore de chamadas, sequência do orquestrador por pedido, tokens e estados.
 - Domínio puro e testado primeiro; interface transcrita do design system aprovado (`docs/design/`): telas Projetos, Instalação, Ao vivo, Time, Resumo, Apresentação, Navegador sem suporte e Estados. Tela sem prancha não existe no MVP.
 
 ## 3. Fases
 
 Cada fase só começa quando a anterior cumpre os critérios de saída. Ao fim de cada fase este documento é atualizado.
+
+> Desde 2026-12-30 há só testes unitários e de aceitação, em memória. Menções a E2E, `e2e/` e axe nas fases abaixo são registro do que foi feito; nas fases por fazer, o critério é coberto por teste de aceitação ou conferência manual.
 
 ### Fase 0: spike de validação técnica
 **Objetivo:** confirmar as premissas P-01 a P-06 em ambiente neutro, antes de investir em código de produto.
@@ -213,16 +215,16 @@ Telas sem prancha, se o design system as desenhar: histórico com replay, limpez
 | Projeto passa a ter uso comercial (plano Hobby da Vercel não permite) | Baixa | Médio | Migrar para o plano Pro ou para a VPS Hostinger; o build não muda (ADR-015) |
 | Agentes saem do escopo ou ignoram a arquitetura | Média | Médio | Escopo de escrita por agente, regras com `paths`, revisor obrigatório, validação do time (§8.8) |
 | Mudança no contrato de eventos quebra a ponte entre coletor e app | Média | Alto | Contrato só muda pelo `tech-lead-agent` com consulta ao `architect-agent`; teste de contrato no CI valida coletor e app contra o mesmo schema (ADR-012) |
-| Escrita em `settings.json` corrompe configuração do usuário | Baixa | Alto | Prévia, backup, verificação de mudança concorrente, testes com fixtures variadas |
+| Escrita em `settings.local.json` corrompe configuração do usuário | Baixa | Alto | Prévia, cópia temporária, verificação de mudança concorrente, testes com fixtures variadas |
 | Sequência de chamadas difícil de ler em sessões longas | Média | Médio | Agrupamento por pedido, recolher grupos, protótipo validado na Fase 2 |
-| Seletor do Linux esconde `.claude`, ou o usuário escolhe a pasta errada | Média | Baixo | Instrução na tela (Ctrl+H) e recusa de outro nome |
+| O usuário escolhe a pasta errada em vez da raiz | Média | Baixo | Instrução na tela e recusa da `.claude`, da `agent-vision/` e da pasta global |
 
 ## 6. Verificação ponta a ponta (roteiro manual)
 
 Executado no projeto sandbox da Fase 0, com os agentes `alpha`, `beta` e `gamma`.
 
-1. Abrir o app no Chrome, adicionar a pasta `.claude` do sandbox (a raiz deve ser recusada), ver o time com os três agentes e o orquestrador; trocar a cor de um agente e conferir a mesma cor na cena, no feed e no Resumo.
-2. Instalar o monitoramento; conferir na prévia e depois no arquivo que hooks pré-existentes no `settings.json` continuam iguais e que o backup existe.
+1. Abrir o app no Chrome, adicionar o projeto pela pasta raiz do sandbox (a `.claude` deve ser recusada), ver o time com os três agentes e o orquestrador; trocar a cor de um agente e conferir a mesma cor na cena, no feed e no Resumo.
+2. Configurar; conferir na prévia e depois no arquivo que hooks pré-existentes no `.claude/settings.local.json` continuam iguais, que o `settings.json` não mudou e que a cópia foi apagada.
 3. Iniciar uma sessão pedindo uma tarefa que use `alpha` e depois `beta`; os agentes aparecem ativos em até 3 s; a árvore mostra o orquestrador na raiz; a sequência mostra `1. alpha`, `2. beta` sob o pedido 1, com descrições; `gamma` aparece em "ainda não chamados".
 4. Pedir uma tarefa com `beta` e `gamma` em paralelo; ambos ativos ao mesmo tempo e marcados "em paralelo" na sequência.
 5. Fazer um segundo pedido na mesma sessão; as novas chamadas aparecem num grupo "Pedido 2".
@@ -232,20 +234,21 @@ Executado no projeto sandbox da Fase 0, com os agentes `alpha`, `beta` e `gamma`
 9. Abrir os arquivos de `events/`: nenhum prompt, resposta ou código.
 10. Editar a descrição de um agente; a tela Time atualiza em até 3 s.
 11. Aba Rede do DevTools aberta durante todo o roteiro: nenhuma requisição além do carregamento inicial.
-12. Remover o monitoramento; `settings.json` volta a ser igual ao anterior à instalação.
+12. Remover o monitoramento; `settings.local.json` volta a ter o conteúdo anterior à instalação.
 13. Comparar cada tela com a prancha, nos dois temas, em 1280 e 1440 px.
+14. Conferir acessibilidade (axe no navegador, teclado e leitor de tela), a CSP e os cabeçalhos; não há verificação automática.
 
 ## 7. Questões em aberto (decidir na Fase 1)
 
 | # | Questão | Proposta atual |
 |---|---|---|
 | Q1 | Prazo para "sem sinal" e para sessão inativa | **Decidido:** 15 min e 30 min, configuráveis (RN-05, RN-02) |
-| Q2 | `collector.mjs` deve ir para o git? | **Decidido:** sim, opcional |
+| Q2 | `collector.mjs` deve ir para o git? | **Revisto em 2026-12-30:** não; o `.gitignore` de `agent-vision/` ignora tudo (RN-10) |
 | Q3 | Licença do projeto | **Decidido:** MIT |
 | Q4 | Nome e domínio definitivos | A definir antes da Fase 7; até lá, `*.vercel.app` |
 | Q5 | Mostrar custo estimado em moeda no MVP? | **Decidido:** não; só tokens |
 | Q6 | Acesso de outro dispositivo ou compartilhamento entram no MVP? | **Decidido:** não; mantêm o app sem backend (ADR-001) |
-| Q7 | O coletor pode ler o transcript em `~/.claude/projects/` para somar tokens? | **Decidido:** sim; única leitura fora da `.claude` do projeto (ADR-017) |
+| Q7 | O coletor pode ler o transcript em `~/.claude/projects/` para somar tokens? | **Decidido:** sim; única leitura fora do projeto (ADR-017) |
 
 ## 8. Time de agentes de desenvolvimento
 
@@ -284,7 +287,7 @@ Nomes de arquivos de `docs/` e de `.claude/` (agentes, regras e skills) seguem i
 | `architect-agent` | Decidir desenho, propor ADR | `docs/adr/`, `docs/refinements/architecture.md` | Read, Grep, Glob, Write, Edit | sonnet |
 | `integration-engineer-agent` | Coletor, instalação, contrato de eventos e adaptador `claude-code` | `src/collector/`, `src/contract/`, `src/application/install/`, `src/adapters/claude-code/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `web-engineer-agent` | App, telas, worker e domínio puro | restante de `src/`, `index.html`, `docs/prototypes/` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
-| `qa-engineer-agent` | Todo teste (unidade, componente, coletor, instalação, E2E), axe, fixtures e roteiro §6 | `*.test.ts(x)`, `e2e/`, `fixtures/`, `sandbox/`, `vitest.setup.ts`, `manual-test-*.md` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
+| `qa-engineer-agent` | Todo teste (unitário e de aceitação), fixtures e roteiro §6 | `*.test.ts(x)`, `fixtures/`, `sandbox/`, `vitest.setup.ts`, `manual-test-*.md` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `devops-engineer-agent` | CI, lint, build, dependências; não faz deploy | `.github/`, `scripts/`, configs da raiz, `vercel.json` | Read, Grep, Glob, Write, Edit, Bash | sonnet |
 | `code-reviewer-agent` | Revisar e rodar a verificação | nenhum | Read, Grep, Glob, Bash | sonnet |
 | `security-reviewer-agent` | Revisar privacidade e segurança | nenhum | Read, Grep, Glob, Bash | sonnet |
@@ -303,7 +306,7 @@ O `tech-lead-agent` segue este fluxo para cada história (US); passos sem relaç
 2. **Núcleo primeiro:** `integration-engineer-agent` implementa o contrato e `web-engineer-agent` o domínio, quando a história os muda.
 3. **Implementar:** `integration-engineer-agent` (coletor, instalação, contrato, adaptador `claude-code`) e `web-engineer-agent` (domínio, app web e interface), em paralelo quando não dependem um do outro.
 4. **Aprovação 1, implementação:** o usuário aprova o que foi feito antes dos testes de aceite.
-5. **Testes:** `qa-engineer-agent` escreve todos os testes necessários (unidade, componente, coletor, instalação, E2E e axe), com um por critério Dado/Quando/Então.
+5. **Testes:** `qa-engineer-agent` escreve todos os testes necessários (unitários e de aceitação), com um por critério Dado/Quando/Então.
 6. **Aprovação 2, testes:** o usuário aprova a cobertura e os resultados antes da revisão.
 7. **Revisar e corrigir:** `code-reviewer-agent` sempre; `design-reviewer-agent` em toda entrega que toque `src/ui/`, `index.html` ou a cena; `security-reviewer-agent` em **toda** entrega do `integration-engineer-agent` e quando a mudança toca escrita em arquivos, CSP, cabeçalhos ou dependências. Achados voltam ao dono da área até não haver bloqueante; o tech lead confere a definição de pronto (§8.7).
 8. **Aprovação 3, validação final:** o usuário aprova achados, correções e checklist.
@@ -323,9 +326,9 @@ Infraestrutura (`devops-engineer-agent`) entra quando a história exige mudança
 | `collector.md` | `src/collector/**` | Zero dependências, sempre sair com 0, sem saída padrão, campos permitidos (RN-07), limites de tempo (RNF06) |
 | `privacy-security.md` | Sempre | Nada de rede, telemetria ou conteúdo sensível; escrita só nos caminhos permitidos (RNF04); CSP |
 | `ui-accessibility.md` | `src/ui/**` | Tokens em vez de valores soltos, textos só no módulo pt-BR, WCAG 2.2 AA, estado nunca só por cor |
-| `testing.md` | `**/*.test.ts`, `e2e/**`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, descrição de teste em inglês no padrão `should ... when ...` |
+| `testing.md` | `**/*.test.ts`, `fixtures/**` | Níveis de teste (ADR-012), fixtures só sintéticas, descrição de teste em inglês no padrão `should ... when ...` |
 | `git.md` | Sempre | Padrão de branches (§8.9), Conventional Commits, PR com a US, critérios cobertos e checklist de pronto |
-| `code-style.md` | `src/**`, `e2e/**`, configs, `.github/**` | Padrões de código: sem comentário, tab 4, TypeScript, nomes, dependências |
+| `code-style.md` | `src/**`, configs, `.github/**` | Padrões de código: sem comentário, tab 4, TypeScript, nomes, dependências |
 | `design-system.md` | `src/ui/**`, `docs/design/**`, `index.html` | Fonte do design, pranchas por tela, hierarquia de conflitos, verificação |
 | `component-structure.md` | `src/ui/**` | Componente em pasta própria, nomes em minúsculo com traço |
 | `documentation.md` | `docs/**`, `CLAUDE.md`, `TEAM.md`, `.claude/**` | Toda decisão nova vira ADR; mudança de regra ou contrato atualiza o documento correspondente no mesmo PR |

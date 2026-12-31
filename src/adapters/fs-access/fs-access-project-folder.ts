@@ -22,6 +22,25 @@ async function absorbMissing<T>(operation: () => Promise<T>): Promise<T | null> 
 	}
 }
 
+function hasSameBytes(bytes: Uint8Array, text: string): boolean {
+	const expected: Uint8Array = new TextEncoder().encode(text);
+	return (
+		bytes.length === expected.length &&
+		bytes.every((byte: number, i: number) => byte === expected[i])
+	);
+}
+
+async function discardIfEmpty(
+	directory: FileSystemDirectoryHandle,
+	file: FileSystemFileHandle,
+): Promise<void> {
+	try {
+		if ((await file.getFile()).size === 0) await directory.removeEntry(file.name);
+	} catch {
+		return;
+	}
+}
+
 function locate(path: string): Location {
 	const parents: string[] = assertFolderPath(path).split('/');
 	const name: string = parents.pop() ?? '';
@@ -49,38 +68,75 @@ export function createFsAccessProjectFolder(handle: FileSystemDirectoryHandle): 
 		});
 	}
 
+	async function entryKind(path: string): Promise<DirectoryEntry['kind'] | null> {
+		const { parents, name }: Location = locate(path);
+		const directory: FileSystemDirectoryHandle | null = await absorbMissing(() =>
+			directoryAt(parents),
+		);
+		if (!directory) return null;
+		try {
+			await directory.getFileHandle(name);
+			return 'file';
+		} catch (error) {
+			if (isDomError(error, 'TypeMismatchError')) return 'directory';
+			if (isDomError(error, 'NotFoundError')) return null;
+			throw error;
+		}
+	}
+
+	async function listExisting(path: string): Promise<DirectoryEntry[]> {
+		const parts: string[] = path === '' ? [] : assertFolderPath(path).split('/');
+		const directory: FileSystemDirectoryHandle = await directoryAt(parts);
+		const found: DirectoryEntry[] = [];
+		for await (const { name, kind } of directory.values()) {
+			found.push({ name, kind });
+		}
+		return found.sort((a: DirectoryEntry, b: DirectoryEntry) => a.name.localeCompare(b.name));
+	}
+
+	async function isUnchanged(
+		file: FileSystemFileHandle,
+		expected: string | null,
+	): Promise<boolean> {
+		const current: File | null = await absorbMissing(() => file.getFile());
+		if (!current) return false;
+		if (expected === null) return current.size === 0;
+		return hasSameBytes(new Uint8Array(await current.arrayBuffer()), expected);
+	}
+
+	async function writeIfUnchanged(
+		file: FileSystemFileHandle,
+		expected: string | null,
+		content: string,
+	): Promise<boolean> {
+		const writable: FileSystemWritableFileStream = await file.createWritable();
+		const discard = (): Promise<void> => writable.abort().catch((): undefined => undefined);
+		try {
+			await writable.write(content);
+			if (!(await isUnchanged(file, expected))) {
+				await discard();
+				return false;
+			}
+			await writable.close();
+			return true;
+		} catch (error) {
+			await discard();
+			throw error;
+		}
+	}
+
 	return {
 		name: handle.name,
+		entryKind,
 
 		async list(path: string): Promise<DirectoryEntry[]> {
-			const parts: string[] = path === '' ? [] : assertFolderPath(path).split('/');
-			const entries: DirectoryEntry[] | null = await absorbMissing(async () => {
-				const directory: FileSystemDirectoryHandle = await directoryAt(parts);
-				const found: DirectoryEntry[] = [];
-				for await (const { name, kind } of directory.values()) {
-					found.push({ name, kind });
-				}
-				return found;
-			});
-			return (entries ?? []).sort((a: DirectoryEntry, b: DirectoryEntry) =>
-				a.name.localeCompare(b.name),
-			);
+			return (await absorbMissing(() => listExisting(path))) ?? [];
 		},
 
+		listExisting,
+
 		async exists(path: string): Promise<boolean> {
-			const { parents, name }: Location = locate(path);
-			const directory: FileSystemDirectoryHandle | null = await absorbMissing(() =>
-				directoryAt(parents),
-			);
-			if (!directory) return false;
-			try {
-				await directory.getFileHandle(name);
-				return true;
-			} catch (error) {
-				if (isDomError(error, 'TypeMismatchError')) return true;
-				if (isDomError(error, 'NotFoundError')) return false;
-				throw error;
-			}
+			return (await entryKind(path)) !== null;
 		},
 
 		async stat(path: string): Promise<FileStat | null> {
@@ -115,6 +171,31 @@ export function createFsAccessProjectFolder(handle: FileSystemDirectoryHandle): 
 			}
 		},
 
+		async replaceText(
+			path: string,
+			expected: string | null,
+			content: string,
+		): Promise<boolean> {
+			const { parents, name }: Location = locate(path);
+			const isNew: boolean = expected === null;
+			if (isNew && (await entryKind(path)) !== null) return false;
+			const directory: FileSystemDirectoryHandle | null = isNew
+				? await directoryAt(parents, true)
+				: await absorbMissing(() => directoryAt(parents));
+			if (!directory) return false;
+			const file: FileSystemFileHandle | null = await absorbMissing(() =>
+				directory.getFileHandle(name, { create: isNew }),
+			);
+			if (!file) return false;
+			let isWritten: boolean = false;
+			try {
+				isWritten = await writeIfUnchanged(file, expected, content);
+				return isWritten;
+			} finally {
+				if (isNew && !isWritten) await discardIfEmpty(directory, file);
+			}
+		},
+
 		async createDirectory(path: string): Promise<void> {
 			await directoryAt(assertFolderPath(path).split('/'), true);
 		},
@@ -123,7 +204,7 @@ export function createFsAccessProjectFolder(handle: FileSystemDirectoryHandle): 
 			const { parents, name }: Location = locate(path);
 			await absorbMissing(async () => {
 				const directory: FileSystemDirectoryHandle = await directoryAt(parents);
-				await directory.removeEntry(name, { recursive: true });
+				await directory.removeEntry(name);
 			});
 		},
 	};

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi, type Mock, type MockInstance } from 'vitest';
 import { createMemoryProjectFolder } from '../../adapters/fs-memory/memory-project-folder';
 import type { MemoryProjectFolder } from '../../adapters/fs-memory/memory-project-folder';
-import type { Session, SessionLimits } from '../../domain/session';
+import { dayCut, type Session, type SessionLimits } from '../../domain/session';
 import type { LiveSnapshot } from '../../ports/live-feed';
 import type { DirectoryEntry, FileStat, ProjectFolder } from '../../ports/project-folder';
 import { createLiveReader, type LiveReader } from './live-reader';
 
 const ORIGIN: number = Date.parse('2026-01-01T10:00:00.000Z');
 const MINUTE: number = 60 * 1000;
-const EVENTS_FILE: string = 'agent-vision/events/session-1.jsonl';
+const EVENTS_FILE: string = 'events/session-1.jsonl';
 
 interface Setup {
 	folder: MemoryProjectFolder;
@@ -319,32 +319,34 @@ describe('createLiveReader', () => {
 	});
 
 	describe('modification time cutoff', () => {
-		const stale: number = ORIGIN - 31 * MINUTE;
+		const cut: number = dayCut(at(0));
+		const stale: number = cut - 1;
 
 		it.each([[true], [false]])(
-			'should not read a never seen old file when full is %s',
+			'should not read a file changed before the day cut when full is %s',
 			async (full: boolean) => {
-				const { folder, reader } = setup({ [EVENTS_FILE]: sessionStart(1, -40) }, stale);
+				const { folder, reader } = setup({ [EVENTS_FILE]: sessionStart(1, -900) }, stale);
 				const spy: MockInstance = vi.spyOn(folder, 'readBytes');
 
 				const snapshot: LiveSnapshot = await reader.poll(at(0), { full });
 
 				expect(spy).not.toHaveBeenCalled();
-				expect(snapshot.sessions).toEqual([]);
+				expect(snapshot).toEqual({ sessions: [], skippedFiles: 0 });
 			},
 		);
 
-		it('should read a file whose age is exactly the inactivity limit', async () => {
-			const { reader } = setup({ [EVENTS_FILE]: sessionStart(1, -30) }, ORIGIN - 30 * MINUTE);
+		it('should read a file changed exactly at the day cut', async () => {
+			const { folder, reader } = setup({ [EVENTS_FILE]: sessionStart(1, 0) }, cut);
+			const spy: MockInstance = vi.spyOn(folder, 'readBytes');
 
-			const snapshot: LiveSnapshot = await reader.poll(at(0), { full: false });
+			await reader.poll(at(0), { full: false });
 
-			expect(only(snapshot).status).toBe('inactive');
+			expect(spy).toHaveBeenCalledTimes(1);
 		});
 
 		it('should read the whole file on the next poll when an old file changes', async () => {
 			const { folder, reader, setFileTime } = setup(
-				{ [EVENTS_FILE]: sessionStart(1, -40) },
+				{ [EVENTS_FILE]: sessionStart(1, -900) },
 				stale,
 			);
 			await reader.poll(at(0), { full: false });
@@ -353,18 +355,101 @@ describe('createLiveReader', () => {
 
 			const snapshot: LiveSnapshot = await reader.poll(at(1), { full: false });
 
-			expect(only(snapshot).startedAt).toBe(at(-40).toISOString());
+			expect(only(snapshot).startedAt).toBe(at(-900).toISOString());
 			expect(only(snapshot).requests).toHaveLength(1);
 		});
 
-		it('should not apply the cutoff when the file is already known', async () => {
-			const { reader } = setup({ [EVENTS_FILE]: sessionStart(1, 0) + agentStart(2, 1) });
-			const active: Session = only(await reader.poll(at(2), { full: false }));
+		it('should drop a known file when it falls behind the day cut', async () => {
+			const { reader } = setup({ [EVENTS_FILE]: sessionStart(1, 0) });
+			const before: LiveSnapshot = await reader.poll(at(1), { full: false });
 
-			const later: Session = only(await reader.poll(at(120), { full: true }));
+			const after: LiveSnapshot = await reader.poll(at(3 * 24 * 60), { full: true });
 
-			expect(active.status).toBe('active');
-			expect(later.status).toBe('inactive');
+			expect(before.sessions).toHaveLength(1);
+			expect(after.sessions).toEqual([]);
+		});
+
+		it('should show an ended session as ended when the app is opened later in the day', async () => {
+			const { reader } = setup({
+				[EVENTS_FILE]:
+					sessionStart(1, 0) +
+					agentStart(2, 1) +
+					line(3, 2, 'session-1', { event: 'session_end', reason: 'other' }),
+			});
+
+			const session: Session = only(await reader.poll(at(3), { full: false }));
+
+			expect(session.status).toBe('ended');
+			expect(session.calls[0]?.status).toBe('no_signal');
+		});
+	});
+
+	describe('reading limits', () => {
+		const MIB: number = 1024 * 1024;
+
+		function sized(
+			count: number,
+			sizeOf: (index: number) => number,
+		): { reader: LiveReader; readBytes: Mock<ProjectFolder['readBytes']> } {
+			const files: Record<string, string> = Object.fromEntries(
+				Array.from({ length: count }, (_: unknown, index: number): [string, string] => [
+					`events/s${String(index).padStart(4, '0')}.jsonl`,
+					sessionStart(index + 1, 0, `s${index}`),
+				]),
+			);
+			const { folder } = setup(files);
+			const readBytes: Mock<ProjectFolder['readBytes']> = vi.fn<ProjectFolder['readBytes']>(
+				(path: string, offset: number): Promise<Uint8Array | null> =>
+					folder.readBytes(path, offset),
+			);
+			const reader: LiveReader = createLiveReader({
+				...folder,
+				readBytes,
+				stat: async (path: string): Promise<FileStat | null> => {
+					const stat: FileStat | null = await folder.stat(path);
+					const index: number = Number(path.slice('events/s'.length, -'.jsonl'.length));
+					return stat === null
+						? null
+						: { size: sizeOf(index), lastModified: stat.lastModified - index };
+				},
+			});
+			return { reader, readBytes };
+		}
+
+		it.each<[number, number, number]>([
+			[32 * MIB, 1, 0],
+			[32 * MIB + 1, 0, 1],
+		])(
+			'should apply the limit per file to a file of %i bytes',
+			async (size: number, read: number, skipped: number) => {
+				const { reader, readBytes } = sized(1, () => size);
+
+				const snapshot: LiveSnapshot = await reader.poll(at(1), { full: false });
+
+				expect(readBytes).toHaveBeenCalledTimes(read);
+				expect(snapshot.skippedFiles).toBe(skipped);
+			},
+		);
+
+		it('should skip the older files when the total would exceed 64 MiB', async () => {
+			const { reader, readBytes } = sized(3, () => 32 * MIB);
+
+			const snapshot: LiveSnapshot = await reader.poll(at(1), { full: false });
+
+			expect(readBytes.mock.calls.map(([path]: [string, number]): string => path)).toEqual([
+				'events/s0000.jsonl',
+				'events/s0001.jsonl',
+			]);
+			expect(snapshot.skippedFiles).toBe(1);
+		});
+
+		it('should read only the 500 most recent files', async () => {
+			const { reader, readBytes } = sized(502, () => 100);
+
+			const snapshot: LiveSnapshot = await reader.poll(at(1), { full: false });
+
+			expect(readBytes).toHaveBeenCalledTimes(500);
+			expect(snapshot.skippedFiles).toBe(2);
 		});
 	});
 
@@ -381,13 +466,13 @@ describe('createLiveReader', () => {
 
 			const snapshot: LiveSnapshot = await reader.poll(at(0), { full: false });
 
-			expect(snapshot).toEqual({ team: [], sessions: [] });
+			expect(snapshot).toEqual({ sessions: [], skippedFiles: 0 });
 		});
 
 		it('should leave out a jsonl file that has no valid event', async () => {
 			const { reader } = setup({
 				[EVENTS_FILE]: 'garbage\n{"v":1}\n',
-				'agent-vision/events/other.jsonl': '',
+				'events/other.jsonl': '',
 			});
 
 			const snapshot: LiveSnapshot = await reader.poll(at(0), { full: false });
@@ -397,8 +482,8 @@ describe('createLiveReader', () => {
 
 		it('should ignore files that are not jsonl', async () => {
 			const { folder, reader } = setup({
-				'agent-vision/events/notes.txt': sessionStart(1, 0),
-				'agent-vision/events/nested/inner.jsonl': sessionStart(2, 0),
+				'events/notes.txt': sessionStart(1, 0),
+				'events/nested/inner.jsonl': sessionStart(2, 0),
 			});
 			const spy: MockInstance = vi.spyOn(folder, 'readBytes');
 
@@ -471,8 +556,8 @@ describe('createLiveReader', () => {
 
 		it('should return the sessions in the order of the listing', async () => {
 			const { reader } = setup({
-				'agent-vision/events/a.jsonl': sessionStart(1, 0, 'zeta'),
-				'agent-vision/events/b.jsonl': sessionStart(2, 0, 'alpha'),
+				'events/a.jsonl': sessionStart(1, 0, 'zeta'),
+				'events/b.jsonl': sessionStart(2, 0, 'alpha'),
 			});
 
 			const snapshot: LiveSnapshot = await reader.poll(at(1), { full: false });
@@ -481,17 +566,6 @@ describe('createLiveReader', () => {
 				'zeta',
 				'alpha',
 			]);
-		});
-
-		it('should include the team names in the snapshot', async () => {
-			const { reader } = setup({
-				'agents/backend.md': '---\nname: api-builder\n---\n',
-				[EVENTS_FILE]: sessionStart(1, 0),
-			});
-
-			const snapshot: LiveSnapshot = await reader.poll(at(1), { full: false });
-
-			expect(snapshot.team).toEqual(['api-builder']);
 		});
 	});
 
@@ -513,20 +587,6 @@ describe('createLiveReader', () => {
 			expect(silent.calls[0]?.status).toBe('no_signal');
 			expect(silent.status).toBe('active');
 			expect(inactive.status).toBe('inactive');
-		});
-
-		it('should apply the given inactivity limit to the cutoff of unknown files', async () => {
-			const { folder, reader } = setup(
-				{ [EVENTS_FILE]: sessionStart(1, -3) },
-				ORIGIN - 3 * MINUTE,
-				limits,
-			);
-			const spy: MockInstance = vi.spyOn(folder, 'readBytes');
-
-			const snapshot: LiveSnapshot = await reader.poll(at(0), { full: true });
-
-			expect(spy).not.toHaveBeenCalled();
-			expect(snapshot.sessions).toEqual([]);
 		});
 	});
 });

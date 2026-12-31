@@ -97,7 +97,7 @@ describe('CallSequence', () => {
 		const item: HTMLElement = screen.getByRole('button');
 		expect(item).toHaveTextContent('alpha');
 		expect(item).toHaveTextContent('Mapear o fluxo');
-		expect(item).toHaveTextContent('Mapear o fluxo · via orquestrador');
+		expect(item).toHaveTextContent('Mapear o fluxo · via Orquestrador');
 		expect(item).toHaveTextContent(/Concluído\s+1m48s/);
 		expect(item).toHaveTextContent('38,6 mil tokens');
 	});
@@ -144,7 +144,7 @@ describe('CallSequence', () => {
 		show(session([call('a', 10, { callerId: undefined })]));
 
 		expect(screen.getByRole('button')).toHaveTextContent('Chamador desconhecido');
-		expect(screen.getByRole('button')).not.toHaveTextContent('orquestrador');
+		expect(screen.getByRole('button')).not.toHaveTextContent('Orquestrador');
 	});
 
 	it('should stack parallel calls one per row when they start together', () => {
@@ -250,7 +250,7 @@ describe('CallSequence', () => {
 	it('should show only the caller when the call has no description', () => {
 		show(session([call('a', 10)]));
 
-		expect(screen.getByTitle('via orquestrador')).toBeVisible();
+		expect(screen.getByTitle('via Orquestrador')).toBeVisible();
 	});
 
 	it('should show the number of calls of each request in its header', () => {

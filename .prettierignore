@@ -3,7 +3,6 @@ dist
 generated
 coverage
 playwright-report
-test-results
 .vercel
 package-lock.json
 docs
@@ -14,3 +13,4 @@ fixtures
 sandbox
 src/ui/tokens
 src/ui/assets/pixel
+/agent-vision/

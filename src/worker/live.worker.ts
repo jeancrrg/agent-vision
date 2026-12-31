@@ -7,7 +7,7 @@ import { createLiveLoop, type LiveLoop } from './live-loop';
 
 const clock: Clock = { now: (): Date => new Date() };
 
-const CLAUDE_FOLDER_NAME: string = '.claude';
+const DATA_FOLDER_NAME: string = 'agent-vision';
 
 let loop: LiveLoop | null = null;
 
@@ -47,7 +47,7 @@ function open(handle: unknown): void {
 	if (
 		loop !== null ||
 		!(handle instanceof FileSystemDirectoryHandle) ||
-		handle.name !== CLAUDE_FOLDER_NAME
+		handle.name.toLowerCase() !== DATA_FOLDER_NAME
 	) {
 		respond({ status: 'error' });
 		return;

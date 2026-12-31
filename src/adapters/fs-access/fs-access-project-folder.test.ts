@@ -13,6 +13,7 @@ interface Disk {
 	opened: string[];
 	failWrite: boolean;
 	aborted: number;
+	duringWrite?: () => void;
 }
 
 const missing = (): DOMException => new DOMException('ausente', 'NotFoundError');
@@ -47,6 +48,7 @@ class FakeFile {
 			write: (content: string): Promise<void> => {
 				if (this.disk.failWrite) return Promise.reject(new Error('disco cheio'));
 				pending = new Uint8Array(new TextEncoder().encode(content));
+				this.disk.duringWrite?.();
 				return Promise.resolve();
 			},
 			close: (): Promise<void> => {
@@ -253,10 +255,21 @@ describe('createFsAccessProjectFolder', () => {
 		await expect(folder.readBytes('settings.json', 0)).resolves.toHaveLength(3);
 	});
 
-	it('should remove a folder with its content', async () => {
+	it('should reject and keep the content when the folder to remove is not empty', async () => {
 		const { folder }: Fake = fake();
 		await folder.writeText('d/sub/a.txt', 'x');
 
+		await expect(folder.remove('d')).rejects.toThrow('não vazia');
+
+		await expect(folder.readText('d/sub/a.txt')).resolves.toBe('x');
+	});
+
+	it('should remove a file and then each folder when they are already empty', async () => {
+		const { folder }: Fake = fake();
+		await folder.writeText('d/sub/a.txt', 'x');
+
+		await folder.remove('d/sub/a.txt');
+		await folder.remove('d/sub');
 		await folder.remove('d');
 
 		await expect(folder.list('')).resolves.toEqual([]);
@@ -272,6 +285,7 @@ describe('createFsAccessProjectFolder', () => {
 			const { disk, folder }: Fake = fake();
 			const operations: (() => Promise<unknown>)[] = [
 				() => folder.list(path),
+				() => folder.listExisting(path),
 				() => folder.exists(path),
 				() => folder.stat(path),
 				() => folder.readText(path),
@@ -306,5 +320,172 @@ describe('createFsAccessProjectFolder', () => {
 
 		await expect(folder.list('agents')).rejects.toThrow('sem permissão');
 		await expect(folder.readText('agents/a.md')).rejects.toThrow('sem permissão');
+	});
+});
+
+describe('createFsAccessProjectFolder listExisting', () => {
+	it('should list the entries in name order', async () => {
+		const { folder }: Fake = fake();
+		await folder.writeText('d/b.txt', 'x');
+		await folder.writeText('d/a.txt', 'x');
+
+		await expect(folder.listExisting('d')).resolves.toEqual([
+			{ name: 'a.txt', kind: 'file' },
+			{ name: 'b.txt', kind: 'file' },
+		]);
+	});
+
+	it('should return an empty list for an empty folder', async () => {
+		const { folder }: Fake = fake();
+		await folder.createDirectory('d');
+
+		await expect(folder.listExisting('d')).resolves.toEqual([]);
+		await expect(folder.listExisting('')).resolves.toHaveLength(1);
+	});
+
+	it.each<[string, string, string]>([
+		['a missing folder', 'nada', 'ausente'],
+		['a file', 'a.txt', 'tipo errado'],
+	])(
+		'should reject %s while list returns nothing',
+		async (_name: string, path: string, message: string) => {
+			const { folder }: Fake = fake();
+			await folder.writeText('a.txt', 'x');
+
+			await expect(folder.listExisting(path)).rejects.toThrow(message);
+			await expect(folder.list(path)).resolves.toEqual([]);
+		},
+	);
+});
+
+function overwrite(root: FakeDirectory, name: string, text: string): void {
+	(root.children.get(name) as FakeFile).bytes = new TextEncoder().encode(text);
+}
+
+describe('createFsAccessProjectFolder replaceText', () => {
+	it('should write the new content when the file did not change', async () => {
+		const { disk, folder }: Fake = fake();
+		await folder.writeText('settings.json', 'antes');
+
+		await expect(folder.replaceText('settings.json', 'antes', 'depois')).resolves.toBe(true);
+
+		await expect(folder.readText('settings.json')).resolves.toBe('depois');
+		expect(disk.aborted).toBe(0);
+	});
+
+	it.each<[string, string]>([
+		['has another size', 'mudou por fora'],
+		['has the same size', 'ANTES'],
+	])(
+		'should not overwrite the file when its content %s during the write',
+		async (_name: string, newer: string) => {
+			const { disk, root, folder }: Fake = fake();
+			await folder.writeText('settings.json', 'antes');
+			disk.duringWrite = () => overwrite(root, 'settings.json', newer);
+
+			await expect(folder.replaceText('settings.json', 'antes', 'depois')).resolves.toBe(
+				false,
+			);
+
+			await expect(folder.readText('settings.json')).resolves.toBe(newer);
+			expect(disk.aborted).toBe(1);
+		},
+	);
+
+	it('should not write when the file disappears during the write', async () => {
+		const { disk, root, folder }: Fake = fake();
+		await folder.writeText('settings.json', 'antes');
+		const file: FakeFile = root.children.get('settings.json') as FakeFile;
+		disk.duringWrite = () => {
+			file.getFile = () => Promise.reject(missing());
+		};
+
+		await expect(folder.replaceText('settings.json', 'antes', 'depois')).resolves.toBe(false);
+
+		expect(new TextDecoder().decode(file.bytes)).toBe('antes');
+		expect(disk.aborted).toBe(1);
+	});
+
+	it('should create the file and its folders when none was expected', async () => {
+		const { folder }: Fake = fake();
+
+		await expect(folder.replaceText('a/b.json', null, 'novo')).resolves.toBe(true);
+
+		await expect(folder.readText('a/b.json')).resolves.toBe('novo');
+	});
+
+	it('should keep the existing file when none was expected', async () => {
+		const { folder }: Fake = fake();
+		await folder.writeText('settings.json', 'antes');
+
+		await expect(folder.replaceText('settings.json', null, 'depois')).resolves.toBe(false);
+
+		await expect(folder.readText('settings.json')).resolves.toBe('antes');
+	});
+
+	it('should keep an existing empty file when none was expected', async () => {
+		const { folder }: Fake = fake();
+		await folder.writeText('settings.json', '');
+
+		await expect(folder.replaceText('settings.json', null, 'depois')).resolves.toBe(false);
+
+		await expect(folder.readText('settings.json')).resolves.toBe('');
+	});
+
+	it('should keep the content that appears while a new file is being written', async () => {
+		const { disk, root, folder }: Fake = fake();
+		disk.duringWrite = () => overwrite(root, 'settings.json', 'de outro');
+
+		await expect(folder.replaceText('settings.json', null, 'novo')).resolves.toBe(false);
+
+		await expect(folder.readText('settings.json')).resolves.toBe('de outro');
+	});
+
+	it.each<[string, string]>([
+		['folder', 'nada/settings.json'],
+		['file', 'settings.json'],
+	])(
+		'should create nothing when the expected %s is missing',
+		async (_name: string, path: string) => {
+			const { root, folder }: Fake = fake();
+
+			await expect(folder.replaceText(path, 'antes', 'depois')).resolves.toBe(false);
+
+			expect(root.children.size).toBe(0);
+		},
+	);
+
+	it('should abort and keep the previous content when the write fails', async () => {
+		const { disk, folder }: Fake = fake();
+		await folder.writeText('settings.json', 'antes');
+		disk.failWrite = true;
+
+		await expect(folder.replaceText('settings.json', 'antes', 'depois')).rejects.toThrow(
+			'disco cheio',
+		);
+
+		await expect(folder.readText('settings.json')).resolves.toBe('antes');
+		expect(disk.aborted).toBe(1);
+	});
+
+	it('should remove the empty file it created when the write fails', async () => {
+		const { disk, root, folder }: Fake = fake();
+		disk.failWrite = true;
+
+		await expect(folder.replaceText('settings.json', null, 'novo')).rejects.toThrow(
+			'disco cheio',
+		);
+
+		expect(root.children.size).toBe(0);
+	});
+
+	it('should report the write failure when the empty file cannot be removed', async () => {
+		const { disk, root, folder }: Fake = fake();
+		disk.failWrite = true;
+		root.removeEntry = () => Promise.reject(denied());
+
+		await expect(folder.replaceText('settings.json', null, 'novo')).rejects.toThrow(
+			'disco cheio',
+		);
 	});
 });

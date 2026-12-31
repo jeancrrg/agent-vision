@@ -32,8 +32,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
 }
 
-function isTeam(value: unknown): value is readonly string[] {
-	return Array.isArray(value) && value.every((item: unknown) => typeof item === 'string');
+function isCount(value: unknown): boolean {
+	return typeof value === 'number' && Number.isInteger(value) && value >= 0;
 }
 
 function isText(value: unknown): value is string {
@@ -97,7 +97,7 @@ function isSessions(value: unknown): value is readonly Session[] {
 }
 
 function isSnapshot(value: unknown): value is LiveSnapshot {
-	return isRecord(value) && isTeam(value.team) && isSessions(value.sessions);
+	return isRecord(value) && isSessions(value.sessions) && isCount(value.skippedFiles);
 }
 
 function parseUpdate(data: unknown): LiveUpdate | null {

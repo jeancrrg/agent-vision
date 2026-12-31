@@ -1,7 +1,8 @@
 import { useId } from 'react';
 import { callSequence, type SequenceCall, type SequenceItem } from '../../../domain/call-sequence';
 import { callDurationMs, type Session } from '../../../domain/session';
-import { callBadge, callerName, callTime, callTokensLabel } from '../../format';
+import { agentColors, callBadge, callerName, callTime, callTokensLabel } from '../../format';
+import type { AgentColor } from '../../kit/agent-avatar/agent-avatar';
 import { SequenceItem as Item } from '../../kit/sequence-item/sequence-item';
 import { texts } from '../../texts';
 import { RequestHeader } from '../request-header/request-header';
@@ -12,6 +13,7 @@ interface Selection {
 	now: Date;
 	selectedId: string | null;
 	onSelect: (id: string) => void;
+	colors: ReadonlyMap<string, AgentColor | undefined>;
 }
 
 function tagsOf({ call, occurrence, parallelGroup }: SequenceCall): string[] {
@@ -26,7 +28,7 @@ function tagsOf({ call, occurrence, parallelGroup }: SequenceCall): string[] {
 
 function CallItem({
 	entry,
-	selection: { session, now, selectedId, onSelect },
+	selection: { session, now, selectedId, onSelect, colors },
 }: {
 	entry: SequenceCall;
 	selection: Selection;
@@ -38,6 +40,7 @@ function CallItem({
 	return (
 		<Item
 			agentType={call.agentType}
+			color={colors.get(call.agentType)}
 			position={String(position)}
 			name={call.agentType}
 			state={callBadge(call.status, ms).state}
@@ -84,9 +87,15 @@ export function CallSequence({
 	now,
 	selectedId,
 	onSelect,
-}: Selection & { ref: React.Ref<HTMLElement> }): React.JSX.Element {
+}: Omit<Selection, 'colors'> & { ref: React.Ref<HTMLElement> }): React.JSX.Element {
 	const items: SequenceItem[] = callSequence(session);
-	const selection: Selection = { session, now, selectedId, onSelect };
+	const selection: Selection = {
+		session,
+		now,
+		selectedId,
+		onSelect,
+		colors: agentColors(session),
+	};
 
 	return (
 		<section ref={ref} tabIndex={-1} aria-label={texts.live.sequence} className={styles.panel}>

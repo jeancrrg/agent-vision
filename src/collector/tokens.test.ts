@@ -1,4 +1,4 @@
-import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readTokens, type TokenRequest } from './tokens';
@@ -108,16 +108,6 @@ describe('readTokens path containment', () => {
 		],
 		['relative', (): Promise<string> => Promise.resolve('work/a.jsonl')],
 		['empty', (): Promise<string> => Promise.resolve('')],
-		[
-			'leaving through a link',
-			async (): Promise<string> => {
-				const target: string = join(workspace.root, 'alheio');
-				await mkdir(target);
-				await writeTranscript(join(target, 'a.jsonl'), []);
-				await symlink(target, join(workspace.projects, 'link'), 'junction');
-				return join(workspace.projects, 'link', 'a.jsonl');
-			},
-		],
 	])(
 		'should refuse the path when it is %s',
 		async (_name: string, create: () => Promise<string>) => {

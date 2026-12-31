@@ -31,35 +31,55 @@ function session(calls: AgentCall[]): Session {
 }
 
 function entry(calls: AgentCall[], agentType: string): RosterEntry | undefined {
-	return teamRoster(session(calls), ['alpha', 'beta']).agents.find(
+	return teamRoster(session(calls)).agents.find(
 		(item: RosterEntry): boolean => item.agentType === agentType,
 	);
 }
 
-describe('teamRoster', () => {
-	it('should list every team agent as never called when the session has no calls', () => {
-		const { agents, waitingFor } = teamRoster(session([]), ['alpha', 'beta']);
+function distinctCalls(count: number): AgentCall[] {
+	return Array.from({ length: count }, (_: unknown, index: number): AgentCall =>
+		call(`${index + 1}`, `agent-${index + 1}`, index + 1, 'done'),
+	);
+}
 
-		expect(
-			agents.map(({ agentType, state, lost }: RosterEntry): unknown[] => [
-				agentType,
-				state,
-				lost,
-			]),
-		).toEqual([
-			['alpha', 'never_called', false],
-			['beta', 'never_called', false],
-		]);
-		expect(waitingFor).toBe(0);
+const colorsOf = (calls: AgentCall[]): [string, number | undefined][] =>
+	teamRoster(session(calls)).agents.map(({ agentType, color }: RosterEntry) => [
+		agentType,
+		color,
+	]);
+
+describe('teamRoster', () => {
+	it('should be empty when the session has no calls', () => {
+		expect(teamRoster(session([]))).toEqual({ agents: [], waitingFor: 0 });
 	});
 
-	it('should include a called agent that is not part of the team', () => {
-		const { agents } = teamRoster(session([call('1', 'outsider', 1, 'done')]), ['alpha']);
+	it('should list each called agent once, in order of first call', () => {
+		const { agents } = teamRoster(
+			session([
+				call('3', 'alpha', 3, 'done'),
+				call('2', 'beta', 2, 'done'),
+				call('1', 'alpha', 1, 'done'),
+			]),
+		);
 
 		expect(agents.map(({ agentType }: RosterEntry): string => agentType)).toEqual([
 			'alpha',
-			'outsider',
+			'beta',
 		]);
+	});
+
+	it('should repeat the colors from the thirteenth agent on', () => {
+		const colors: (number | undefined)[] = colorsOf(distinctCalls(14)).map(
+			([, color]: [string, number | undefined]) => color,
+		);
+
+		expect(colors).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2]);
+	});
+
+	it('should keep the colors of the agents already shown when new ones arrive', () => {
+		const before: [string, number | undefined][] = colorsOf(distinctCalls(12));
+
+		expect(colorsOf(distinctCalls(13)).slice(0, 12)).toEqual(before);
 	});
 
 	it('should show the running call when a later call of the same agent is done', () => {
@@ -105,7 +125,6 @@ describe('teamRoster', () => {
 				call('4', 'beta', 4, 'done'),
 				call('5', 'beta', 5, 'no_signal'),
 			]),
-			[],
 		);
 
 		expect(waitingFor).toBe(2);

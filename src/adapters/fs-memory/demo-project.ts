@@ -1,22 +1,22 @@
-import { createMemoryProjectFolder, type MemoryProjectFolder } from './memory-project-folder';
+export const DEMO_PROJECT_NAME: string = 'projeto-demo';
 
-const agent = (name: string, description: string): string =>
-	`---\nname: ${name}\ndescription: ${description}\n---\n\nAgente sintético da demonstração.\n`;
-
-export const DEMO_AGENTS: Readonly<Record<'alpha' | 'beta' | 'gamma', string>> = {
-	alpha: 'Primeiro agente de exemplo.',
-	beta: 'Segundo agente de exemplo.',
-	gamma: 'Terceiro agente de exemplo.',
+export const DEMO_ORCHESTRATORS: Readonly<Record<'delivery' | 'design', string>> = {
+	delivery: 'tech-lead',
+	design: 'design-lead',
 };
 
-export function createDemoProjectFolder(): MemoryProjectFolder {
-	return createMemoryProjectFolder(
-		'projeto-demo',
-		Object.fromEntries(
-			Object.entries(DEMO_AGENTS).map(([name, description]: [string, string]) => [
-				`agents/${name}.md`,
-				agent(name, description),
-			]),
-		),
-	);
-}
+export const DEMO_LARGE_TEAM: readonly string[] = [
+	'analyst',
+	'architect',
+	'backend',
+	'frontend',
+	'data',
+	'mobile',
+	'security',
+	'devops',
+	'tester',
+	'reviewer',
+	'writer',
+	'designer',
+	'support',
+];

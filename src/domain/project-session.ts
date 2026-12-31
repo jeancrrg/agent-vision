@@ -18,6 +18,7 @@ import {
 	type SessionRequest,
 	type SessionStatus,
 } from './session';
+import { sessionWaits, type SessionWaits } from './session-waits';
 
 type EventOf<Name extends AgentVisionEvent['event']> = Extract<AgentVisionEvent, { event: Name }>;
 
@@ -67,6 +68,21 @@ function findEnd(events: readonly AgentVisionEvent[]): SessionEndEvent | undefin
 	return reopened ? undefined : end;
 }
 
+interface CallQueue {
+	calls: AgentCallEvent[];
+	next: number;
+}
+
+function queuesByAgentType(calls: readonly AgentCallEvent[]): Map<string, CallQueue> {
+	const queues: Map<string, CallQueue> = new Map<string, CallQueue>();
+	for (const call of calls) {
+		const queue: CallQueue = queues.get(call.agentType) ?? { calls: [], next: 0 };
+		queue.calls.push(call);
+		queues.set(call.agentType, queue);
+	}
+	return queues;
+}
+
 function correlate(
 	starts: readonly AgentStartEvent[],
 	calls: readonly AgentCallEvent[],
@@ -77,34 +93,28 @@ function correlate(
 		(call: AgentCallEvent): string => call.toolUseId,
 	);
 	const origins: Map<string, AgentCallEvent> = new Map<string, AgentCallEvent>();
-	const claim: (agentId: string, call: AgentCallEvent | undefined) => void = (
-		agentId: string,
-		call: AgentCallEvent | undefined,
-	): void => {
-		if (call === undefined) return;
-		origins.set(agentId, call);
-		pending.delete(call.toolUseId);
-	};
 	for (const link of links.values()) {
-		claim(link.agentId, pending.get(link.toolUseId));
+		const call: AgentCallEvent | undefined = pending.get(link.toolUseId);
+		if (call === undefined) continue;
+		origins.set(link.agentId, call);
+		pending.delete(call.toolUseId);
 	}
+	const queues: Map<string, CallQueue> = queuesByAgentType([...pending.values()]);
 	for (const start of starts) {
 		if (links.has(start.agentId)) continue;
-		claim(
-			start.agentId,
-			[...pending.values()].find(
-				(call: AgentCallEvent): boolean =>
-					call.agentType === start.agentType &&
-					Date.parse(call.time) <= Date.parse(start.time),
-			),
-		);
+		const queue: CallQueue | undefined = queues.get(start.agentType);
+		const call: AgentCallEvent | undefined = queue?.calls[queue.next];
+		if (queue === undefined || call === undefined) continue;
+		if (Date.parse(call.time) > Date.parse(start.time)) continue;
+		origins.set(start.agentId, call);
+		queue.next += 1;
 	}
 	return origins;
 }
 
 function toCalls(events: readonly AgentVisionEvent[], silent: boolean): AgentCall[] {
 	const agents: AgentStarts[] = [...startsByAgent(ofKind(events, 'agent_start')).values()];
-	const sessionEnds: SessionEndEvent[] = ofKind(events, 'session_end');
+	const lastEnd: SessionEndEvent | undefined = ofKind(events, 'session_end').at(-1);
 	const stops: Map<string, AgentStopEvent> = new Map<string, AgentStopEvent>(
 		ofKind(events, 'agent_stop').map((stop: AgentStopEvent): [string, AgentStopEvent] => [
 			stop.agentId,
@@ -122,9 +132,7 @@ function toCalls(events: readonly AgentVisionEvent[], silent: boolean): AgentCal
 		const stop: AgentStopEvent | undefined = stops.get(start.agentId);
 		const closingStop: AgentStopEvent | undefined =
 			stop !== undefined && byTimeThenId(stop, latest) > 0 ? stop : undefined;
-		const interrupted: boolean = sessionEnds.some(
-			(end: SessionEndEvent): boolean => byTimeThenId(end, latest) > 0,
-		);
+		const interrupted: boolean = lastEnd !== undefined && byTimeThenId(lastEnd, latest) > 0;
 		return {
 			id: start.agentId,
 			agentType: start.agentType,
@@ -177,12 +185,12 @@ export function projectSession(
 
 	const end: SessionEndEvent | undefined = findEnd(ordered);
 	const quietMs: number = now.getTime() - Date.parse(last.time);
-	const status: SessionStatus =
-		end !== undefined ? 'ended' : quietMs >= limits.inactiveMs ? 'inactive' : 'active';
-	const calls: AgentCall[] = toCalls(
-		ordered,
-		status !== 'active' || quietMs >= limits.noSignalMs,
-	);
+	const waits: SessionWaits | undefined = sessionWaits(ordered, now);
+	const inactive: boolean = waits === undefined && quietMs >= limits.inactiveMs;
+	const status: SessionStatus = end !== undefined ? 'ended' : inactive ? 'inactive' : 'active';
+	const awaitingApproval: boolean = waits !== undefined && waits.approvals.length > 0;
+	const silent: boolean = !awaitingApproval && quietMs >= limits.noSignalMs;
+	const calls: AgentCall[] = toCalls(ordered, status !== 'active' || silent);
 	const orchestratorTokens: Tokens | undefined =
 		ofKind(ordered, 'turn_stop').findLast(
 			(turn: TurnStopEvent): boolean => turn.tokens !== null,
@@ -196,6 +204,10 @@ export function projectSession(
 		status,
 		requests: toRequests(ordered),
 		calls,
+		waits,
+		orchestratorType: ofKind(ordered, 'session_start').findLast(
+			(start: SessionStartEvent): boolean => start.agentType !== undefined,
+		)?.agentType,
 		orchestratorTokens,
 		tokensTotal: sumTokens([
 			orchestratorTokens,

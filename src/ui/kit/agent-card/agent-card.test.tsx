@@ -55,7 +55,7 @@ describe('AgentCard', () => {
 		['active', 'Ativo'],
 		['done', 'Concluído'],
 		['noSignal', 'Sem sinal'],
-		['idle', 'Aguardando'],
+		['idle', 'Esperando agentes'],
 		['neverCalled', 'Nunca chamado'],
 	])('should show icon and text when the state is %s', (state: BadgeState, text: string) => {
 		render(<AgentCard {...agent} state={state} />);

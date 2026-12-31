@@ -775,3 +775,103 @@ describe('projectSession', () => {
 		});
 	});
 });
+
+describe('projectSession waiting for the user', () => {
+	function waitStart(minute: number, agentId: string | null = null): AgentVisionEvent {
+		return { ...base(minute), event: 'wait_start', kind: 'permission', agentId };
+	}
+
+	function toolBatch(minute: number, agentId: string | null = null): AgentVisionEvent {
+		return { ...base(minute), event: 'tool_batch', agentId };
+	}
+
+	function agentStart(minute: number): AgentStartEvent {
+		return { ...base(minute), event: 'agent_start', agentId: 'a1', agentType: 'backend' };
+	}
+
+	function turnStop(minute: number, runningAgents: number): TurnStopEvent {
+		return { ...base(minute), event: 'turn_stop', tokens: null, runningAgents };
+	}
+
+	function projected(events: AgentVisionEvent[], minute: number): Session {
+		const session: Session | null = projectSession(events, instant(minute));
+		if (session === null) throw new Error('expected a session');
+		return session;
+	}
+
+	it('should keep the session active and the call running while an approval is pending', () => {
+		const events: AgentVisionEvent[] = [sessionStart(0), agentStart(1), waitStart(2, 'a1')];
+
+		const session: Session = projected(events, 6 * 60);
+
+		expect(session.status).toBe('active');
+		expect(session.calls[0]?.status).toBe('running');
+		expect(session.waits?.approvals).toHaveLength(1);
+	});
+
+	it('should stop suspending both limits 12 hours after the approval started', () => {
+		const events: AgentVisionEvent[] = [sessionStart(0), agentStart(1), waitStart(2, 'a1')];
+
+		const session: Session = projected(events, 2 + 12 * 60);
+
+		expect(session.status).toBe('inactive');
+		expect(session.calls[0]?.status).toBe('no_signal');
+		expect(session.waits).toBeUndefined();
+	});
+
+	it('should count the 15 minutes from the event that ended the wait', () => {
+		const events: AgentVisionEvent[] = [
+			sessionStart(0),
+			agentStart(1),
+			waitStart(2, 'a1'),
+			toolBatch(100, 'a1'),
+		];
+
+		expect(projected(events, 114).calls[0]?.status).toBe('running');
+		expect(projected(events, 115).calls[0]?.status).toBe('no_signal');
+	});
+
+	it('should keep the session active on the turn of the user but lose the open call at 15 minutes', () => {
+		const events: AgentVisionEvent[] = [
+			sessionStart(0),
+			agentStart(1),
+			{ ...base(2), event: 'turn_failed', error: 'server_error' },
+		];
+
+		const session: Session = projected(events, 60);
+
+		expect(session.status).toBe('active');
+		expect(session.waits?.yourTurnSince).toBe(iso(2));
+		expect(session.calls[0]?.status).toBe('no_signal');
+	});
+
+	it('should end the wait and the session when the session ends', () => {
+		const events: AgentVisionEvent[] = [
+			sessionStart(0),
+			agentStart(1),
+			waitStart(2, 'a1'),
+			sessionEnd(3),
+		];
+
+		const session: Session = projected(events, 4);
+
+		expect(session.status).toBe('ended');
+		expect(session.waits).toBeUndefined();
+		expect(session.calls[0]?.status).toBe('no_signal');
+	});
+
+	it('should take the orchestrator name from the latest session start that has one', () => {
+		const events: AgentVisionEvent[] = [
+			sessionStart(0, { agentType: 'tech-lead' }),
+			sessionStart(1),
+		];
+
+		expect(projected(events, 2).orchestratorType).toBe('tech-lead');
+		expect(projected([sessionStart(0)], 1).orchestratorType).toBeUndefined();
+	});
+
+	it('should be waiting on the turn only when the turn stop leaves no agent running', () => {
+		expect(projected([sessionStart(0), turnStop(1, 1)], 2).waits).toBeUndefined();
+		expect(projected([sessionStart(0), turnStop(1, 0)], 2).waits?.yourTurnSince).toBe(iso(1));
+	});
+});

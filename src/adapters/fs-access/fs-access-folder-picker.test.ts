@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { FolderMissingError, type FolderGrant, type FolderPicker } from '../../ports/folder-picker';
+import {
+	FolderMissingError,
+	type AccessMode,
+	type FolderGrant,
+	type FolderPicker,
+} from '../../ports/folder-picker';
 import { createFsAccessFolderPicker } from './fs-access-folder-picker';
 
 class FakeHandle {
@@ -81,16 +86,19 @@ describe('createFsAccessFolderPicker', () => {
 		},
 	);
 
-	it('should query and request read and write access', async () => {
-		const handle: FakeHandle = new FakeHandle('.claude');
-		const grant: FolderGrant = grantFor(handle);
+	it.each<AccessMode>(['read', 'readwrite'])(
+		'should query and request %s access',
+		async (mode: AccessMode) => {
+			const handle: FakeHandle = new FakeHandle('.claude');
+			const grant: FolderGrant = grantFor(handle);
 
-		await expect(grant.hasAccess()).resolves.toBe(false);
-		await expect(grant.requestAccess()).resolves.toBe(true);
+			await expect(grant.hasAccess(mode)).resolves.toBe(false);
+			await expect(grant.requestAccess(mode)).resolves.toBe(true);
 
-		expect(handle.queryPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'readwrite' });
-		expect(handle.requestPermission).toHaveBeenCalledExactlyOnceWith({ mode: 'readwrite' });
-	});
+			expect(handle.queryPermission).toHaveBeenCalledExactlyOnceWith({ mode });
+			expect(handle.requestPermission).toHaveBeenCalledExactlyOnceWith({ mode });
+		},
+	);
 
 	it.each(['NotAllowedError', 'SecurityError'])(
 		'should treat %s as access denied',
@@ -98,7 +106,7 @@ describe('createFsAccessFolderPicker', () => {
 			const handle: FakeHandle = new FakeHandle('.claude');
 			handle.requestPermission.mockRejectedValue(new DOMException('não', name));
 
-			await expect(grantFor(handle).requestAccess()).resolves.toBe(false);
+			await expect(grantFor(handle).requestAccess('read')).resolves.toBe(false);
 		},
 	);
 
@@ -106,7 +114,7 @@ describe('createFsAccessFolderPicker', () => {
 		const handle: FakeHandle = new FakeHandle('.claude');
 		handle.requestPermission.mockRejectedValue(new Error('inesperado'));
 
-		await expect(grantFor(handle).requestAccess()).rejects.toThrow('inesperado');
+		await expect(grantFor(handle).requestAccess('read')).rejects.toThrow('inesperado');
 	});
 
 	it('should compare folders by entry and not by name', async () => {
@@ -160,12 +168,37 @@ describe('createFsAccessFolderPicker', () => {
 			handle.queryPermission.mockRejectedValue(new DOMException('sumiu', name));
 			handle.requestPermission.mockRejectedValue(new DOMException('sumiu', name));
 
-			await expect(grantFor(handle).hasAccess()).rejects.toBeInstanceOf(FolderMissingError);
-			await expect(grantFor(handle).requestAccess()).rejects.toBeInstanceOf(
+			await expect(grantFor(handle).hasAccess('read')).rejects.toBeInstanceOf(
+				FolderMissingError,
+			);
+			await expect(grantFor(handle).requestAccess('read')).rejects.toBeInstanceOf(
 				FolderMissingError,
 			);
 		},
 	);
+
+	it.each(['NotFoundError', 'TypeMismatchError'])(
+		'should return no child grant when the child lookup fails with %s',
+		async (name: string) => {
+			const handle: FakeHandle = new FakeHandle('loja');
+			Object.assign(handle, {
+				getDirectoryHandle: () => Promise.reject(new DOMException('sumiu', name)),
+			});
+
+			await expect(grantFor(handle).child('agent-vision')).resolves.toBeNull();
+		},
+	);
+
+	it('should grant a child folder when it exists', async () => {
+		const handle: FakeHandle = new FakeHandle('loja');
+		Object.assign(handle, {
+			getDirectoryHandle: (name: string) => Promise.resolve(new FakeHandle(name)),
+		});
+
+		const child: FolderGrant | null = await grantFor(handle).child('agent-vision');
+
+		expect(child?.name).toBe('agent-vision');
+	});
 
 	it('should open a project folder named after the handle', () => {
 		expect(grantFor(new FakeHandle('.claude')).open().name).toBe('.claude');

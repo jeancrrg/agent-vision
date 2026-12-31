@@ -25,11 +25,18 @@ function session(id: string, status: SessionStatus, start: Date): Session {
 }
 
 function entry(agentType: string, state: RosterState, lost: boolean = false): RosterEntry {
-	return { agentType, state, lost, call: undefined };
+	const call: AgentCall = {
+		id: agentType,
+		agentType,
+		status: state,
+		startedAt: NOW.toISOString(),
+	};
+	return { agentType, state, lost, call };
 }
 
 interface Handlers {
 	onProject: Mock<(id: string) => void>;
+	onTeam: Mock<(team: string) => void>;
 	onSession: Mock<(id: string) => void>;
 	onFilter: Mock<(filter: RosterFilter | null) => void>;
 }
@@ -37,6 +44,7 @@ interface Handlers {
 function show(agents: RosterEntry[], filter: RosterFilter | null = null): Handlers {
 	const handlers: Handlers = {
 		onProject: vi.fn<(id: string) => void>(),
+		onTeam: vi.fn<(team: string) => void>(),
 		onSession: vi.fn<(id: string) => void>(),
 		onFilter: vi.fn<(filter: RosterFilter | null) => void>(),
 	};
@@ -69,14 +77,13 @@ const counters = (): (string | null)[] =>
 const select = (name: string): HTMLElement => screen.getByRole('combobox', { name });
 
 describe('FilterBar', () => {
-	it('should offer the project and session selects and show the team as fixed text', () => {
+	it('should offer the project, team and session selects', () => {
 		show([]);
 
-		expect(screen.getAllByRole('combobox')).toHaveLength(2);
+		expect(screen.getAllByRole('combobox')).toHaveLength(3);
 		expect(select('Projeto')).toHaveValue('p1');
+		expect(select('Time')).toHaveValue('Orquestrador');
 		expect(select('Sessão')).toHaveValue('s1');
-		expect(screen.getByText('principal')).toBeVisible();
-		expect(screen.queryByRole('combobox', { name: 'Time' })).not.toBeInTheDocument();
 	});
 
 	it('should label each session with its start and state', () => {

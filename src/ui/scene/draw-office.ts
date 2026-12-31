@@ -14,6 +14,7 @@ export interface OfficeFrame {
 	sprites: OfficeSprites;
 	shadeColor: string;
 	actors: readonly Actor[];
+	vacant?: boolean;
 }
 
 function mapLayer(): { surface: HTMLCanvasElement; context: CanvasRenderingContext2D } | null {
@@ -27,15 +28,15 @@ function mapLayer(): { surface: HTMLCanvasElement; context: CanvasRenderingConte
 function drawActor(
 	context: CanvasRenderingContext2D,
 	sprites: OfficeSprites,
-	{ agentType, pose, x, y }: Actor,
+	{ agentType, pose, x, y, color }: Actor,
 ): void {
-	context.drawImage(sprites.robot(agentType, pose), Math.round(x), Math.round(y));
+	context.drawImage(sprites.robot(agentType, pose, color), Math.round(x), Math.round(y));
 	if (pose === 'seated') context.drawImage(sprites.chair, Math.round(x), Math.round(y));
 }
 
 export function drawOffice(
 	target: CanvasRenderingContext2D,
-	{ sprites, shadeColor, actors }: OfficeFrame,
+	{ sprites, shadeColor, actors, vacant = false }: OfficeFrame,
 ): void {
 	const floor: ReturnType<typeof mapLayer> = mapLayer();
 	const frame: ReturnType<typeof mapLayer> = mapLayer();
@@ -62,7 +63,9 @@ export function drawOffice(
 			chair.height,
 		);
 	}
-	frame.context.drawImage(sprites.orchestrator, ORCHESTRATOR_SEAT.x, ORCHESTRATOR_SEAT.y);
+	if (!vacant) {
+		frame.context.drawImage(sprites.orchestrator, ORCHESTRATOR_SEAT.x, ORCHESTRATOR_SEAT.y);
+	}
 	for (const actor of actors) drawActor(frame.context, sprites, actor);
 
 	target.imageSmoothingEnabled = false;

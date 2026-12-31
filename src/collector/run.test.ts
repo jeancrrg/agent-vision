@@ -35,13 +35,13 @@ const UNSAFE: [string, string][] = [
 
 const COMMON: string[] = ['v', 'id', 'time', 'source', 'collector', 'session', 'event'];
 const ALLOWED: Record<string, string[]> = {
-	session_start: ['reason', 'model'],
+	session_start: ['reason', 'model', 'agentType'],
 	request: ['auto', 'promptId'],
 	agent_call: ['toolUseId', 'agentType', 'callerId', 'description', 'model', 'promptId'],
 	agent_link: ['toolUseId', 'agentId', 'agentType', 'model', 'promptId'],
 	agent_start: ['agentId', 'agentType', 'promptId'],
 	agent_stop: ['agentId', 'agentType', 'tokens', 'tokensPending', 'promptId'],
-	turn_stop: ['tokens', 'tokensPending', 'promptId'],
+	turn_stop: ['tokens', 'tokensPending', 'runningAgents', 'promptId'],
 	session_end: ['reason', 'promptId'],
 };
 
@@ -149,7 +149,7 @@ function secretsOf(value: unknown): string[] {
 }
 
 describe('runCollector events from real payloads', () => {
-	it('should cover every contract event with the recorded payloads', (): void => {
+	it('should cover every event produced by the recorded payloads', (): void => {
 		const names: Set<string | undefined> = new Set<string | undefined>(
 			recorded.filter(producesEvent).map(({ hook }: Recorded) => EVENT_BY_HOOK[hook]),
 		);
@@ -636,4 +636,77 @@ describe('runCollector event tokens', () => {
 		expect(await lastEvent()).toMatchObject({ tokens: null, tokensPending: true });
 		expect(await errorLog()).toContain('transcript-timeout');
 	});
+});
+
+describe('runCollector privacy', () => {
+	const marked: Record<string, string> = Object.fromEntries(
+		[
+			'request',
+			'response',
+			'code',
+			'instructions',
+			'question',
+			'command',
+			'plan',
+			'refusal',
+			'apiError',
+			'orchestrator',
+		].map((name: string): [string, string] => [name, `MARKER-${name}`]),
+	);
+	const payload: Payload = {
+		session_id: SESSION,
+		agent_id: 'a1',
+		prompt: marked['request'],
+		last_assistant_message: marked['response'],
+		custom_instructions: marked['instructions'],
+		denial_reason: marked['refusal'],
+		error_details: marked['apiError'],
+		error_message: marked['apiError'],
+		message: marked['apiError'],
+		background_tasks: [
+			{
+				type: 'subagent',
+				status: 'running',
+				description: marked['instructions'],
+				command: marked['command'],
+			},
+		],
+		tool_response: { agentId: 'a1', content: marked['code'], stdout: marked['response'] },
+		tool_input: {
+			subagent_type: 'alpha',
+			prompt: marked['instructions'],
+			content: marked['code'],
+			new_string: marked['code'],
+			command: marked['command'],
+			plan: marked['plan'],
+			questions: [{ question: marked['question'] }],
+		},
+	};
+
+	it.each<[string, Payload]>([
+		['SessionStart', { source: 'startup', agent_type: marked['orchestrator'] }],
+		['UserPromptSubmit', {}],
+		['PreToolUse', { tool_name: 'Agent', tool_use_id: 't1' }],
+		['PreToolUse', { tool_name: 'AskUserQuestion' }],
+		['PermissionRequest', { tool_name: 'Bash' }],
+		['PermissionRequest', { tool_name: 'ExitPlanMode' }],
+		['PostToolUse', { tool_name: 'Agent', tool_use_id: 't1' }],
+		['PostToolBatch', {}],
+		['SubagentStart', { agent_type: 'alpha' }],
+		['SubagentStop', { agent_type: 'alpha' }],
+		['Stop', {}],
+		['Interrupt', { source: marked['refusal'], reason: marked['refusal'] }],
+		['StopFailure', { error: marked['apiError'] }],
+		['SessionEnd', { reason: 'clear' }],
+	])(
+		'should keep only the orchestrator name out of the content of %s %j',
+		async (hook: string, extra: Payload): Promise<void> => {
+			await run(hook, { ...payload, ...extra });
+
+			const text: string = await readFile(eventsFile(SESSION), 'utf8');
+			const expected: string[] = hook === 'SessionStart' ? ['MARKER-orchestrator'] : [];
+			expect(text.match(/MARKER-[A-Za-z]+/g) ?? []).toEqual(expected);
+			expect(await errorLog()).not.toContain('MARKER-');
+		},
+	);
 });

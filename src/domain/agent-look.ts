@@ -22,6 +22,10 @@ function hashOf(name: string): number {
 	return hash;
 }
 
+export function colorOfAppearance(index: number): number {
+	return (index % AGENT_COLORS) + 1;
+}
+
 export function agentLook(name: string): AgentLook {
 	const hash: number = hashOf(name);
 	return {

@@ -2,6 +2,8 @@
 
 > Versão 1.0 · 2026-12-11 · Dono: `qa-engineer-agent` · Escopo: Fase 5, fatia F5 (ADR-019), US-14, US-16, US-17, RNF07, RNF09, RNF10.
 
+> **2026-12-30:** as seções 1 a 4 registram a medição de 2026-12-11, com o projeto escolhido pela pasta `.claude`. Hoje o app é configurado pela raiz e lê `agent-vision/`, e o `sandbox/measure-live.mjs` ainda não foi adaptado: ele escolhe uma pasta `.claude`, que o app recusa. Antes de repetir a medição, adapte o script e instale o navegador com `npx playwright install chromium`.
+
 ## 1. Resumo e veredito
 
 | Item | Veredito |
@@ -118,31 +120,17 @@ Nada desta seção foi feito. A prova automática usa uma pasta do OPFS, que nun
 
 | # | Passo | Resultado esperado | Estado |
 |---|---|---|---|
-| M1 | No Chrome, escolher uma pasta `.claude` real pelo seletor de verdade, conceder leitura e escrita, adicionar o projeto e abrir Ao vivo com o Claude Code rodando | Time, árvore e sequência aparecem; sem erro. Prova de que a permissão concedida na thread principal vale no worker (premissa do ADR-019) | **PENDENTE** |
+| M1 | No Chrome, configurar um projeto escolhendo a raiz real pelo seletor de verdade, conceder leitura e escrita e abrir Ao vivo com o Claude Code rodando | Árvore e sequência aparecem; sem erro. Prova de que a permissão da pasta `agent-vision/` vale no worker (premissa do ADR-019) | **PENDENTE** |
 | M2 | Fechar o Chrome, abrir de novo, reabrir o projeto, conceder o acesso se pedido e abrir Ao vivo | Leitura volta a funcionar; sem tela de erro | **PENDENTE** |
 | M3 | Com Ao vivo aberto, revogar a permissão da pasta nas configurações do site | A tela mostra o estado de erro; "Tentar de novo" volta a funcionar depois de conceder de novo | **PENDENTE** |
 | M4 | Com o coletor real gravando (Claude Code com um pedido, duas chamadas paralelas e um subagente aninhado), acompanhar a tela | Cada evento aparece em até 3 s, sem linha parcial lida como evento | **PENDENTE** |
 | M5 | Trocar de aba do navegador e minimizar a janela com chamadas em andamento; voltar | Leitura pausa (conferir no gerenciador de tarefas do Chrome) e retoma com atualização imediata | **PENDENTE** |
 | M6 | Deixar uma chamada sem término por mais de 15 minutos com a sessão silenciosa | "Sem sinal" aparece com ícone e texto sem novos bytes | **PENDENTE** |
-| M7 | Pasta `.claude` com histórico antigo real de vários dias (arquivos com data de modificação antiga) | Abertura rápida: arquivos com mais de 30 minutos sem alteração não são abertos (corte do ADR-019 item 1, que o OPFS não consegue exercitar) | **PENDENTE** |
+| M7 | Pasta `agent-vision/` com histórico antigo real de vários dias (arquivos com data de modificação antiga) | Abertura rápida: arquivos com mais de 30 minutos sem alteração não são abertos (corte do ADR-019 item 1, que o OPFS não consegue exercitar) | **PENDENTE** |
 | M8 | Repetir M1 e M4 no Edge e, quando houver, no Linux | Mesmo resultado | **PENDENTE** |
 | M9 | Repetir a medição da seção 4 em disco real (NTFS, antivírus ativo) | Números comparáveis aos da seção 4 | **PENDENTE** |
 | M10 | Exceção do RNF07: sessão inativa (mais de 30 min) que volta a escrever | Aparece em até 10 s | **PENDENTE** |
 
-## 6. Cobertura automática desta fatia
+## 6. Cobertura automática
 
-Arquivos `e2e/live-real.spec.ts` e `e2e/live-real-harness.ts`; execução e contagem no relatório da entrega.
-
-| Item pedido | Teste |
-|---|---|
-| Worker real, handle clonado, permissão no worker, dados reais (OPFS) | `should show the team, tree and sequence from the real folder when the worker reads it` |
-| Eventos em tempo real em até 3 s; início, fim, paralelas, aninhado, tokens | `should show new events within three seconds when they are appended while the screen is open` |
-| Sem sinal com ícone e texto | `should mark the call without signal with icon and text when the session is silent for 15 minutes` |
-| Pasta sem `events/`: estado vazio, não erro | `should show the empty state and not an error when the folder has no events` |
-| Pasta que não é `.claude`: recusada pelo catálogo e pelo worker | `should refuse a folder not named .claude without starting the worker when the project is added`, `should answer with an error when the worker receives a handle not named .claude` |
-| Visibilidade da aba | `should pause the reading when the tab is hidden and resume it when the tab is visible again` |
-| Nome de arquivo e linhas inválidas | `should keep the screen working when files have invalid names or invalid lines` |
-| Sair da tela encerra o worker | `should stop the worker when the user leaves the live screen` |
-| Erro do worker e "tentar de novo" | `should show the error state and read again when the worker fails and the user tries again` (a falha é injetada por rota do Playwright no script do worker) |
-| Nenhuma escrita no projeto | `should not write anything in the project folder when the screen reads new events` |
-| axe, dados e vazio, claro e escuro | `should have no serious accessibility violations when the screen has data ...` e `... when the screen is empty ...` |
+Os testes E2E desta fatia foram removidos em 2026-12-30. Há só testes unitários e de aceitação, em memória. Worker real em navegador, permissão da pasta, acessibilidade com axe e ausência de requisição de rede não têm verificação automática: confira manualmente.

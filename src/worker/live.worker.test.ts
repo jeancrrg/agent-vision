@@ -53,7 +53,7 @@ function send(data: unknown): void {
 }
 
 function openValid(): void {
-	send({ type: 'open', handle: new FakeDirectoryHandle('.claude') });
+	send({ type: 'open', handle: new FakeDirectoryHandle('agent-vision') });
 }
 
 function deps(): LiveLoopDeps {
@@ -87,7 +87,7 @@ describe('live worker', () => {
 	});
 
 	it('should create folder, reader and loop and start when a valid handle is opened', () => {
-		const handle: FakeDirectoryHandle = new FakeDirectoryHandle('.claude');
+		const handle: FakeDirectoryHandle = new FakeDirectoryHandle('agent-vision');
 		send({ type: 'open', handle });
 		expect(mocks.createFolder).toHaveBeenCalledWith(handle);
 		expect(mocks.createReader).toHaveBeenCalledWith(FOLDER);
@@ -98,10 +98,10 @@ describe('live worker', () => {
 
 	it('should post the update message when the loop posts an update', () => {
 		openValid();
-		deps().post({ status: 'ready', snapshot: { team: ['a'], sessions: [] } });
+		deps().post({ status: 'ready', snapshot: { sessions: [], skippedFiles: 1 } });
 		expect(postMessageMock).toHaveBeenCalledWith({
 			type: 'update',
-			update: { status: 'ready', snapshot: { team: ['a'], sessions: [] } },
+			update: { status: 'ready', snapshot: { sessions: [], skippedFiles: 1 } },
 		});
 	});
 
@@ -196,7 +196,7 @@ describe('live worker', () => {
 	});
 
 	it('should answer an error without throwing when the handle is not a directory handle', () => {
-		expect(() => send({ type: 'open', handle: { name: '.claude' } })).not.toThrow();
+		expect(() => send({ type: 'open', handle: { name: 'agent-vision' } })).not.toThrow();
 		expect(mocks.createLoop).not.toHaveBeenCalled();
 		expect(postMessageMock).toHaveBeenCalledWith({
 			type: 'update',
@@ -213,15 +213,18 @@ describe('live worker', () => {
 		});
 	});
 
-	it('should answer an error and create no loop when the folder is not named .claude', () => {
-		send({ type: 'open', handle: new FakeDirectoryHandle('project') });
-		expect(mocks.createFolder).not.toHaveBeenCalled();
-		expect(mocks.createLoop).not.toHaveBeenCalled();
-		expect(postMessageMock).toHaveBeenCalledWith({
-			type: 'update',
-			update: { status: 'error' },
-		});
-	});
+	it.each(['.claude', 'loja', 'agent-vision-backup'])(
+		'should answer an error and create no loop when the folder is named %s',
+		(name: string) => {
+			send({ type: 'open', handle: new FakeDirectoryHandle(name) });
+			expect(mocks.createFolder).not.toHaveBeenCalled();
+			expect(mocks.createLoop).not.toHaveBeenCalled();
+			expect(postMessageMock).toHaveBeenCalledWith({
+				type: 'update',
+				update: { status: 'error' },
+			});
+		},
+	);
 
 	it('should keep answering an error when opened again after close', () => {
 		openValid();

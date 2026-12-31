@@ -31,7 +31,7 @@ describe('TreeNode', () => {
 		['active', 'Ativo'],
 		['done', 'Concluído'],
 		['noSignal', 'Sem sinal'],
-		['idle', 'Aguardando'],
+		['idle', 'Esperando agentes'],
 		['neverCalled', 'Nunca chamado'],
 	])(
 		'should show the icon and the text when the state is %s',
