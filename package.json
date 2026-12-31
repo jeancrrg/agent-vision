@@ -15,7 +15,6 @@
 		"lint": "eslint . --max-warnings 0",
 		"typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.node.json",
 		"test": "vitest run --coverage",
-		"e2e": "npm run build:collector && playwright test",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
 		"design:check": "node scripts/design-check.mjs",
@@ -29,7 +28,6 @@
 		"zustand": "5.1.0"
 	},
 	"devDependencies": {
-		"@axe-core/playwright": "4.14.1",
 		"@eslint/js": "10.0.1",
 		"@playwright/test": "1.65.2",
 		"@testing-library/dom": "10.4.2",

@@ -15,7 +15,6 @@ export default defineConfig(
 		'generated/',
 		'**/coverage/',
 		'**/playwright-report/',
-		'**/test-results/',
 		'agent-vision/',
 		'.vercel/',
 		'.claude/',
@@ -36,14 +35,7 @@ export default defineConfig(
 		},
 	},
 	{
-		files: [
-			'vite.config.ts',
-			'csp.ts',
-			'playwright.config.ts',
-			'vitest.config.ts',
-			'vitest.setup.ts',
-			'e2e/**',
-		],
+		files: ['vite.config.ts', 'csp.ts', 'vitest.config.ts', 'vitest.setup.ts'],
 		languageOptions: {
 			parserOptions: { projectService: false, project: 'tsconfig.node.json' },
 		},

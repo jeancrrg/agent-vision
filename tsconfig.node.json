@@ -21,12 +21,5 @@
 		"types": ["node"],
 		"allowImportingTsExtensions": true
 	},
-	"include": [
-		"vite.config.ts",
-		"csp.ts",
-		"playwright.config.ts",
-		"vitest.config.ts",
-		"vitest.setup.ts",
-		"e2e"
-	]
+	"include": ["vite.config.ts", "csp.ts", "vitest.config.ts", "vitest.setup.ts"]
 }

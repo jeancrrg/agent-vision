@@ -3,8 +3,6 @@ dist/
 generated/
 coverage/
 playwright-report/
-test-results/
-blob-report/
 .vercel/
 *.tsbuildinfo
 *.log
