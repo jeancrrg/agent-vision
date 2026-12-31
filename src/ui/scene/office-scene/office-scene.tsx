@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Session } from '../../../domain/session';
-import { teamRoster, type RosterEntry } from '../../../domain/team-roster';
 import { orchestratorName } from '../../format';
 import { Tag } from '../../kit/tag/tag';
 import { texts } from '../../texts';
 import { tokens, type Tema } from '../../tokens/tokens';
+import { createCrewStage, type CrewStage } from '../crew-stage';
 import { drawOffice } from '../draw-office';
-import { fitScale, MAP_HEIGHT, MAP_WIDTH, placeActors, type Actor } from '../office-plan';
+import { fitScale, MAP_HEIGHT, MAP_WIDTH, type Actor } from '../office-plan';
 import { createOfficeSprites, type OfficeSprites } from '../office-sprites';
 import { SceneLabels } from '../scene-labels/scene-labels';
 import { ScreenLines } from '../screen-lines/screen-lines';
@@ -38,26 +38,17 @@ function useStage(viewport: React.RefObject<HTMLElement | null>): Stage {
 	return stage;
 }
 
-function sameActor(first: Actor, second: Actor | undefined): boolean {
-	return (
-		first.agentType === second?.agentType &&
-		first.pose === second.pose &&
-		first.state === second.state &&
-		first.lost === second.lost &&
-		first.color === second.color &&
-		first.x === second.x &&
-		first.y === second.y
-	);
+const REDUCED_MOTION: string = '(prefers-reduced-motion: reduce)';
+
+function watchMotion(changed: () => void): () => void {
+	if (typeof window.matchMedia !== 'function') return (): void => undefined;
+	const query: MediaQueryList = window.matchMedia(REDUCED_MOTION);
+	query.addEventListener('change', changed);
+	return (): void => query.removeEventListener('change', changed);
 }
 
-function useStableActors(next: Actor[]): Actor[] {
-	const [stable, setStable] = useState<Actor[]>(next);
-	const same: boolean =
-		stable.length === next.length &&
-		stable.every((actor: Actor, index: number): boolean => sameActor(actor, next[index]));
-	if (same) return stable;
-	setStable(next);
-	return next;
+function prefersStill(): boolean {
+	return typeof window.matchMedia === 'function' && window.matchMedia(REDUCED_MOTION).matches;
 }
 
 function watchTheme(changed: () => void): () => void {
@@ -117,12 +108,14 @@ export function OfficeScene({
 	const canvas: React.RefObject<HTMLCanvasElement | null> = useRef<HTMLCanvasElement>(null);
 	const sprites: React.RefObject<OfficeSprites | null> = useRef<OfficeSprites>(null);
 	const vacant: boolean = lightsOff || session?.status !== 'active';
-	const agents: RosterEntry[] = useMemo(
-		(): RosterEntry[] => (session?.status === 'active' ? teamRoster(session).agents : []),
-		[session],
-	);
-	const actors: Actor[] = useStableActors(useMemo((): Actor[] => placeActors(agents), [agents]));
-	const outOfScene: number = agents.length - actors.length;
+	const [crew] = useState<CrewStage>(createCrewStage);
+	const still: boolean = useSyncExternalStore(watchMotion, prefersStill);
+	const actors: readonly Actor[] = useSyncExternalStore(crew.subscribe, crew.actors);
+	const outOfScene: number = useSyncExternalStore(crew.subscribe, crew.outOfScene);
+
+	// Layout effects, so that a frame of the previous session is never painted.
+	useLayoutEffect((): void => crew.setStill(still), [crew, still]);
+	useLayoutEffect((): void => crew.show(lightsOff ? null : session), [crew, session, lightsOff]);
 	const { ratio, width, height }: Stage = useStage(viewport);
 	const theme: Tema = useSyncExternalStore(watchTheme, currentTheme);
 	const shadeTheme: Tema = vacant ? 'dark' : theme;
@@ -138,8 +131,11 @@ export function OfficeScene({
 		const context: CanvasRenderingContext2D | null = surface.getContext('2d');
 		if (!context) return;
 		sprites.current ??= createOfficeSprites();
-		surface.width = Math.round(MAP_WIDTH * scale * ratio);
-		surface.height = Math.round(MAP_HEIGHT * scale * ratio);
+		// Assigning a size clears the canvas, so it only happens when the size changes.
+		const bufferWidth: number = Math.round(MAP_WIDTH * scale * ratio);
+		const bufferHeight: number = Math.round(MAP_HEIGHT * scale * ratio);
+		if (surface.width !== bufferWidth) surface.width = bufferWidth;
+		if (surface.height !== bufferHeight) surface.height = bufferHeight;
 		drawOffice(context, {
 			sprites: sprites.current,
 			shadeColor: tokens(shadeTheme)['scene-shade'],

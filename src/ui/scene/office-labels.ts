@@ -6,6 +6,7 @@ import {
 	type Area,
 	type Point,
 	type Pose,
+	type Spot,
 } from './office-plan';
 
 export interface NameLabel extends Point {
@@ -18,6 +19,7 @@ interface Subject extends Point {
 	agentType: string | null;
 	text: string;
 	pose: Pose;
+	spot: Spot;
 }
 
 const LABEL_HEIGHT: number = 12;
@@ -33,18 +35,28 @@ const CHAIR_BOTTOM: number = 38;
 
 const ORDER: Readonly<Record<Pose, number>> = { seated: 0, off: 1, standing: 2 };
 
-function topsOf({ y, pose }: Subject, scale: number): number[] {
+function topsOf({ y, pose, spot }: Subject, scale: number): number[] {
 	const steps: number[] = Array.from(
 		{ length: Math.ceil((MAP_HEIGHT * scale) / LABEL_STEP) },
 		(_: unknown, index: number): number => index * LABEL_STEP,
 	);
-	if (pose === 'seated') {
-		const belowChair: number = Math.round((y + CHAIR_BOTTOM) * scale) + LABEL_GAP;
-		return steps.map((step: number): number => belowChair + step);
+	const bottom: number = pose === 'seated' ? CHAIR_BOTTOM : ROBOT_HEIGHT;
+	const below: number = Math.round((y + bottom) * scale) + LABEL_GAP;
+	if (pose === 'seated' && spot !== 'visitor') {
+		return steps.map((step: number): number => below + step);
 	}
-	const aboveHead: number = Math.round(y * scale) - LABEL_STEP;
-	const belowFeet: number = Math.round((y + ROBOT_HEIGHT) * scale) + LABEL_GAP;
-	return steps.flatMap((step: number): number[] => [aboveHead - step, belowFeet + step]);
+	const above: number = Math.round(y * scale) - LABEL_STEP;
+	// The queue stands right below the visitor chairs, so every place above is tried first.
+	if (spot === 'visitor') {
+		return [
+			...steps.map((step: number): number => above - step),
+			...steps.map((step: number): number => below + step),
+		];
+	}
+	// In the queue the name goes under the robot first, away from who sits right above.
+	return steps.flatMap((step: number): number[] =>
+		spot === 'queue' ? [below + step, above - step] : [above - step, below + step],
+	);
 }
 
 function overlaps(first: Area, second: Area): boolean {
@@ -62,25 +74,36 @@ export function placeLabels(
 	orchestrator: string,
 ): NameLabel[] {
 	const team: Subject[] = actors
-		.map(({ agentType, pose, x, y }: Actor): Subject => ({
+		.map(({ agentType, pose, spot, x, y }: Actor): Subject => ({
 			agentType,
 			text: agentType,
 			pose,
+			spot,
 			x,
 			y,
 		}))
 		.sort(
 			(first: Subject, second: Subject): number =>
-				ORDER[first.pose] - ORDER[second.pose] || first.y - second.y || first.x - second.x,
+				// Walking robots come last: their names are drawn over the others.
+				Number(first.spot === 'walking') - Number(second.spot === 'walking') ||
+				ORDER[first.pose] - ORDER[second.pose] ||
+				first.y - second.y ||
+				first.x - second.x,
 		);
 	const subjects: Subject[] = [
-		{ agentType: null, text: orchestrator, pose: 'standing', ...ORCHESTRATOR_SEAT },
+		{
+			agentType: null,
+			text: orchestrator,
+			pose: 'standing',
+			spot: 'rest',
+			...ORCHESTRATOR_SEAT,
+		},
 		...team,
 	];
 	const placed: Area[] = [];
 
 	return subjects.map((subject: Subject): NameLabel => {
-		const { agentType, text } = subject;
+		const { agentType, text, spot } = subject;
 		const width: number = Math.min(
 			LABEL_MAX_WIDTH,
 			LABEL_PADDING + LETTER_WIDTH * [...text].length,
@@ -88,6 +111,12 @@ export function placeLabels(
 		const centered: number = Math.round((subject.x + ROBOT_CENTER) * scale - width / 2);
 		const x: number = Math.max(0, Math.min(centered, MAP_WIDTH * scale - width));
 		const areaAt = (y: number): Area => ({ x, y, width, height: LABEL_HEIGHT });
+		// A walking robot keeps its name over the head, without dodging or taking room.
+		if (spot === 'walking') {
+			const above: number = Math.round(subject.y * scale) - LABEL_STEP;
+			const y: number = Math.max(0, Math.min(above, MAP_HEIGHT * scale - LABEL_HEIGHT));
+			return { agentType, text, width, x, y };
+		}
 		const tops: number[] = topsOf(subject, scale);
 		const free: number | undefined = tops.find(
 			(top: number): boolean =>
