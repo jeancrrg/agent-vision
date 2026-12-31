@@ -1,0 +1,320 @@
+/* Cycle of 38 steps of 120 ms: 25 typing, 10 paused, 3 cleared. Sizes are in art pixels. */
+.screen {
+	position: absolute;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.line,
+.cursor {
+	position: absolute;
+	animation-duration: 4.56s;
+	animation-delay: var(--delay);
+	animation-iteration-count: infinite;
+}
+
+.line {
+	height: var(--art);
+	background: var(--sprite-base);
+	transform-origin: left;
+}
+
+.cursor {
+	top: calc(var(--art) * 10);
+	left: calc(var(--art) * 18);
+	width: calc(var(--art) * 2);
+	height: calc(var(--art) * 2);
+	background: color-mix(in srgb, var(--sprite-base), white 50%);
+	animation-name: cursor;
+	animation-timing-function: step-end;
+}
+
+.line1 {
+	top: calc(var(--art) * 2);
+	left: calc(var(--art) * 2);
+	width: calc(var(--art) * 12);
+	animation-name: line1;
+}
+
+.line2 {
+	top: calc(var(--art) * 4);
+	left: calc(var(--art) * 2);
+	width: calc(var(--art) * 8);
+	animation-name: line2;
+}
+
+.line3 {
+	top: calc(var(--art) * 6);
+	left: calc(var(--art) * 4);
+	width: calc(var(--art) * 10);
+	animation-name: line3;
+}
+
+.line4 {
+	top: calc(var(--art) * 8);
+	left: calc(var(--art) * 2);
+	width: calc(var(--art) * 6);
+	animation-name: line4;
+}
+
+.line5 {
+	top: calc(var(--art) * 10);
+	left: calc(var(--art) * 4);
+	width: calc(var(--art) * 13);
+	animation-name: line5;
+}
+
+@keyframes line1 {
+	0% {
+		transform: scaleX(0);
+		animation-timing-function: steps(6);
+	}
+
+	15.789% {
+		transform: scaleX(1);
+		animation-timing-function: step-end;
+	}
+
+	92.105%,
+	100% {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes line2 {
+	0% {
+		transform: scaleX(0);
+		animation-timing-function: step-end;
+	}
+
+	15.789% {
+		transform: scaleX(0);
+		animation-timing-function: steps(4);
+	}
+
+	26.316% {
+		transform: scaleX(1);
+		animation-timing-function: step-end;
+	}
+
+	92.105%,
+	100% {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes line3 {
+	0% {
+		transform: scaleX(0);
+		animation-timing-function: step-end;
+	}
+
+	26.316% {
+		transform: scaleX(0);
+		animation-timing-function: steps(5);
+	}
+
+	39.474% {
+		transform: scaleX(1);
+		animation-timing-function: step-end;
+	}
+
+	92.105%,
+	100% {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes line4 {
+	0% {
+		transform: scaleX(0);
+		animation-timing-function: step-end;
+	}
+
+	39.474% {
+		transform: scaleX(0);
+		animation-timing-function: steps(3);
+	}
+
+	47.368% {
+		transform: scaleX(1);
+		animation-timing-function: step-end;
+	}
+
+	92.105%,
+	100% {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes line5 {
+	0% {
+		transform: scaleX(0);
+		animation-timing-function: step-end;
+	}
+
+	47.368% {
+		transform: scaleX(0);
+		animation-timing-function: steps(6);
+	}
+
+	63.158% {
+		transform: scaleX(0.923077);
+		animation-timing-function: step-end;
+	}
+
+	65.789% {
+		transform: scaleX(1);
+		animation-timing-function: step-end;
+	}
+
+	92.105%,
+	100% {
+		transform: scaleX(0);
+	}
+}
+
+@keyframes cursor {
+	0% {
+		top: calc(var(--art) * 2);
+		left: calc(var(--art) * 2);
+	}
+
+	2.632% {
+		top: calc(var(--art) * 2);
+		left: calc(var(--art) * 5);
+	}
+
+	5.263% {
+		top: calc(var(--art) * 2);
+		left: calc(var(--art) * 7);
+	}
+
+	7.895% {
+		top: calc(var(--art) * 2);
+		left: calc(var(--art) * 9);
+	}
+
+	10.526% {
+		top: calc(var(--art) * 2);
+		left: calc(var(--art) * 11);
+	}
+
+	13.158% {
+		top: calc(var(--art) * 2);
+		left: calc(var(--art) * 13);
+	}
+
+	15.789% {
+		top: calc(var(--art) * 4);
+		left: calc(var(--art) * 2);
+	}
+
+	18.421% {
+		top: calc(var(--art) * 4);
+		left: calc(var(--art) * 5);
+	}
+
+	21.053% {
+		top: calc(var(--art) * 4);
+		left: calc(var(--art) * 7);
+	}
+
+	23.684% {
+		top: calc(var(--art) * 4);
+		left: calc(var(--art) * 9);
+	}
+
+	26.316% {
+		top: calc(var(--art) * 6);
+		left: calc(var(--art) * 4);
+	}
+
+	28.947% {
+		top: calc(var(--art) * 6);
+		left: calc(var(--art) * 7);
+	}
+
+	31.579% {
+		top: calc(var(--art) * 6);
+		left: calc(var(--art) * 9);
+	}
+
+	34.211% {
+		top: calc(var(--art) * 6);
+		left: calc(var(--art) * 11);
+	}
+
+	36.842% {
+		top: calc(var(--art) * 6);
+		left: calc(var(--art) * 13);
+	}
+
+	39.474% {
+		top: calc(var(--art) * 8);
+		left: calc(var(--art) * 2);
+	}
+
+	42.105% {
+		top: calc(var(--art) * 8);
+		left: calc(var(--art) * 5);
+	}
+
+	44.737% {
+		top: calc(var(--art) * 8);
+		left: calc(var(--art) * 7);
+	}
+
+	47.368% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 4);
+	}
+
+	50% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 7);
+	}
+
+	52.632% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 9);
+	}
+
+	55.263% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 11);
+	}
+
+	57.895% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 13);
+	}
+
+	60.526% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 15);
+	}
+
+	63.158% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 17);
+	}
+
+	65.789% {
+		top: calc(var(--art) * 10);
+		left: calc(var(--art) * 18);
+	}
+
+	92.105%,
+	100% {
+		top: calc(var(--art) * 2);
+		left: calc(var(--art) * 2);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.line,
+	.cursor {
+		animation: none;
+	}
+}

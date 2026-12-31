@@ -36,6 +36,7 @@ const addButton = (): HTMLElement => screen.getByRole('button', { name: texts.pr
 
 describe('Projects screen states', () => {
 	it('should display the title, the building and the add action', async () => {
+		document.title = 'Agent Vision';
 		show({ catalog: fakeCatalog() });
 
 		expect(
@@ -43,7 +44,7 @@ describe('Projects screen states', () => {
 		).toBeVisible();
 		expect(screen.getByRole('img', { name: texts.projects.building })).toBeVisible();
 		expect(addButton()).toBeEnabled();
-		expect(document.title).toBe('Projetos · agent-vision');
+		expect(document.title).toBe('Agent Vision');
 	});
 
 	it('should show the root folder sentence right after the subtitle', () => {

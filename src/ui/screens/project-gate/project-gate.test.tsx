@@ -73,10 +73,11 @@ describe('ProjectGate', () => {
 	])(
 		'should keep the screen of route %s closed when access expired',
 		async (route: string, title: string) => {
+			document.title = 'Agent Vision';
 			await show(fakeCatalog(expired(vi.fn())), route);
 
 			expect(heading(1, title)).toBeVisible();
-			expect(document.title).toBe(`${title} · agent-vision`);
+			expect(document.title).toBe('Agent Vision');
 			expect(button(texts.projects.reauthorize)).toBeVisible();
 			expect(content()).not.toBeInTheDocument();
 		},

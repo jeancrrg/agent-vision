@@ -76,21 +76,27 @@ describe('App unsupported browser', () => {
 });
 
 describe('App hash routes', () => {
-	it.each([
-		['#/', 'Escolha um escritório', 'Projetos'],
-		['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
-		['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
-		['#/p/abc/monitoramento', 'Configuração', 'Configuração'],
-		['#/nao-existe', 'Página não encontrada', 'Página não encontrada'],
-	])(
-		'should open on route %s the screen %s',
-		(hash: string, title: string, documentTitle: string) => {
-			open(hash);
+	it('should name the tab Agent Vision in the page that loads the app', async () => {
+		const { readFile } = await import('node:fs/promises');
 
-			expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
-			expect(document.title).toBe(`${documentTitle} · agent-vision`);
-		},
-	);
+		const page: string = await readFile('index.html', 'utf8');
+
+		expect(page).toContain('<title>Agent Vision</title>');
+	});
+
+	it.each([
+		['#/', 'Escolha um escritório'],
+		['#/p/abc/ao-vivo', 'Ao vivo'],
+		['#/p/abc/resumo', 'Resumo do time'],
+		['#/p/abc/monitoramento', 'Configuração'],
+		['#/nao-existe', 'Página não encontrada'],
+	])('should open on route %s the screen %s', (hash: string, title: string) => {
+		document.title = 'Agent Vision';
+		open(hash);
+
+		expect(screen.getByRole('heading', { level: 1, name: title })).toBeVisible();
+		expect(document.title).toBe('Agent Vision');
+	});
 
 	it('should not show project tabs when on the projects screen', () => {
 		open('#/');
@@ -172,12 +178,13 @@ describe('App hash routes', () => {
 	it.each(['#/p/abc/historico', '#/p/abc/sessao/s1'])(
 		'should show page not found without sections when on the removed route %s',
 		(hash: string) => {
+			document.title = 'Agent Vision';
 			open(hash);
 
 			expect(
 				screen.getByRole('heading', { level: 1, name: 'Página não encontrada' }),
 			).toBeVisible();
-			expect(document.title).toBe('Página não encontrada · agent-vision');
+			expect(document.title).toBe('Agent Vision');
 			expect(screen.getByRole('link', { name: 'Voltar para Projetos' })).toHaveAttribute(
 				'href',
 				'#/',

@@ -1,7 +1,6 @@
 interface Texts {
 	app: {
 		name: string;
-		title: (screen: string) => string;
 		skipToContent: string;
 		sections: string;
 		rootMissing: string;
@@ -261,7 +260,6 @@ interface Texts {
 export const texts: Texts = {
 	app: {
 		name: 'agent-vision',
-		title: (screen: string) => `${screen} · agent-vision`,
 		skipToContent: 'Pular para o conteúdo',
 		sections: 'Seções',
 		rootMissing: 'Elemento #root não encontrado',

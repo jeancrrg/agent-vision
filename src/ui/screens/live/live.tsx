@@ -32,7 +32,6 @@ import { ProjectReopenContext } from '../../state/project-refresh-context';
 import { ProjectsContext } from '../../state/projects-context';
 import { type Announcement, type LiveState, useLiveSnapshot } from '../../state/use-live-snapshot';
 import { useNow } from '../../state/use-now';
-import { useDocumentTitle } from '../../state/use-document-title';
 import { formatTime, orchestratorName } from '../../format';
 import { texts } from '../../texts';
 import { ActivityFeed } from '../../viz/activity-feed/activity-feed';
@@ -372,7 +371,6 @@ function LiveSessions({
 	const now: Date = useNow(CLOCK_MS);
 	const { view, announcements: log, retry }: LiveState = useLiveSnapshot(feed);
 
-	useDocumentTitle(texts.screens.live);
 	const reopen: () => void = useContext(ProjectReopenContext);
 	const emptyText: string | undefined = blockedEmptyText(project.monitoring);
 	const [switched, setSwitched] = useState<string>('');

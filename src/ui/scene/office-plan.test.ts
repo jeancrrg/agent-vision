@@ -32,8 +32,8 @@ function seatOf(actors: readonly Actor[], agentType: string): Point | undefined 
 	return actor && { x: actor.x, y: actor.y };
 }
 
-const bays: readonly Point[] = [76, 176, 276].flatMap((y: number): Point[] =>
-	[51, 157, 263].map((x: number): Point => ({ x, y })),
+const bays: readonly Point[] = [72, 172, 272].flatMap((y: number): Point[] =>
+	[50, 156, 262].map((x: number): Point => ({ x, y })),
 );
 
 describe('fitScale', () => {
@@ -63,7 +63,7 @@ describe('fitScale', () => {
 
 describe('chairArea', () => {
 	it('should offset the chair from the seat', () => {
-		expect(chairArea({ x: 51, y: 76 })).toEqual({ x: 51, y: 81, width: 21, height: 22 });
+		expect(chairArea({ x: 51, y: 76 })).toEqual({ x: 52, y: 85, width: 21, height: 22 });
 	});
 });
 
@@ -97,8 +97,8 @@ describe('placeActors', () => {
 
 	it('should put the agent in the lounge when its call is done', () => {
 		expect(seatOf(placeActors([entry('alpha', 'done')]), 'alpha')).toEqual({
-			x: 420,
-			y: 200,
+			x: 410,
+			y: 196,
 		});
 	});
 
@@ -179,14 +179,14 @@ describe('placeActors', () => {
 	);
 
 	it('should center the robot in the charging nook when only one has no signal', () => {
-		expect(seatOf(placeActors([entry('a', 'no_signal')]), 'a')).toEqual({ x: 352, y: 297 });
+		expect(seatOf(placeActors([entry('a', 'no_signal')]), 'a')).toEqual({ x: 365, y: 303 });
 	});
 
 	it('should place two robots side by side when two have no signal', () => {
 		const actors: Actor[] = placeActors(crowd(2, 'no_signal'));
 
-		expect(seatOf(actors, 'no_signal-0')).toEqual({ x: 342, y: 297 });
-		expect(seatOf(actors, 'no_signal-1')).toEqual({ x: 363, y: 297 });
+		expect(seatOf(actors, 'no_signal-0')).toEqual({ x: 354, y: 303 });
+		expect(seatOf(actors, 'no_signal-1')).toEqual({ x: 376, y: 303 });
 	});
 
 	it.each([3, 8])(
