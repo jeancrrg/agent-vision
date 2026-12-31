@@ -128,6 +128,9 @@ function Blocked({ block, mode, setup, onRetry, onCancel }: BlockedProps): React
 			<div role="alert" className={styles.section}>
 				<p>{text}</p>
 				{keptNote ? <p>{texts.setup.backupKept}</p> : null}
+				{keptNote && block.status === 'incomplete' && mode === 'remove' ? (
+					<p>{texts.setup.checkBackupBeforeRetry}</p>
+				) : null}
 			</div>
 			<div className={styles.actions}>
 				{stale ? (

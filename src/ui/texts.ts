@@ -130,6 +130,7 @@ interface Texts {
 		unverifiedTitle: string;
 		unverified: (path: string) => string;
 		backupKept: string;
+		checkBackupBeforeRetry: string;
 		backupTitle: string;
 		backupExists: string;
 		copied: string;
@@ -425,6 +426,7 @@ export const texts: Texts = {
 		unverifiedTitle: 'Não foi possível conferir a gravação',
 		unverified: (path: string) => `O arquivo ${path} não ficou como o esperado.`,
 		backupKept: 'A cópia do arquivo original está em agent-vision/settings.local.json.bak.',
+		checkBackupBeforeRetry: 'Confira e apague a cópia antes de tentar de novo.',
 		backupTitle: 'Há uma cópia de segurança anterior',
 		backupExists:
 			'Uma gravação anterior deixou uma cópia em agent-vision/settings.local.json.bak. Ela pode ser a única versão boa do seu settings.local.json. Confira, restaure se precisar, apague a cópia e tente de novo. Nada foi gravado.',

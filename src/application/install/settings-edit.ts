@@ -99,7 +99,7 @@ function assertShape(set: HookSet, root: JsonObjectNode): void {
 }
 
 function parseRoot(set: HookSet, text: string): JsonObjectNode {
-	const root: JsonObjectNode = asObject(parseJsonText(text), 'settings.json');
+	const root: JsonObjectNode = asObject(parseJsonText(text), 'settings.local.json');
 	assertShape(set, root);
 	return root;
 }

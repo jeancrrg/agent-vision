@@ -91,11 +91,9 @@ async function createBackup(writer: Writer, content: string): Promise<Failure | 
 		writer.reusesBackup = true;
 		return null;
 	}
-	const isAbsent: boolean = (await writer.folder.entryKind(path)) === null;
-	if (!isAbsent && !writer.plan.removal) return { status: 'backup_exists', path };
-	writer.ownsBackup = isAbsent;
-	await writer.folder.writeText(path, content);
+	if ((await writer.folder.entryKind(path)) !== null) return { status: 'backup_exists', path };
 	writer.ownsBackup = true;
+	await writer.folder.writeText(path, content);
 	if (await holdsText(writer.folder, path, content)) return null;
 	await discardBackup(writer);
 	return unverified(path);
@@ -139,6 +137,12 @@ async function install(writer: Writer, collector: string): Promise<Failure | nul
 	);
 }
 
+async function removeUnneededIgnore(writer: Writer): Promise<Failure | null> {
+	const entries: DirectoryEntry[] = await writer.folder.list(SETUP_PATHS.folder);
+	if (entries.some(({ name }: DirectoryEntry) => name !== '.gitignore')) return null;
+	return removeFile(writer, SETUP_PATHS.gitignore);
+}
+
 async function removeHistory(writer: Writer): Promise<Failure | null> {
 	const events: DirectoryEntry[] = await writer.folder.list(SETUP_PATHS.events);
 	for (const { name, kind } of events) {
@@ -149,7 +153,7 @@ async function removeHistory(writer: Writer): Promise<Failure | null> {
 	return (
 		(await removeEmptyFolder(writer, SETUP_PATHS.events)) ??
 		(await removeFile(writer, SETUP_PATHS.log)) ??
-		(await removeFile(writer, SETUP_PATHS.gitignore)) ??
+		(await removeUnneededIgnore(writer)) ??
 		(await removeEmptyFolder(writer, SETUP_PATHS.folder))
 	);
 }
@@ -197,7 +201,7 @@ async function findRefusal(writer: Writer): Promise<Failure | null> {
 	if (parsed.status !== 'ok') return parsed;
 	if (!isSameSnapshot(current, writer.plan.snapshot)) return { status: 'settings_changed' };
 	const { removal, settings }: SetupPlan = writer.plan;
-	if (!removal && settings && (await hasOtherBackup(writer.folder, current.settings))) {
+	if ((removal || settings) && (await hasOtherBackup(writer.folder, current.settings))) {
 		return { status: 'backup_exists', path: SETUP_PATHS.backup };
 	}
 	return null;

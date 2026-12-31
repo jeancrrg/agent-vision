@@ -35,6 +35,11 @@ import type {
 export const EVENT_FILE: RegExp = /^[A-Za-z0-9_-]{1,128}\.jsonl$/;
 
 const REMOVAL_BLOCKERS: readonly string[] = ['.gitignore', 'settings.local.json.bak'];
+const REMOVAL_CASE_BLOCKERS: readonly string[] = [
+	'collector.mjs',
+	'collector-errors.log',
+	'events',
+];
 
 export interface SettingsChange {
 	before: string | null;
@@ -84,28 +89,37 @@ export async function hasOtherBackup(
 	return backup !== null && !hasSameBytes(backup, settings);
 }
 
+function blocksRemoval(name: string): boolean {
+	const lower: string = name.toLowerCase();
+	return (
+		REMOVAL_BLOCKERS.includes(lower) ||
+		(name !== lower && REMOVAL_CASE_BLOCKERS.includes(lower))
+	);
+}
+
 export function blockingNames(inspection: RootInspection, isRemoval: boolean): string[] {
 	const foreign: string[] = isRemoval
-		? inspection.foreign.filter((name: string) => REMOVAL_BLOCKERS.includes(name.toLowerCase()))
+		? inspection.foreign.filter(blocksRemoval)
 		: inspection.foreign;
 	return [...inspection.conflicts, ...foreign];
 }
 
-function previewLines(definitions: HookDefinition[], withDenyRule: boolean): string[] {
-	const fragment: Record<string, unknown> = settingsFragment(
-		PROJECT_HOOKS,
-		definitions,
-		withDenyRule,
-	);
+function fragmentLines(fragment: Record<string, unknown>): string[] {
 	return Object.keys(fragment).length === 0
 		? []
 		: JSON.stringify(fragment, null, '\t').split('\n');
 }
 
-function definitionsOf(entries: OwnEntry[]): HookDefinition[] {
-	return PROJECT_HOOKS.definitions.filter((definition: HookDefinition) =>
-		entries.some((entry: OwnEntry) => entry.event === definition.name),
-	);
+function removedLinesOf(entries: OwnEntry[], withDenyRule: boolean): string[] {
+	const events: Map<string, unknown[]> = new Map<string, unknown[]>();
+	for (const { event, matcher, handler } of entries) {
+		const group: unknown = { ...(matcher === undefined ? {} : { matcher }), hooks: [handler] };
+		events.set(event, [...(events.get(event) ?? []), group]);
+	}
+	return fragmentLines({
+		...(events.size > 0 ? { hooks: Object.fromEntries(events) } : {}),
+		...settingsFragment(PROJECT_HOOKS, [], withDenyRule),
+	});
 }
 
 function writtenFile(path: string, previous: Uint8Array | null): PreviewFile {
@@ -163,8 +177,10 @@ export async function planInstallation(
 			settings,
 			preview: {
 				kind: files.length === 0 ? 'nothing_to_do' : isPresent ? 'update' : 'install',
-				addedLines: settings ? previewLines(missing, !parsed.hasDenyRule) : [],
-				removedLines: previewLines(definitionsOf(stale), false),
+				addedLines: settings
+					? fragmentLines(settingsFragment(PROJECT_HOOKS, missing, !parsed.hasDenyRule))
+					: [],
+				removedLines: removedLinesOf(stale, false),
 				files,
 			},
 		},
@@ -193,9 +209,10 @@ async function removedFiles(folder: ProjectFolder, deleteHistory: boolean): Prom
 			kind !== 'file' || !EVENT_FILE.test(name);
 		if (events.length === 0 || !events.every(isKept)) addOwn(SETUP_PATHS.events);
 		addOwn(SETUP_PATHS.log);
-		addOwn(SETUP_PATHS.gitignore);
+		const isEmptied: boolean = foreign.length === 0 && !events.some(isKept);
+		if (isEmptied) addOwn(SETUP_PATHS.gitignore);
 		const isPresent: boolean = (await folder.entryKind(SETUP_PATHS.folder)) !== null;
-		if (isPresent && foreign.length === 0 && !events.some(isKept)) {
+		if (isPresent && isEmptied) {
 			paths.push(SETUP_PATHS.folder);
 		}
 	}
@@ -211,6 +228,9 @@ export async function planUninstall(
 	const snapshot: Snapshot = await readSnapshot(folder);
 	const parsed: ParsedSettings = parseSettings(snapshot.settings);
 	if (parsed.status !== 'ok') return parsed;
+	if (await hasOtherBackup(folder, snapshot.settings)) {
+		return { status: 'backup_exists', path: SETUP_PATHS.backup };
+	}
 
 	const before: string | null = parsed.text;
 	const hasOwn: boolean = parsed.entries.length > 0 || parsed.hasDenyRule;
@@ -244,7 +264,7 @@ export async function planUninstall(
 			preview: {
 				kind: files.length === 0 ? 'nothing_to_do' : 'remove',
 				addedLines: [],
-				removedLines: previewLines(definitionsOf(parsed.entries), parsed.hasDenyRule),
+				removedLines: removedLinesOf(parsed.entries, parsed.hasDenyRule),
 				files,
 			},
 		},
