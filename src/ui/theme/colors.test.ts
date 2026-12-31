@@ -140,14 +140,28 @@ describe('stylesheets', () => {
 			declared.add(match[1]!);
 	}
 
+	// Set on the element by its component, so they count for that stylesheet alone and only
+	// while the component really sets them.
+	function setInline(path: string): string[] {
+		if (path !== 'src/ui/scene/screen-lines/screen-lines.module.css') return [];
+		const component: string = readFileSync(
+			'src/ui/scene/screen-lines/screen-lines.tsx',
+			'utf8',
+		);
+		return ['--art', '--delay'].filter((name: string): boolean =>
+			component.includes(`'${name}':`),
+		);
+	}
+
 	it.each(sheets)(
 		'should use only declared custom properties when reading %s',
 		(path: string) => {
+			const inline: string[] = setInline(path);
 			const unresolved: string[] = [
 				...readFileSync(path, 'utf8').matchAll(/var\(\s*(--[\w-]+)/g),
 			]
 				.map((match: RegExpExecArray): string => match[1]!)
-				.filter((name: string): boolean => !declared.has(name));
+				.filter((name: string): boolean => !declared.has(name) && !inline.includes(name));
 			expect(unresolved).toEqual([]);
 		},
 	);

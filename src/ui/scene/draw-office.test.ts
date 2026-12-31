@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { drawOffice } from './draw-office';
-import type { Actor, Pose } from './office-plan';
+import type { Actor, Pose, Spot } from './office-plan';
 import type { OfficeSprites } from './office-sprites';
 
 interface Draw {
@@ -41,16 +41,19 @@ const sprites: OfficeSprites = {
 	scene: surface(),
 	orchestrator: surface(),
 	chair: surface(),
-	robot: (agentType: string, pose: Pose): HTMLCanvasElement => {
-		const key: string = `${agentType}|${pose}`;
+	robot: (agentType: string, pose: Pose, _color?: number, walk?: Actor['walk']) => {
+		const way: string = walk ? `|${walk.facing}|${walk.step}` : '';
+		const key: string = `${agentType}|${pose}${way}`;
 		const sprite: HTMLCanvasElement = robots.get(key) ?? surface();
 		robots.set(key, sprite);
 		return sprite;
 	},
 };
 
+const spots: Readonly<Record<Pose, Spot>> = { seated: 'bay', standing: 'rest', off: 'charging' };
+
 function actor(agentType: string, pose: Pose, x: number, y: number): Actor {
-	return { agentType, pose, x, y, state: 'done', lost: false };
+	return { agentType, pose, spot: spots[pose], x, y, state: 'done', lost: false };
 }
 
 function draw(
@@ -104,12 +107,52 @@ describe('drawOffice', () => {
 		const { frame } = draw([actor('alpha', 'seated', 51, 76)]);
 
 		const erase: Draw | undefined = frame.draws[1];
-		expect(erase?.args).toEqual([51, 103, 21, 22, 51, 81, 21, 22]);
+		expect(erase?.args).toEqual([52, 107, 21, 22, 52, 85, 21, 22]);
 		expect(frame.draws.slice(2)).toEqual([
 			{ source: sprites.orchestrator, args: [427, 46] },
 			{ source: sprites.robot('alpha', 'seated'), args: [51, 76] },
-			{ source: sprites.chair, args: [51, 76] },
+			{ source: sprites.chair, args: [52, 80] },
 		]);
+	});
+
+	it.each<[string, number, number[]]>([
+		['left', 386, [407, 124, 21, 22, 387, 124, 21, 22]],
+		['right', 450, [431, 124, 21, 22, 451, 124, 21, 22]],
+	])(
+		'should erase the %s visitor chair with the floor beside it when a robot sits there',
+		(_side: string, x: number, erased: number[]) => {
+			const { frame } = draw([{ ...actor('alpha', 'seated', x, 115), spot: 'visitor' }]);
+
+			expect(frame.draws[1]?.args).toEqual(erased);
+			expect(frame.draws.slice(3)).toEqual([
+				{ source: sprites.robot('alpha', 'seated'), args: [x, 115] },
+				{ source: sprites.chair, args: [x + 1, 119] },
+			]);
+		},
+	);
+
+	it('should draw the walking frame of the direction and step when the actor walks', () => {
+		const { frame } = draw([
+			{
+				...actor('alpha', 'standing', 400, 200),
+				spot: 'walking',
+				walk: { facing: 'left', step: 1 },
+			},
+		]);
+
+		expect(frame.draws.at(-1)?.source).toBe(
+			sprites.robot('alpha', 'standing', undefined, { facing: 'left', step: 1 }),
+		);
+		expect(frame.draws.at(-1)?.source).not.toBe(sprites.robot('alpha', 'standing'));
+	});
+
+	it('should reuse its layers when it draws again on the same target', () => {
+		const { context } = draw([]);
+		const created: Mock = vi.spyOn(document, 'createElement');
+
+		drawOffice(context, { sprites, shadeColor: 'transparent', actors: [] });
+
+		expect(created).not.toHaveBeenCalled();
 	});
 
 	it.each<[Pose]>([['standing'], ['off']])(

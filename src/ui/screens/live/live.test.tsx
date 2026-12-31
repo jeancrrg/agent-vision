@@ -150,11 +150,13 @@ describe('Live', () => {
 	});
 
 	it('should announce the loading state until the first reading arrives', () => {
+		document.title = 'Agent Vision';
 		show(fakeFeed());
 
 		expect(screen.getByText('Carregando as sessões…')).toHaveAttribute('role', 'status');
 		expect(screen.getByRole('heading', { level: 1, name: 'Ao vivo' })).toBeInTheDocument();
-		expect(document.title).toBe('Ao vivo · agent-vision');
+		// The tab keeps the title of index.html on every screen.
+		expect(document.title).toBe('Agent Vision');
 	});
 
 	it('should show the lights off state with a link to change the project when no session is active', () => {
@@ -827,6 +829,52 @@ describe('Live', () => {
 		expect(within(select()).getAllByRole('option')).toHaveLength(3);
 	});
 
+	it('should show the agent as done in the panels as soon as its call ends', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		feed.emit(ready(session('s1', [])));
+		feed.emit(ready(session('s1', [call('a', 30)])));
+
+		feed.emit(ready(session('s1', [call('a', 30, { status: 'done', endedAt: ago(1) })])));
+
+		expect(inTeam(/alpha/)).toHaveTextContent('Concluído');
+		expect(inTree(/alpha/)).toHaveTextContent('Concluído');
+	});
+
+	it('should carry no robot nor screen lines over when the team changes during a walk', () => {
+		const feed: FakeFeed = fakeFeed();
+		show(feed);
+		const lead: Partial<Session> = { orchestratorType: 'tech-lead-agent' };
+		const other: Session = session('s2', [call('b', 30, { agentType: 'beta' })], {
+			lastEventAt: ago(60),
+		});
+		feed.emit(ready(session('s1', [], lead), other));
+		feed.emit(ready(session('s1', [call('a', 30)], lead), other));
+		const office = (): HTMLElement => screen.getByRole('region', { name: texts.live.office });
+		const label = (name: string): HTMLElement | null => within(office()).queryByText(name);
+		const lines = (): number => office().querySelectorAll('[style*="--art"]').length;
+		const before: string | undefined = label('alpha')?.style.cssText;
+		// Long enough for alpha to sit at the orchestrator desk.
+		for (let frames: number = 0; frames < 200 && lines() === 0; frames += 1) {
+			act((): void => void vi.advanceTimersByTime(50));
+		}
+		expect(label('alpha')?.style.cssText).not.toBe(before);
+		expect(lines()).toBe(1);
+
+		fireEvent.change(screen.getByRole('combobox', { name: texts.live.team }), {
+			target: { value: texts.live.orchestrator },
+		});
+
+		expect(label('alpha')).not.toBeInTheDocument();
+		expect(lines()).toBe(1);
+		const placed: string | undefined = label('beta')?.style.cssText;
+		act((): void => void vi.advanceTimersByTime(5000));
+		expect(label('beta')?.style.cssText).toBe(placed);
+		// Only the monitor of the bay where beta already works.
+		const [monitor] = office().querySelectorAll<HTMLElement>('[style*="--art"]');
+		expect(monitor).toHaveStyle({ left: '51px', top: '49px' });
+	});
+
 	it('should list all thirteen agents and count the ones out of the scene', () => {
 		const feed: FakeFeed = fakeFeed();
 		show(feed);
@@ -853,6 +901,7 @@ describe('Live', () => {
 describe('Live when the project is changed', () => {
 	afterEach(() => {
 		window.location.hash = '';
+		vi.unstubAllGlobals();
 	});
 
 	function feedOf(...sessions: Session[]): LiveFeed {
@@ -868,6 +917,63 @@ describe('Live when the project is changed', () => {
 		within(screen.getByRole('combobox', { name }))
 			.getAllByRole('option')
 			.map((option: HTMLElement): string | null => option.getAttribute('value'));
+
+	it('should carry no robot over when the project changes during a walk', async () => {
+		let pending: FrameRequestCallback[] = [];
+		let clock: number = 0;
+		vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback): number => {
+			pending.push(callback);
+			return pending.length;
+		});
+		vi.stubGlobal('cancelAnimationFrame', (): void => {
+			pending = [];
+		});
+		const frames = (count: number): void => {
+			for (let step: number = 0; step < count; step += 1) {
+				const due: FrameRequestCallback[] = pending;
+				pending = [];
+				clock += 100;
+				act((): void => due.forEach((run: FrameRequestCallback): void => run(clock)));
+			}
+		};
+		const loja: FakeFeed = fakeFeed();
+		const feeds: Record<string, LiveFeed> = {
+			p1: loja,
+			p2: feedOf(session('s3', [call('g', 30, { agentType: 'gamma' })])),
+		};
+		const catalog: FakeCatalog = fakeCatalog();
+		catalog.list.mockResolvedValue([listed('p1', 'loja'), listed('p2', 'api')]);
+		catalog.open.mockImplementation((id: string) =>
+			Promise.resolve({
+				status: 'ready',
+				project: openedProject({}, { id, live: feeds[id] }),
+			}),
+		);
+		window.location.hash = '#/p/p1/ao-vivo';
+		render(<App supported catalog={catalog} />);
+		await vi.waitFor((): void => expect(loja.subscribe).toHaveBeenCalled());
+		loja.emit(ready(session('s1', [])));
+		loja.emit(ready(session('s1', [call('a', 30)])));
+		await screen.findByRole('option', { name: 'api' });
+		const office = (): HTMLElement => screen.getByRole('region', { name: texts.live.office });
+		const label = (name: string): HTMLElement | null => within(office()).queryByText(name);
+		const before: string | undefined = label('alpha')?.style.cssText;
+		frames(8);
+		expect(label('alpha')?.style.cssText).not.toBe(before);
+		expect(pending).toHaveLength(1);
+
+		fireEvent.change(screen.getByRole('combobox', { name: texts.live.project }), {
+			target: { value: 'p2' },
+		});
+
+		await screen.findByDisplayValue('api');
+		expect(label('alpha')).not.toBeInTheDocument();
+		const placed: string | undefined = label('gamma')?.style.cssText;
+		expect(placed).toBeDefined();
+		frames(8);
+		expect(label('gamma')?.style.cssText).toBe(placed);
+		expect(pending).toHaveLength(0);
+	});
 
 	it('should replace both the team and the session lists', async () => {
 		const feeds: Record<string, LiveFeed> = {

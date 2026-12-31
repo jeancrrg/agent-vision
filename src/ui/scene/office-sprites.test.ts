@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { agentLook } from '../../domain/agent-look';
 import scene from '../assets/pixel/cena-dia.svg?raw';
 import { dark } from '../tokens/tokens';
+import movedFurniture from './moved-furniture.svg?raw';
 import { createOfficeSprites, type OfficeSprites } from './office-sprites';
-import { type Pose } from './office-plan';
+import { type Facing, type Pose } from './office-plan';
 import orchestratorArt from './orchestrator.svg?raw';
 import chairArt from './seated-chair.svg?raw';
 
@@ -123,14 +124,19 @@ describe('createOfficeSprites', () => {
 	});
 
 	it.each([
-		['scene', scene],
-		['orchestrator', orchestratorArt],
-		['chair', chairArt],
+		['scene', [scene, movedFurniture]],
+		['orchestrator', [orchestratorArt]],
+		['chair', [chairArt]],
 	] as const)(
 		'should rasterize every rectangle of the approved %s art',
-		(key: 'scene' | 'orchestrator' | 'chair', source: string) => {
-			expect(commandsIn(source)).toBeGreaterThan(0);
-			expect(rectCount(sprites[key])).toBe(commandsIn(source));
+		(key: 'scene' | 'orchestrator' | 'chair', sources: readonly string[]) => {
+			const expected: number = sources.reduce(
+				(total: number, source: string): number => total + commandsIn(source),
+				0,
+			);
+
+			expect(sources.every((source: string): boolean => commandsIn(source) > 0)).toBe(true);
+			expect(rectCount(sprites[key])).toBe(expected);
 		},
 	);
 
@@ -138,22 +144,22 @@ describe('createOfficeSprites', () => {
 		expect(colorsOf(sprites.scene)).toContain(dark['scene-wall'].toLowerCase());
 	});
 
-	it('should draw the orchestrator larger than an agent robot and in gold', () => {
+	it('should draw the orchestrator at the size of an agent robot and in gold', () => {
 		const robot: HTMLCanvasElement = sprites.robot('alpha', 'standing');
 
-		expect(sprites.orchestrator.width).toBeGreaterThan(robot.width);
-		expect(sprites.orchestrator.height).toBeGreaterThan(robot.height);
+		expect(sprites.orchestrator.width).toBe(robot.width);
+		expect(sprites.orchestrator.height).toBe(robot.height);
 		expect(colorsOf(sprites.orchestrator)).toContain('#f2b83d');
 	});
 
 	it.each<[Pose, number]>([
-		['seated', 24],
-		['standing', 32],
-		['off', 32],
+		['seated', 28],
+		['standing', 36],
+		['off', 36],
 	])('should size the robot sprite when the pose is %s', (pose: Pose, height: number) => {
 		const robot: HTMLCanvasElement = sprites.robot('alpha', pose);
 
-		expect(robot.width).toBe(20);
+		expect(robot.width).toBe(22);
 		expect(robot.height).toBe(height);
 		expect(drawn(robot).length).toBeGreaterThan(0);
 	});
@@ -167,7 +173,7 @@ describe('createOfficeSprites', () => {
 
 			for (const { x, y, width, height } of rects) {
 				expect(x).toBeGreaterThanOrEqual(0);
-				expect(x + width).toBeLessThanOrEqual(20);
+				expect(x + width).toBeLessThanOrEqual(22);
 				expect(y).toBeGreaterThanOrEqual(0);
 				expect(height).toBeGreaterThan(0);
 			}
@@ -276,7 +282,151 @@ describe('createOfficeSprites', () => {
 		const blank: OfficeSprites = createOfficeSprites();
 
 		expect(blank.scene.width).toBe(550);
-		expect(blank.robot('alpha', 'standing').width).toBe(20);
+		expect(blank.robot('alpha', 'standing').width).toBe(22);
 		expect(fills.size).toBe(0);
+	});
+
+	// The color left on each pixel after every fill, in order.
+	function pixelsOf(surface: HTMLCanvasElement): Map<string, string> {
+		const pixels: Map<string, string> = new Map<string, string>();
+		for (const { fillStyle, rects } of drawn(surface)) {
+			for (const { x, y, width, height } of rects) {
+				for (let column: number = x; column < x + width; column += 1) {
+					for (let row: number = y; row < y + height; row += 1) {
+						pixels.set(`${column},${row}`, fillStyle);
+					}
+				}
+			}
+		}
+		return pixels;
+	}
+
+	function block(
+		surface: HTMLCanvasElement,
+		columns: [number, number],
+		rows: [number, number],
+	): (string | undefined)[] {
+		const pixels: Map<string, string> = pixelsOf(surface);
+		const colors: (string | undefined)[] = [];
+		for (let row: number = rows[0]; row < rows[1]; row += 1) {
+			for (let column: number = columns[0]; column < columns[1]; column += 1) {
+				colors.push(pixels.get(`${column},${row}`));
+			}
+		}
+		return colors;
+	}
+
+	const frames: [Facing, 0 | 1][] = (['down', 'up', 'left', 'right'] as const).flatMap(
+		(facing: Facing): [Facing, 0 | 1][] => [
+			[facing, 0],
+			[facing, 1],
+		],
+	);
+
+	it.each(frames)(
+		'should size the walking frame 22 x 36 when facing %s on step %i',
+		(facing: Facing, step: 0 | 1) => {
+			const robot: HTMLCanvasElement = sprites.robot('alpha', 'standing', 1, {
+				facing,
+				step,
+			});
+
+			expect(robot.width).toBe(22);
+			expect(robot.height).toBe(36);
+			for (const { x, y, width, height } of drawn(robot).flatMap(
+				({ rects }: FillCall): Rect[] => rects,
+			)) {
+				expect(x).toBeGreaterThanOrEqual(0);
+				expect(y).toBeGreaterThanOrEqual(0);
+				expect(x + width).toBeLessThanOrEqual(22);
+				expect(y + height).toBeLessThanOrEqual(36);
+			}
+		},
+	);
+
+	// Head with the visor, and chest, as they are on the standing sprite.
+	const head: [[number, number], [number, number]] = [
+		[0, 22],
+		[5, 17],
+	];
+	const chest: [[number, number], [number, number]] = [
+		[7, 15],
+		[20, 28],
+	];
+
+	it.each(namesWith(12))(
+		'should keep the visor and chest of the standing robot %s when it walks to the front',
+		(name: string) => {
+			const standing: HTMLCanvasElement = sprites.robot(name, 'standing');
+
+			for (const step of [0, 1] as const) {
+				const walking: HTMLCanvasElement = sprites.robot(name, 'standing', undefined, {
+					facing: 'down',
+					step,
+				});
+				for (const [columns, [from, to]] of [head, chest]) {
+					expect(block(walking, columns, [from - step, to - step])).toEqual(
+						block(standing, columns, [from, to]),
+					);
+				}
+			}
+		},
+	);
+
+	it('should show no chest light when the robot walks away', () => {
+		const away: HTMLCanvasElement = sprites.robot('alpha', 'standing', 1, {
+			facing: 'up',
+			step: 0,
+		});
+
+		expect(block(away, ...chest)).not.toEqual(
+			block(sprites.robot('alpha', 'standing', 1), ...chest),
+		);
+	});
+
+	it('should draw each direction and step on its own canvas and reuse it', () => {
+		const drawnFrames: HTMLCanvasElement[] = frames.map(
+			([facing, step]: [Facing, 0 | 1]): HTMLCanvasElement =>
+				sprites.robot('alpha', 'standing', 1, { facing, step }),
+		);
+
+		expect(new Set(drawnFrames).size).toBe(8);
+		expect(sprites.robot('alpha', 'standing', 1, { facing: 'down', step: 0 })).toBe(
+			drawnFrames[0],
+		);
+	});
+});
+
+const exportWrite: Mock<(path: string, content: string) => Promise<void>> = vi.hoisted(() =>
+	vi.fn<(path: string, content: string) => Promise<void>>(() => Promise.resolve()),
+);
+
+vi.mock('node:fs/promises', async (importOriginal: <T>() => Promise<T>) => ({
+	...(await importOriginal<typeof import('node:fs/promises')>()),
+	writeFile: exportWrite,
+}));
+
+describe('the walking frames export', () => {
+	it('should produce the versioned sheet when the reference has not changed', async () => {
+		const script: string = '../../../scripts/export-walk-frames.mjs';
+		const sheet: string = 'src/ui/assets/pixel/robo-andando.svg';
+		const { readFile, stat, writeFile } = await import('node:fs/promises');
+		const code: string = await readFile('scripts/export-walk-frames.mjs', 'utf8');
+		const written: number = (await stat(sheet)).mtimeMs;
+		vi.spyOn(console, 'log').mockImplementation((): void => undefined);
+		// Checked before the script runs, so that it can never write the real sheet.
+		expect(code.match(/\bfrom\s+['"][^'"]+['"]|\bimport\s*\(/g)).toEqual([
+			"from 'node:fs/promises'",
+		]);
+		expect(writeFile).toBe(exportWrite);
+
+		await import(/* @vite-ignore */ script);
+
+		const versioned: string = await readFile(sheet, 'utf8');
+		expect(exportWrite).toHaveBeenCalledExactlyOnceWith(
+			sheet,
+			versioned.replaceAll('\r\n', '\n'),
+		);
+		expect((await stat(sheet)).mtimeMs).toBe(written);
 	});
 });
