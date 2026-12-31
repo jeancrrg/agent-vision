@@ -9,6 +9,7 @@ import { drawOffice } from '../draw-office';
 import { fitScale, MAP_HEIGHT, MAP_WIDTH, placeActors, type Actor } from '../office-plan';
 import { createOfficeSprites, type OfficeSprites } from '../office-sprites';
 import { SceneLabels } from '../scene-labels/scene-labels';
+import { ScreenLines } from '../screen-lines/screen-lines';
 import styles from './office-scene.module.css';
 
 interface Stage {
@@ -160,11 +161,14 @@ export function OfficeScene({
 				<div aria-hidden="true" className={styles.stage} style={size}>
 					<canvas ref={canvas} className={styles.canvas} style={size} />
 					{session && !vacant ? (
-						<SceneLabels
-							actors={actors}
-							scale={scale}
-							orchestrator={orchestratorName(session)}
-						/>
+						<>
+							<ScreenLines actors={actors} scale={scale} />
+							<SceneLabels
+								actors={actors}
+								scale={scale}
+								orchestrator={orchestratorName(session)}
+							/>
+						</>
 					) : null}
 				</div>
 			</section>

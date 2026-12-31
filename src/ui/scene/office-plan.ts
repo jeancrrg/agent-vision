@@ -36,6 +36,8 @@ const BAYS: readonly Point[] = BAY_ROWS.flatMap((y: number): Point[] =>
 const SEAT_OFFSET: Point = { x: 36, y: 26 };
 const CHAIR_OFFSET: Area = { x: 1, y: 9, width: 21, height: 22 };
 const FLOOR_OFFSET: Point = { x: 0, y: 22 };
+// Monitor screen of the bay, relative to the seated robot.
+const SCREEN_OFFSET: Area = { x: 1, y: -23, width: 22, height: 13 };
 
 const REST_SEATS: readonly Point[] = [
 	{ x: 410, y: 196 },
@@ -78,6 +80,16 @@ export function chairArea({ x, y }: Point): Area {
 
 export function floorBesideChair(chair: Area): Point {
 	return { x: chair.x + FLOOR_OFFSET.x, y: chair.y + FLOOR_OFFSET.y };
+}
+
+export function screenArea({ x, y }: Point): Area {
+	return { ...SCREEN_OFFSET, x: x + SCREEN_OFFSET.x, y: y + SCREEN_OFFSET.y };
+}
+
+export function bayIndex({ x, y }: Point): number {
+	return BAYS.findIndex(
+		(bay: Point): boolean => bay.x + SEAT_OFFSET.x === x && bay.y + SEAT_OFFSET.y === y,
+	);
 }
 
 function bayAssignment(agents: readonly RosterEntry[]): Map<string, Point> {
