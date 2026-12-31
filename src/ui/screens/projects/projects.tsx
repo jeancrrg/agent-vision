@@ -73,7 +73,6 @@ function ProjectLibrary({ catalog }: { catalog: ProjectCatalog }): React.JSX.Ele
 					<FolderIcon />
 					{texts.projects.add}
 				</Button>
-				<span className={styles.hint}>{texts.projects.addHint}</span>
 			</div>
 		</>
 	);
@@ -85,7 +84,6 @@ export function Projects(): React.JSX.Element {
 	const [announcement, setAnnouncement] = useState<string>('');
 	useDocumentTitle(texts.screens.projects);
 
-	// The live region has to be on screen before its text arrives, or it is not announced.
 	useEffect(() => {
 		const timer: number = window.setTimeout(() => setAnnouncement(notice), 0);
 		return (): void => window.clearTimeout(timer);
@@ -99,6 +97,9 @@ export function Projects(): React.JSX.Element {
 			<div className={styles.column}>
 				<h1>{texts.projects.title}</h1>
 				<p className={styles.subtitle}>{texts.projects.subtitle}</p>
+				{!demo && catalog ? (
+					<p className={styles.subtitle}>{texts.projects.addHint}</p>
+				) : null}
 				<p role="status" className={styles.status}>
 					{announcement}
 				</p>

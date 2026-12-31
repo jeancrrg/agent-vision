@@ -112,7 +112,10 @@ export function CollectorNotices({
 				</Notice>
 			) : null}
 			{collectorAlert === 'missing_collector' ? (
-				<Notice title={texts.monitoring.missingTitle} text={texts.monitoring.missingText}>
+				<Notice
+					title={texts.monitoring.missingTitle}
+					text={stale ? texts.monitoring.missingStaleText : texts.monitoring.missingText}
+				>
 					{restore}
 				</Notice>
 			) : null}

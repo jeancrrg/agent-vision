@@ -149,11 +149,15 @@ interface Texts {
 		unavailable: string;
 		emptyTitle: string;
 		empty: string;
+		emptyNotConfigured: string;
+		emptyMissingCollector: string;
+		emptyMissingCollectorStale: string;
 		notShowingUp: string;
 		changeProject: string;
 		errorTitle: string;
 		error: string;
 		retry: string;
+		reopen: string;
 		bar: string;
 		project: string;
 		session: string;
@@ -183,7 +187,6 @@ interface Texts {
 		sessionEnded: string;
 		sessionIdle: string;
 		outOfScene: (count: number) => string;
-		sceneStates: Record<'active' | 'done' | 'noSignal', string>;
 		calls: string;
 		treeTab: string;
 		sequenceTab: string;
@@ -235,6 +238,7 @@ interface Texts {
 		permissionHint: string;
 		missingTitle: string;
 		missingText: string;
+		missingStaleText: string;
 		changedTitle: string;
 		changedText: string;
 		restore: string;
@@ -447,12 +451,19 @@ export const texts: Texts = {
 			'Esta versão ainda não lê os eventos gravados pelo coletor. Nenhuma sessão aparece aqui, mesmo com o projeto configurado e o Claude Code trabalhando.',
 		emptyTitle: 'Luzes apagadas',
 		empty: 'Nenhuma sessão em andamento. Ela aparece sozinha quando o Claude Code começar.',
+		emptyNotConfigured:
+			'Nenhuma sessão em andamento. Configure o projeto primeiro: sem isso, novas sessões não são registradas.',
+		emptyMissingCollector:
+			'Nenhuma sessão em andamento. Restaure o coletor primeiro: sem ele, novas sessões não são registradas.',
+		emptyMissingCollectorStale:
+			'Nenhuma sessão em andamento. Recarregue a página primeiro: o coletor precisa ser restaurado.',
 		notShowingUp:
 			'Não apareceu? Abra uma sessão nova na pasta raiz configurada. Subpastas e worktrees não são registradas no Windows.',
 		changeProject: 'Trocar de projeto',
 		errorTitle: 'Não foi possível ler os eventos',
 		error: 'Os eventos do projeto sumiram ou estão bloqueados.',
 		retry: 'Tentar de novo',
+		reopen: 'Abrir o projeto de novo',
 		bar: 'Resumo ao vivo',
 		project: 'Projeto',
 		session: 'Sessão',
@@ -492,11 +503,6 @@ export const texts: Texts = {
 			'Sessão sem atividade há mais de 30 minutos. Ela volta sozinha se receber um evento.',
 		outOfScene: (count: number) =>
 			count === 1 ? '1 agente fora da cena' : `${count} agentes fora da cena`,
-		sceneStates: {
-			active: 'ativo',
-			done: 'concluído',
-			noSignal: 'sem sinal',
-		},
 		calls: 'Chamadas',
 		treeTab: 'Árvore',
 		sequenceTab: 'Sequência',
@@ -562,6 +568,8 @@ export const texts: Texts = {
 		missingTitle: 'O coletor sumiu',
 		missingText:
 			'O arquivo collector.mjs não está em agent-vision/. Novas sessões não são registradas até restaurar.',
+		missingStaleText:
+			'O arquivo collector.mjs não está em agent-vision/. Novas sessões não são registradas. Recarregue a página para poder restaurar.',
 		changedTitle: 'O coletor foi alterado',
 		changedText:
 			'O arquivo collector.mjs não é o que o site gravou. Pode ser uma alteração indevida ou uma versão mais nova do site em outro navegador. Recarregue a página antes de restaurar.',

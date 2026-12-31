@@ -7,6 +7,7 @@ import {
 	type SetURLSearchParams,
 } from 'react-router';
 import type { LiveFeed } from '../../../application/live-feed';
+import type { Monitoring } from '../../../application/monitoring';
 import type {
 	OpenedProject,
 	ProjectCatalog,
@@ -27,6 +28,7 @@ import { Card } from '../../kit/card/card';
 import type { SelectOption } from '../../kit/select-field/select-field';
 import { Tabs } from '../../kit/tabs/tabs';
 import { OfficeScene } from '../../scene/office-scene/office-scene';
+import { ProjectReopenContext } from '../../state/project-refresh-context';
 import { ProjectsContext } from '../../state/projects-context';
 import { type Announcement, type LiveState, useLiveSnapshot } from '../../state/use-live-snapshot';
 import { useNow } from '../../state/use-now';
@@ -56,14 +58,16 @@ interface NoticeProps {
 	title: string;
 	text: string;
 	alert?: boolean;
+	banners?: React.ReactNode;
 	children?: React.ReactNode;
 }
 
-function Notice({ title, text, alert, children }: NoticeProps): React.JSX.Element {
+function Notice({ title, text, alert, banners, children }: NoticeProps): React.JSX.Element {
 	const titleId: string = useId();
 
 	return (
 		<Screen title={texts.screens.live}>
+			{banners}
 			<Card aria-labelledby={titleId} className={styles.notice}>
 				<h2 id={titleId}>{title}</h2>
 				<p role={alert ? 'alert' : undefined} className={styles.muted}>
@@ -113,10 +117,6 @@ function useProjectOptions(current: ProjectEntry): readonly SelectOption[] {
 
 type AutoChoice = SessionChoice & { startedAt: string };
 
-/**
- * The session on screen: the one the user picked or, without it, an automatic one that is only
- * replaced after it leaves progress. The team in the address narrows the automatic pick.
- */
 function useShownSession(
 	sessions: readonly Session[],
 	sessionId: string | null,
@@ -159,6 +159,7 @@ interface BoardProps {
 	sessions: readonly Session[];
 	now: Date;
 	notices: React.ReactNode;
+	emptyText: string | undefined;
 	onSwitched: (announcement: string) => void;
 }
 
@@ -167,6 +168,7 @@ function Board({
 	sessions,
 	now,
 	notices,
+	emptyText,
 	onSwitched,
 }: BoardProps): React.JSX.Element | null {
 	const [params, setParams]: [URLSearchParams, SetURLSearchParams] = useSearchParams();
@@ -294,7 +296,7 @@ function Board({
 				/>
 				<div className={styles.center}>
 					<div ref={stage} tabIndex={-1} className={styles.stage}>
-						<OfficeScene session={session} lightsOff={idle}>
+						<OfficeScene session={session} lightsOff={idle} emptyText={emptyText}>
 							<Link to="/">{texts.live.changeProject}</Link>
 						</OfficeScene>
 						<FinishToast session={session} onFocusLost={() => stage.current?.focus()} />
@@ -350,6 +352,16 @@ function Board({
 	);
 }
 
+function blockedEmptyText({ status, collectorAlert }: Monitoring): string | undefined {
+	if (status === 'not_configured') return texts.live.emptyNotConfigured;
+	if (collectorAlert === 'missing_collector') {
+		return status === 'stale_app'
+			? texts.live.emptyMissingCollectorStale
+			: texts.live.emptyMissingCollector;
+	}
+	return undefined;
+}
+
 function LiveSessions({
 	feed,
 	project,
@@ -361,17 +373,15 @@ function LiveSessions({
 	const { view, announcements: log, retry }: LiveState = useLiveSnapshot(feed);
 
 	useDocumentTitle(texts.screens.live);
+	const reopen: () => void = useContext(ProjectReopenContext);
+	const emptyText: string | undefined = blockedEmptyText(project.monitoring);
 	const [switched, setSwitched] = useState<string>('');
 
 	const skipped: boolean = view.status === 'ready' && view.snapshot.skippedFiles > 0;
 	const notices: React.JSX.Element = (
 		<div className={styles.banners}>
 			<CollectorNotices project={project} showUnconfigured />
-			{skipped ? (
-				<p role="status" className={styles.skipped}>
-					{texts.live.skippedFiles}
-				</p>
-			) : null}
+			{skipped ? <p className={styles.skipped}>{texts.live.skippedFiles}</p> : null}
 		</div>
 	);
 
@@ -387,10 +397,16 @@ function LiveSessions({
 		}
 		if (view.status === 'error') {
 			return (
-				<Notice title={texts.live.errorTitle} text={texts.live.error} alert>
+				<Notice
+					title={texts.live.errorTitle}
+					text={texts.live.error}
+					banners={notices}
+					alert
+				>
 					<Button variant="primary" onClick={retry}>
 						{texts.live.retry}
 					</Button>
+					<Button onClick={reopen}>{texts.live.reopen}</Button>
 				</Notice>
 			);
 		}
@@ -401,8 +417,8 @@ function LiveSessions({
 					<h1 className={styles.hidden}>{texts.screens.live}</h1>
 					{notices}
 					<div className={styles.stage}>
-						<OfficeScene session={null}>
-							<p>{texts.live.notShowingUp}</p>
+						<OfficeScene session={null} emptyText={emptyText}>
+							{emptyText ? null : <p>{texts.live.notShowingUp}</p>}
 							<Link to="/">{texts.live.changeProject}</Link>
 						</OfficeScene>
 					</div>
@@ -415,6 +431,7 @@ function LiveSessions({
 				sessions={sessions}
 				now={now}
 				notices={notices}
+				emptyText={emptyText}
 				onSwitched={setSwitched}
 			/>
 		);
@@ -428,6 +445,9 @@ function LiveSessions({
 				))}
 				{switched ? <p key="switched">{switched}</p> : null}
 			</div>
+			<p role="status" className={styles.hidden}>
+				{skipped ? texts.live.skippedFiles : null}
+			</p>
 			{content()}
 		</>
 	);

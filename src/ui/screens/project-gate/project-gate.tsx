@@ -11,7 +11,7 @@ import robotHead from '../../assets/robot-head.svg';
 import { Button } from '../../kit/button/button';
 import { Card } from '../../kit/card/card';
 import { StateBadge } from '../../kit/state-badge/state-badge';
-import { ProjectRefreshContext } from '../../state/project-refresh-context';
+import { ProjectRefreshContext, ProjectReopenContext } from '../../state/project-refresh-context';
 import { ProjectsContext } from '../../state/projects-context';
 import { type ProjectView, useProject } from '../../state/use-project';
 import { useRootPicker } from '../../state/use-root-picker';
@@ -252,7 +252,6 @@ function Gate({ id }: { id: string }): React.JSX.Element {
 				? refreshed.project
 				: view.project;
 
-	// Reads the situation again without unmounting the screen, and keeps the same live feed.
 	function refresh(): void {
 		if (!catalog || view.status !== 'ready') return;
 		const { live } = view.project;
@@ -266,9 +265,11 @@ function Gate({ id }: { id: string }): React.JSX.Element {
 	return (
 		<div ref={container} tabIndex={-1}>
 			{project ? (
-				<ProjectRefreshContext value={refresh}>
-					<Outlet context={project} />
-				</ProjectRefreshContext>
+				<ProjectReopenContext value={retry}>
+					<ProjectRefreshContext value={refresh}>
+						<Outlet context={project} />
+					</ProjectRefreshContext>
+				</ProjectReopenContext>
 			) : view.status === 'ready' ? null : (
 				<Screen title={title}>
 					<BlockedPanel id={id} view={view} onRetry={retry} />

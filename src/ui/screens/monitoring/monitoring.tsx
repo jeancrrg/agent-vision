@@ -46,11 +46,11 @@ function Situation({ project }: { project: OpenedProject }): React.JSX.Element {
 							</Button>
 							<UnlistButton id={project.id} name={project.name} />
 						</>
-					) : (
+					) : status !== 'stale_app' ? (
 						<Button variant="danger" onClick={() => pick(project.target, 'remove')}>
 							{texts.setup.remove}
 						</Button>
-					)}
+					) : null}
 				</div>
 			) : null}
 		</Card>

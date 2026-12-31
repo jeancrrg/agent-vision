@@ -305,6 +305,7 @@ function SetupFlow({ pending }: { pending: PendingSetup }): React.JSX.Element {
 	const [nameMissing, setNameMissing] = useState<boolean>(false);
 	const [changed, setChanged] = useState<number>(0);
 	const [done, setDone] = useState<Done | null>(null);
+	const [denied, setDenied] = useState<number>(0);
 	const latest: React.RefObject<number> = useRef(0);
 	const queue: React.RefObject<Promise<unknown>> = useRef<Promise<unknown>>(Promise.resolve());
 	const busy: React.RefObject<boolean> = useRef(false);
@@ -315,13 +316,13 @@ function SetupFlow({ pending }: { pending: PendingSetup }): React.JSX.Element {
 	const nameRef: React.RefObject<HTMLInputElement | null> = useRef<HTMLInputElement>(null);
 	const alertRef: React.RefObject<HTMLParagraphElement | null> =
 		useRef<HTMLParagraphElement>(null);
+	const confirmRef: React.RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
 	const titleId: string = useId();
 	const nameId: string = useId();
 	const nameErrorId: string = useId();
 	const eraseId: string = useId();
 	const isNew: boolean = setup.project === null;
 
-	// Plans run one at a time: the setup keeps the last one to finish, which must be the newest.
 	function run(erase: boolean): void {
 		latest.current += 1;
 		const request: number = latest.current;
@@ -368,6 +369,10 @@ function SetupFlow({ pending }: { pending: PendingSetup }): React.JSX.Element {
 	useEffect(() => {
 		if (changed > 0) alertRef.current?.focus();
 	}, [changed]);
+
+	useEffect(() => {
+		if (denied > 0) confirmRef.current?.focus();
+	}, [denied]);
 
 	async function addedId(): Promise<string | null> {
 		try {
@@ -419,13 +424,16 @@ function SetupFlow({ pending }: { pending: PendingSetup }): React.JSX.Element {
 		setApplying(true);
 		setChanged(0);
 		const unchanged: boolean = preview.kind === 'nothing_to_do';
-		// Called straight from the click so the browser accepts the permission request.
+		let refused: boolean = false;
 		setup
 			.apply(chosen)
 			.then(
 				async (result: ApplyResult) => {
 					if (result.status === 'applied') return finish(chosen, unchanged);
-					if (result.status === 'access_denied') return;
+					if (result.status === 'access_denied') {
+						refused = true;
+						return;
+					}
 					setPreview(null);
 					if (result.status === 'settings_changed') {
 						setChanged((count: number) => count + 1);
@@ -443,6 +451,7 @@ function SetupFlow({ pending }: { pending: PendingSetup }): React.JSX.Element {
 			.finally(() => {
 				busy.current = false;
 				setApplying(false);
+				if (refused) setDenied((count: number) => count + 1);
 			});
 	}
 
@@ -576,9 +585,16 @@ function SetupFlow({ pending }: { pending: PendingSetup }): React.JSX.Element {
 							kind="removed"
 							lines={preview.removedLines}
 						/>
-						{removing || nothing ? null : <InstallNotes files={preview.files} />}
+						{removing || nothing ? (
+							<div className={styles.notes}>
+								<p>{texts.setup.permissionNote}</p>
+							</div>
+						) : (
+							<InstallNotes files={preview.files} />
+						)}
 						<div className={styles.actions}>
 							<Button
+								ref={confirmRef}
 								type="submit"
 								variant={removing ? 'danger' : 'primary'}
 								disabled={applying || planning}
@@ -604,7 +620,6 @@ function useReleaseOnLeave(pending: PendingSetup | null, end: (ended: PendingSet
 		held.current = pending;
 		return (): void => {
 			held.current = null;
-			// StrictMode runs this and the effect again at once: only a real departure releases.
 			queueMicrotask(() => {
 				if (held.current === pending) return;
 				pending.setup.release();

@@ -56,8 +56,6 @@
 
 .open {
 	display: flex;
-	align-items: center;
-	gap: var(--space-12);
 }
 
 .hint {
@@ -97,9 +95,5 @@
 	.column {
 		flex: none;
 		max-height: none;
-	}
-
-	.open {
-		flex-wrap: wrap;
 	}
 }

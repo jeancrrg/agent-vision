@@ -31,7 +31,6 @@ function optionOf({ id, startedAt, status }: Session, now: Date): SelectOption {
 	return { id, label: labels[status](formatStart(startedAt, now)) };
 }
 
-// The empty mark keeps room beside each selector for a future indicator.
 function Selector({ children }: { children: React.ReactNode }): React.JSX.Element {
 	return (
 		<div className={styles.selector}>
