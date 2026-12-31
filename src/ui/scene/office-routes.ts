@@ -129,7 +129,7 @@ export function chairToBay(chair: VisitorChair, bay: number): Point[] {
 // With a null seat the robot stops at the rest room door and leaves the scene.
 export function bayToRest(bay: number, seat: number | null): Point[] {
 	const start: Point | undefined = bayFeet(bay);
-	if (!start) return [];
+	if (!start || (seat !== null && !REST_SEATS[seat])) return [];
 	const corridor: number = start.y + BAY_EXIT;
 	const across: Point[] =
 		corridor === REST_CORRIDOR_Y
