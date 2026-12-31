@@ -1,7 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi, type Mock } from 'vitest';
 import type { AgentCall, Session } from '../../../domain/session';
-import type { Roster } from '../../../domain/team-roster';
 import { CallTree } from './call-tree';
 
 const NOW: Date = new Date('2026-01-01T10:05:00.000Z');
@@ -91,8 +90,8 @@ describe('CallTree', () => {
 		show([]);
 
 		expect(screen.getAllByRole('treeitem')).toHaveLength(1);
-		expect(item('orquestrador')).toHaveTextContent('Sessão principal');
-		expect(item('orquestrador')).not.toHaveAttribute('aria-expanded');
+		expect(item('Orquestrador')).toHaveTextContent('Sessão principal');
+		expect(item('Orquestrador')).not.toHaveAttribute('aria-expanded');
 	});
 
 	it('should name each tree after its request block', () => {
@@ -108,8 +107,8 @@ describe('CallTree', () => {
 	it('should nest called agents under the orchestrator and under their callers', () => {
 		show(nested);
 
-		expect(names()).toEqual(['orquestrador', 'alpha', 'beta', 'gamma']);
-		expect(item('orquestrador')).toHaveAttribute('aria-level', '1');
+		expect(names()).toEqual(['Orquestrador', 'alpha', 'beta', 'gamma']);
+		expect(item('Orquestrador')).toHaveAttribute('aria-level', '1');
 		expect(item('alpha')).toHaveAttribute('aria-level', '2');
 		expect(item('beta')).toHaveAttribute('aria-level', '3');
 		expect(item('gamma')).toHaveAttribute('aria-level', '2');
@@ -121,7 +120,7 @@ describe('CallTree', () => {
 		const unknown: HTMLElement = screen.getByRole('tree', { name: 'Chamador desconhecido' });
 		expect(within(unknown).getAllByRole('treeitem')).toHaveLength(1);
 		expect(within(unknown).getByRole('treeitem')).toHaveAttribute('aria-level', '1');
-		expect(unknown).not.toHaveTextContent('orquestrador');
+		expect(unknown).not.toHaveTextContent('Orquestrador');
 		expect(
 			within(screen.getByRole('tree', { name: /Pedido 1/ })).queryByRole('treeitem', {
 				name: /^lost/,
@@ -133,7 +132,7 @@ describe('CallTree', () => {
 		show([call('lost', 2, { callerId: undefined })]);
 
 		expect(screen.getAllByRole('tree')).toHaveLength(1);
-		expect(screen.queryByRole('treeitem', { name: /^orquestrador/ })).not.toBeInTheDocument();
+		expect(screen.queryByRole('treeitem', { name: /^Orquestrador/ })).not.toBeInTheDocument();
 	});
 
 	it('should show every parallel agent as active with description and running time', () => {
@@ -186,7 +185,7 @@ describe('CallTree', () => {
 		expect(onSelect).toHaveBeenCalledExactlyOnceWith('beta');
 		expect(item('alpha')).toHaveAttribute('aria-selected', 'true');
 		expect(item('beta')).toHaveAttribute('aria-selected', 'false');
-		expect(item('orquestrador')).toHaveAttribute('aria-selected', 'false');
+		expect(item('Orquestrador')).toHaveAttribute('aria-selected', 'false');
 	});
 
 	it('should have a single tab stop on the first item when nothing is selected', () => {
@@ -203,7 +202,7 @@ describe('CallTree', () => {
 		show(nested, undefined, 'gamma');
 
 		expect(item('gamma')).toHaveAttribute('tabindex', '0');
-		expect(item('orquestrador')).toHaveAttribute('tabindex', '-1');
+		expect(item('Orquestrador')).toHaveAttribute('tabindex', '-1');
 	});
 
 	it('should move the tab stop with the focus', () => {
@@ -212,20 +211,20 @@ describe('CallTree', () => {
 		fireEvent.focus(item('beta'));
 
 		expect(item('beta')).toHaveAttribute('tabindex', '0');
-		expect(item('orquestrador')).toHaveAttribute('tabindex', '-1');
+		expect(item('Orquestrador')).toHaveAttribute('tabindex', '-1');
 	});
 
 	it.each([
 		['ArrowDown', 'alpha', 'beta'],
 		['ArrowDown', 'gamma', 'gamma'],
 		['ArrowUp', 'beta', 'alpha'],
-		['ArrowUp', 'orquestrador', 'orquestrador'],
-		['Home', 'gamma', 'orquestrador'],
-		['End', 'orquestrador', 'gamma'],
+		['ArrowUp', 'Orquestrador', 'Orquestrador'],
+		['Home', 'gamma', 'Orquestrador'],
+		['End', 'Orquestrador', 'gamma'],
 		['ArrowRight', 'alpha', 'beta'],
 		['ArrowRight', 'gamma', 'gamma'],
 		['ArrowLeft', 'beta', 'alpha'],
-		['ArrowLeft', 'gamma', 'orquestrador'],
+		['ArrowLeft', 'gamma', 'Orquestrador'],
 	])(
 		'should handle %s from %s by leaving the focus on %s',
 		(key: string, from: string, to: string) => {
@@ -271,11 +270,11 @@ describe('CallTree', () => {
 		const onSelect: Mock<(id: string) => void> = vi.fn<(id: string) => void>();
 		show(nested, onSelect);
 
-		fireEvent.click(item('orquestrador'));
+		fireEvent.click(item('Orquestrador'));
 
 		expect(screen.getAllByRole('treeitem')).toHaveLength(1);
-		expect(item('orquestrador')).toHaveAttribute('aria-expanded', 'false');
-		fireEvent.click(item('orquestrador'));
+		expect(item('Orquestrador')).toHaveAttribute('aria-expanded', 'false');
+		fireEvent.click(item('Orquestrador'));
 		expect(screen.getAllByRole('treeitem')).toHaveLength(4);
 		expect(onSelect).not.toHaveBeenCalled();
 	});
@@ -284,9 +283,9 @@ describe('CallTree', () => {
 		show(nested);
 		fireEvent.focus(item('beta'));
 
-		fireEvent.click(item('orquestrador'));
+		fireEvent.click(item('Orquestrador'));
 
-		expect(item('orquestrador')).toHaveAttribute('tabindex', '0');
+		expect(item('Orquestrador')).toHaveAttribute('tabindex', '0');
 	});
 
 	it('should offer a chevron, hidden from assistive technology, only on calls with children', () => {
@@ -315,44 +314,5 @@ describe('CallTree', () => {
 		const region: HTMLElement = show(nested);
 
 		expect(fireEvent.mouseDown(chevron(region))).toBe(false);
-	});
-
-	it('should list the agents that were never called below the requests', () => {
-		const roster: Roster = {
-			waitingFor: 0,
-			agents: [
-				{ agentType: 'alpha', state: 'running', lost: false, call: call('alpha', 1) },
-				{ agentType: 'delta', state: 'never_called', lost: false, call: undefined },
-			],
-		};
-		render(
-			<CallTree
-				session={session([call('alpha', 1)], oneRequest)}
-				roster={roster}
-				now={NOW}
-				selectedId={null}
-				onSelect={vi.fn()}
-			/>,
-		);
-
-		const list: HTMLElement = screen.getByRole('list', { name: 'Ainda não chamados' });
-		expect(within(list).getAllByRole('listitem')).toHaveLength(1);
-		expect(list).toHaveTextContent('delta');
-		expect(list).toHaveTextContent('Nunca chamado');
-		expect(list).not.toHaveTextContent('alpha');
-	});
-
-	it('should omit the never called group when every agent was called', () => {
-		render(
-			<CallTree
-				session={session([call('alpha', 1)], oneRequest)}
-				roster={{ waitingFor: 0, agents: [] }}
-				now={NOW}
-				selectedId={null}
-				onSelect={vi.fn()}
-			/>,
-		);
-
-		expect(screen.queryByText('Ainda não chamados')).not.toBeInTheDocument();
 	});
 });

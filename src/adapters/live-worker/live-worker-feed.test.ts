@@ -91,6 +91,7 @@ function setup(): Setup {
 		hasAccess: (): Promise<boolean> => Promise.resolve(true),
 		isAvailable: (): Promise<boolean> => Promise.resolve(true),
 		requestAccess: (): Promise<boolean> => Promise.resolve(true),
+		child: (): Promise<null> => Promise.resolve(null),
 		open: (): never => {
 			throw new Error('not used');
 		},
@@ -248,7 +249,7 @@ function validSession(): Session {
 }
 
 function validSnapshot(): LiveSnapshot {
-	return { team: ['backend', 'qa'], sessions: [validSession()] };
+	return { sessions: [validSession()], skippedFiles: 0 };
 }
 
 function ready(snapshot: unknown): unknown {
@@ -502,23 +503,23 @@ describe('createLiveWorkerFeed', () => {
 			const context: Setup = setup();
 			const received: Listener = listener();
 			context.feed.subscribe(received);
-			const snapshot: LiveSnapshot = { team: ['backend', 'qa'], sessions: [realSession()] };
+			const snapshot: LiveSnapshot = { sessions: [realSession()], skippedFiles: 2 };
 
 			firstWorker(context).emit(ready(snapshot));
 
 			expect(received).toHaveBeenCalledWith({ status: 'ready', snapshot });
 		});
 
-		it('should accept a snapshot without sessions and without team names', () => {
+		it('should accept a snapshot without sessions', () => {
 			const context: Setup = setup();
 			const received: Listener = listener();
 			context.feed.subscribe(received);
 
-			firstWorker(context).emit(ready({ team: [], sessions: [] }));
+			firstWorker(context).emit(ready({ sessions: [], skippedFiles: 0 }));
 
 			expect(received).toHaveBeenCalledWith({
 				status: 'ready',
-				snapshot: { team: [], sessions: [] },
+				snapshot: { sessions: [], skippedFiles: 0 },
 			});
 		});
 
@@ -550,7 +551,7 @@ describe('createLiveWorkerFeed', () => {
 				],
 				tokensTotal: TOKENS,
 			};
-			const snapshot: LiveSnapshot = { team: [], sessions: [session] };
+			const snapshot: LiveSnapshot = { sessions: [session], skippedFiles: 0 };
 
 			firstWorker(context).emit(ready(snapshot));
 
@@ -570,11 +571,12 @@ describe('createLiveWorkerFeed', () => {
 			['an unknown status', { type: 'update', update: { status: 'loading' } }],
 			['a ready update without snapshot', { type: 'update', update: { status: 'ready' } }],
 			['a null snapshot', ready(null)],
-			['a snapshot without team', ready({ sessions: [] })],
-			['a team that is not a list', ready({ team: 'a', sessions: [] })],
-			['a team with a non-text name', ready({ team: ['a', 1], sessions: [] })],
-			['a snapshot without sessions', ready({ team: [] })],
-			['a session that is not an object', ready({ team: [], sessions: [null] })],
+			['a snapshot without skipped files', ready({ sessions: [] })],
+			['a text skipped files count', ready({ sessions: [], skippedFiles: '1' })],
+			['a negative skipped files count', ready({ sessions: [], skippedFiles: -1 })],
+			['a fractional skipped files count', ready({ sessions: [], skippedFiles: 1.5 })],
+			['a snapshot without sessions', ready({ skippedFiles: 0 })],
+			['a session that is not an object', ready({ skippedFiles: 0, sessions: [null] })],
 			[
 				'a session without id',
 				ready({ ...valid, sessions: [{ ...session, id: undefined }] }),

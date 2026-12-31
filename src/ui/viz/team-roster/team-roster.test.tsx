@@ -25,7 +25,7 @@ function entry(
 		agentType,
 		state,
 		lost: state === 'no_signal',
-		call: state === 'never_called' ? undefined : call(state, { id: agentType }),
+		call: call(state, { id: agentType }),
 		...overrides,
 	};
 }
@@ -64,7 +64,7 @@ describe('TeamRoster', () => {
 	it('should show only the orchestrator, outside any group, when the team is empty', () => {
 		const region: HTMLElement = show([]);
 
-		expect(region).toHaveTextContent('orquestrador');
+		expect(region).toHaveTextContent('Orquestrador');
 		expect(region).toHaveTextContent('Sessão principal');
 		expect(groupNames()).toEqual([]);
 		expect(within(region).queryByRole('button')).not.toBeInTheDocument();
@@ -72,21 +72,13 @@ describe('TeamRoster', () => {
 
 	it('should group agents by state in a fixed order with counts', () => {
 		show([
-			entry('never', 'never_called'),
 			entry('finished', 'done', { call: call('done', { endedAt: NOW.toISOString() }) }),
 			entry('lost', 'no_signal'),
 			entry('busy', 'running'),
 			entry('busy-too', 'running'),
 		]);
 
-		expect(groupNames()).toEqual([
-			'Ativos · 2',
-			'Sem sinal · 1',
-			'Concluídos · 1',
-			'Nunca chamados · 1',
-		]);
-		expect(group('Nunca chamados · 1')).toHaveTextContent('Na área de descanso');
-		expect(group('Nunca chamados · 1')).toHaveTextContent('Nunca chamado');
+		expect(groupNames()).toEqual(['Ativos · 2', 'Sem sinal · 1', 'Concluídos · 1']);
 		expect(group('Concluídos · 1')).toHaveTextContent('Terminou em 5m00s');
 		expect(group('Concluídos · 1')).toHaveTextContent('Concluído');
 		expect(group('Ativos · 2')).toHaveTextContent('Em execução');
@@ -128,16 +120,16 @@ describe('TeamRoster', () => {
 		(count: number, text: string) => {
 			show([], { waitingFor: count });
 
-			expect(groupNames()).toEqual(['Aguardando · 1']);
-			expect(group('Aguardando · 1')).toHaveTextContent(text);
-			expect(screen.getAllByText('orquestrador')).toHaveLength(1);
+			expect(groupNames()).toEqual(['Esperando agentes · 1']);
+			expect(group('Esperando agentes · 1')).toHaveTextContent(text);
+			expect(screen.getAllByText('Orquestrador')).toHaveLength(1);
 		},
 	);
 
 	it('should place the waiting group between active and no signal when all exist', () => {
 		show([entry('lost', 'no_signal'), entry('busy', 'running')], { waitingFor: 1 });
 
-		expect(groupNames()).toEqual(['Ativos · 1', 'Aguardando · 1', 'Sem sinal · 1']);
+		expect(groupNames()).toEqual(['Ativos · 1', 'Esperando agentes · 1', 'Sem sinal · 1']);
 	});
 
 	it('should keep a visible lost mark when a lost agent is running again', () => {
@@ -162,10 +154,17 @@ describe('TeamRoster', () => {
 		expect(item(/^beta/)).toHaveAttribute('data-call-id', 'beta');
 	});
 
-	it('should not offer a button when the agent was never called', () => {
-		show([entry('never', 'never_called')]);
+	it('should name the orchestrator after the session one when it is defined', () => {
+		render(
+			<TeamRoster
+				roster={{ agents: [], waitingFor: 0 }}
+				now={NOW}
+				orchestratorName="tech-lead-agent"
+			/>,
+		);
 
-		expect(screen.queryByRole('button')).not.toBeInTheDocument();
+		expect(screen.getByRole('region', { name: 'Time' })).toHaveTextContent('tech-lead-agent');
+		expect(screen.queryByText('Orquestrador')).not.toBeInTheDocument();
 	});
 
 	it('should mark only the item of the selected agent as current', () => {
@@ -177,12 +176,12 @@ describe('TeamRoster', () => {
 
 	it('should keep only running agents and hide the orchestrator when filtered by active', () => {
 		const region: HTMLElement = show(
-			[entry('busy', 'running'), entry('lost', 'no_signal'), entry('never', 'never_called')],
+			[entry('busy', 'running'), entry('lost', 'no_signal'), entry('over', 'done')],
 			{ filter: 'active', waitingFor: 1 },
 		);
 
 		expect(groupNames()).toEqual(['Ativos · 1']);
-		expect(region).not.toHaveTextContent('orquestrador');
+		expect(region).not.toHaveTextContent('Orquestrador');
 	});
 
 	it('should keep every agent with a lost call when filtered by no signal', () => {
@@ -202,7 +201,7 @@ describe('TeamRoster', () => {
 	it.each(['active', 'noSignal'] as const)(
 		'should say no agent matches when the %s filter is empty',
 		(filter: RosterFilter) => {
-			show([entry('never', 'never_called')], { filter });
+			show([entry('over', 'done')], { filter });
 
 			expect(screen.getByText('Nenhum agente neste filtro.')).toBeVisible();
 			expect(groupNames()).toEqual([]);

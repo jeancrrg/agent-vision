@@ -7,13 +7,13 @@ describe('StateBadge', () => {
 		['active', 'Ativo'],
 		['done', 'Concluído'],
 		['noSignal', 'Sem sinal'],
-		['idle', 'Aguardando'],
+		['idle', 'Esperando agentes'],
 		['neverCalled', 'Nunca chamado'],
 	] as const)(
 		'should show an icon and the text when state is %s with label %s',
 		(
 			state: 'active' | 'done' | 'noSignal' | 'idle' | 'neverCalled',
-			label: 'Ativo' | 'Concluído' | 'Sem sinal' | 'Aguardando' | 'Nunca chamado',
+			label: 'Ativo' | 'Concluído' | 'Sem sinal' | 'Esperando agentes' | 'Nunca chamado',
 		) => {
 			const { container } = render(<StateBadge state={state} />);
 

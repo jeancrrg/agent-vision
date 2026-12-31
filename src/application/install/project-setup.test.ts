@@ -398,6 +398,8 @@ describe('the chosen folder is refused without writing or deleting', () => {
 		['the root holds credentials', '.credentials.json'],
 		['the root holds the session history', 'history.jsonl'],
 		['its .claude folder holds the projects', '.claude/projects/a.jsonl'],
+		['its .claude folder holds credentials', '.claude/.credentials.json'],
+		['its .claude folder holds the session history', '.claude/history.jsonl'],
 	])('should report the global folder when %s', async (_name: string, path: string) => {
 		const world: World = createWorld({ [path]: 'x' });
 		const before: Record<string, string> = await filesOf(world.disk);
@@ -750,6 +752,44 @@ describe('a failed write leaves an incomplete configuration without a broken hoo
 	);
 });
 
+describe('a safety copy that does not match stops the change', () => {
+	const truncateBackup: Intercept = (_: Operation, path: string) =>
+		Promise.resolve(path === BACKUP ? 'truncado' : undefined);
+	const failure: ApplyResult = {
+		status: 'verification_failed',
+		path: BACKUP,
+		backupKept: false,
+	};
+
+	it('should keep the settings and discard the copy when configuring', async () => {
+		const world: World = createWorld({ [SETTINGS]: THIRD_PARTY });
+		world.intercept = truncateBackup;
+		const setup: ProjectSetup = await select(world);
+		previewOf(await setup.planInstall());
+
+		await expect(setup.apply('demo')).resolves.toEqual(failure);
+
+		await expect(world.disk.readText(SETTINGS)).resolves.toBe(THIRD_PARTY);
+		await expect(world.disk.exists(BACKUP)).resolves.toBe(false);
+		expect(world.mutations).not.toContain(`write ${SETTINGS}`);
+		expect(world.saved).toBeNull();
+	});
+
+	it('should keep the settings and the installation when removing', async () => {
+		const world: World = await installed();
+		const configured: string = (await world.disk.readText(SETTINGS))!;
+		world.intercept = truncateBackup;
+
+		await expect(remove(world, true)).resolves.toEqual(failure);
+
+		await expect(world.disk.readText(SETTINGS)).resolves.toBe(configured);
+		await expect(world.disk.readText(SCRIPT)).resolves.toBe(COLLECTOR);
+		await expect(world.disk.exists(BACKUP)).resolves.toBe(false);
+		expect(world.mutations).not.toContain(`write ${SETTINGS}`);
+		expect(world.forgotten).toEqual([]);
+	});
+});
+
 describe('removing the setup while keeping the history', () => {
 	it('should remove hooks, rule and collector and keep the events when history is kept', async () => {
 		const world: World = await installed({ [SETTINGS]: THIRD_PARTY });
@@ -1057,4 +1097,230 @@ describe('configuring and removing preserve third-party bytes and touch only kno
 			).toEqual([]);
 		},
 	);
+});
+
+describe('removal is refused while the page is older than the project setup', () => {
+	async function stalePreview(): Promise<{ world: World; setup: ProjectSetup }> {
+		const world: World = await installed();
+		const setup: ProjectSetup = await select(world);
+		previewOf(await setup.planRemoval({ deleteHistory: true }));
+		world.dependencies.isAppStale = () => Promise.resolve(true);
+		return { world, setup };
+	}
+
+	it('should delete nothing, forget nothing and not ask for write access', async () => {
+		const world: World = await installed();
+		const before: Record<string, string> = await filesOf(world.disk);
+		let requests: number = 0;
+		await changeGrant(world, {
+			requestAccess: () => {
+				requests += 1;
+				return Promise.resolve(true);
+			},
+		});
+		world.dependencies.isAppStale = () => Promise.resolve(true);
+
+		await expect(remove(world, true)).resolves.toEqual({ status: 'stale_app' });
+
+		expect(requests).toBe(0);
+		await expectUntouched(world, before);
+		expect(world.forgotten).toEqual([]);
+	});
+
+	it('should apply the same preview when the page is current again', async () => {
+		const { world, setup } = await stalePreview();
+		await expect(setup.apply('demo')).resolves.toEqual({ status: 'stale_app' });
+		world.dependencies.isAppStale = () => Promise.resolve(false);
+
+		await expect(setup.apply('demo')).resolves.toEqual({ status: 'applied' });
+
+		expect(world.forgotten).toEqual([{ historyKept: false }]);
+	});
+});
+
+describe('a removal that stopped halfway can be repeated', () => {
+	it('should finish when a file could not be deleted the first time', async () => {
+		const world: World = await installed();
+		world.intercept = (operation: Operation, path: string) =>
+			operation === 'remove' && path === SCRIPT
+				? Promise.reject(new Error('ocupado'))
+				: Promise.resolve();
+		const setup: ProjectSetup = await select(world);
+		previewOf(await setup.planRemoval({ deleteHistory: true }));
+		await expect(setup.apply('demo')).resolves.toMatchObject({ status: 'incomplete' });
+		world.intercept = () => Promise.resolve();
+
+		previewOf(await setup.planRemoval({ deleteHistory: true }));
+
+		await expect(setup.apply('demo')).resolves.toEqual({ status: 'applied' });
+		await expect(world.disk.exists(SCRIPT)).resolves.toBe(false);
+		expect(world.forgotten).toEqual([{ historyKept: false }]);
+	});
+
+	it('should finish when the data folder is already gone and only the record is left', async () => {
+		const world: World = await installed();
+		const forget: ProjectSetupDependencies['forgetProject'] =
+			world.dependencies.forgetProject.bind(world.dependencies);
+		world.dependencies.forgetProject = () => Promise.reject(new Error('armazenamento'));
+		const setup: ProjectSetup = await select(world);
+		previewOf(await setup.planRemoval({ deleteHistory: true }));
+		await expect(setup.apply('demo')).resolves.toMatchObject({ status: 'incomplete' });
+		await expect(world.disk.entryKind('agent-vision')).resolves.toBeNull();
+		world.dependencies.forgetProject = forget;
+
+		previewOf(await setup.planRemoval({ deleteHistory: true }));
+
+		await expect(setup.apply('demo')).resolves.toEqual({ status: 'applied' });
+		expect(world.forgotten).toEqual([{ historyKept: false }]);
+	});
+});
+
+describe('the chosen folder is refused when the check of global markers fails', () => {
+	it.each<[string, string]>([
+		['the root', ''],
+		['the .claude folder', '.claude'],
+	])(
+		'should reject without writing when listing %s fails',
+		async (_name: string, failing: string) => {
+			for (const error of ['NotFoundError', 'TypeMismatchError']) {
+				const world: World = createWorld({ [SETTINGS]: '{}' });
+				const before: Record<string, string> = await filesOf(world.disk);
+				await changeGrant(world, {
+					open: () => ({
+						...world.disk,
+						listExisting: (path: string) =>
+							path === failing
+								? Promise.reject(new DOMException('sumiu', error))
+								: world.disk.listExisting(path),
+					}),
+				});
+
+				await expect(pickProjectRoot(world.dependencies)).rejects.toThrow('sumiu');
+				await expectUntouched(world, before);
+			}
+		},
+	);
+
+	it('should accept a root without a .claude folder', async () => {
+		const world: World = createWorld({ 'src/app.ts': 'x' });
+
+		await expect(pickProjectRoot(world.dependencies)).resolves.toMatchObject({
+			status: 'selected',
+		});
+	});
+
+	it('should accept a root with an empty .claude folder', async () => {
+		const world: World = createWorld();
+		await world.disk.createDirectory('.claude');
+
+		await expect(pickProjectRoot(world.dependencies)).resolves.toMatchObject({
+			status: 'selected',
+		});
+	});
+
+	it.each<[string, Record<string, string>]>([
+		['is empty', {}],
+		['is a project with its own files', { 'src/app.ts': 'x' }],
+	])(
+		'should accept a root named agent-vision that %s',
+		async (_name: string, files: Record<string, string>) => {
+			const world: World = createWorld(files);
+			await changeGrant(world, { name: 'agent-vision' });
+
+			await expect(pickProjectRoot(world.dependencies)).resolves.toMatchObject({
+				status: 'selected',
+			});
+		},
+	);
+});
+
+describe('a folder whose markers are not where they count is accepted', () => {
+	it.each<[string]>([
+		['projects/a.jsonl'],
+		['agents/history.jsonl'],
+		['agents/.credentials.json'],
+		['credentials.json'],
+		['history.json'],
+	])('should accept a root holding %s', async (path: string) => {
+		const world: World = createWorld({ [path]: 'x' });
+
+		await expect(pickProjectRoot(world.dependencies)).resolves.toMatchObject({
+			status: 'selected',
+		});
+	});
+
+	it('should refuse a root whose .claude folder holds an empty projects folder', async () => {
+		const world: World = createWorld();
+		await world.disk.createDirectory('.claude/projects');
+
+		await expect(pickProjectRoot(world.dependencies)).resolves.toEqual({
+			status: 'global_folder',
+		});
+		expect(world.mutations).toEqual([]);
+	});
+});
+
+describe('the global folder is refused without opening its private items', () => {
+	it.each<[string]>([
+		['.credentials.json'],
+		['history.jsonl'],
+		['.claude/.credentials.json'],
+		['.claude/history.jsonl'],
+		['.claude/projects/a.jsonl'],
+	])('should not read %s', async (path: string) => {
+		const world: World = createWorld({ [path]: 'x' });
+		const reads: string[] = [];
+		await changeGrant(world, {
+			open: () => ({
+				...world.disk,
+				readText: (read: string) => {
+					reads.push(read);
+					return world.disk.readText(read);
+				},
+				readBytes: (read: string, offset: number) => {
+					reads.push(read);
+					return world.disk.readBytes(read, offset);
+				},
+			}),
+		});
+
+		await expect(pickProjectRoot(world.dependencies)).resolves.toEqual({
+			status: 'global_folder',
+		});
+
+		expect(reads).toEqual([]);
+	});
+});
+
+describe('the files of the previous installation are left alone', () => {
+	const previous: Record<string, string> = {
+		'.claude/settings.json': JSON.stringify({
+			hooks: {
+				Stop: [
+					{
+						hooks: [
+							{
+								type: 'command',
+								command: 'node',
+								args: ['${CLAUDE_PROJECT_DIR}/.claude/agent-vision/collector.mjs'],
+							},
+						],
+					},
+				],
+			},
+		}),
+		'.claude/agent-vision/collector.mjs': 'antigo',
+		'.claude/agent-vision/events/s1.jsonl': '{}\n',
+	};
+
+	it('should not change them when configuring and removing', async () => {
+		const world: World = await installed(previous);
+
+		await expect(remove(world, true)).resolves.toEqual({ status: 'applied' });
+
+		const after: Record<string, string> = await filesOf(world.disk);
+		for (const [path, content] of Object.entries(previous)) {
+			expect(after[path]).toBe(content);
+		}
+	});
 });

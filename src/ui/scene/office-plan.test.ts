@@ -11,7 +11,12 @@ import {
 } from './office-plan';
 
 function entry(agentType: string, state: RosterState, lost: boolean = false): RosterEntry {
-	return { agentType, state, lost };
+	return {
+		agentType,
+		state,
+		lost,
+		call: { id: agentType, agentType, status: state, startedAt: '2026-01-01T10:00:00.000Z' },
+	};
 }
 
 function crowd(count: number, state: RosterState, prefix: string = state): RosterEntry[] {
@@ -80,7 +85,6 @@ describe('placeActors', () => {
 		['running', 'seated'],
 		['no_signal', 'off'],
 		['done', 'standing'],
-		['never_called', 'standing'],
 	])('should use the right pose when the state is %s', (state: RosterState, pose: Pose) => {
 		expect(placeActors([entry('alpha', state)])).toEqual([
 			expect.objectContaining({ agentType: 'alpha', state, pose }),
@@ -91,15 +95,12 @@ describe('placeActors', () => {
 		expect(seatOf(placeActors([entry('alpha', 'running')]), 'alpha')).toEqual(bays[0]);
 	});
 
-	it.each(['done', 'never_called'] as const)(
-		'should put the agent in the lounge when the state is %s',
-		(state: RosterState) => {
-			expect(seatOf(placeActors([entry('alpha', state)]), 'alpha')).toEqual({
-				x: 420,
-				y: 200,
-			});
-		},
-	);
+	it('should put the agent in the lounge when its call is done', () => {
+		expect(seatOf(placeActors([entry('alpha', 'done')]), 'alpha')).toEqual({
+			x: 420,
+			y: 200,
+		});
+	});
 
 	it('should carry the lost flag to the actor', () => {
 		expect(placeActors([entry('alpha', 'running', true)])[0]?.lost).toBe(true);
@@ -108,7 +109,7 @@ describe('placeActors', () => {
 
 	it('should give each running agent the bay that matches its position in the team', () => {
 		const actors: Actor[] = placeActors([
-			entry('a', 'never_called'),
+			entry('a', 'done'),
 			entry('b', 'running'),
 			entry('c', 'done'),
 			entry('d', 'running'),
@@ -128,7 +129,7 @@ describe('placeActors', () => {
 	it('should give priority to the owner of a bay over an agent beyond the ninth position', () => {
 		const team: RosterEntry[] = [
 			entry('owner-0', 'running'),
-			...crowd(8, 'never_called'),
+			...crowd(8, 'done'),
 			entry('late', 'running'),
 		];
 
@@ -169,21 +170,13 @@ describe('placeActors', () => {
 	it.each([11, 30])(
 		'should draw at most ten robots in the lounge when %i are idle',
 		(count: number) => {
-			const actors: Actor[] = placeActors(crowd(count, 'never_called'));
+			const actors: Actor[] = placeActors(crowd(count, 'done'));
 
 			expect(actors).toHaveLength(10);
 			expect(new Set(actors.map(({ x, y }: Actor): string => `${x}:${y}`)).size).toBe(10);
-			expect(seatOf(actors, 'never_called-10')).toBeUndefined();
+			expect(seatOf(actors, 'done-10')).toBeUndefined();
 		},
 	);
-
-	it('should share the lounge seats between finished and never called agents in team order', () => {
-		const actors: Actor[] = placeActors([...crowd(6, 'done'), ...crowd(6, 'never_called')]);
-
-		expect(actors).toHaveLength(10);
-		expect(seatOf(actors, 'never_called-3')).toBeDefined();
-		expect(seatOf(actors, 'never_called-4')).toBeUndefined();
-	});
 
 	it('should center the robot in the charging nook when only one has no signal', () => {
 		expect(seatOf(placeActors([entry('a', 'no_signal')]), 'a')).toEqual({ x: 352, y: 297 });

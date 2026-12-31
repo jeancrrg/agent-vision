@@ -257,3 +257,32 @@ describe('createMemoryProjectFolder existence and encoding', () => {
 		await expect(folder.readText('a.txt')).resolves.toBe('a');
 	});
 });
+
+describe('createMemoryProjectFolder listExisting', () => {
+	it('should list the entries like list', async () => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', {
+			'd/b.txt': '',
+			'd/a.txt': '',
+		});
+
+		await expect(folder.listExisting('d')).resolves.toEqual(await folder.list('d'));
+		await expect(folder.listExisting('')).resolves.toEqual([{ name: 'd', kind: 'directory' }]);
+	});
+
+	it('should return an empty list for an empty folder', async () => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo');
+		await folder.createDirectory('d');
+
+		await expect(folder.listExisting('d')).resolves.toEqual([]);
+	});
+
+	it.each<[string, string]>([
+		['a missing folder', 'nada'],
+		['a file', 'a.txt'],
+	])('should reject %s while list returns nothing', async (_name: string, path: string) => {
+		const folder: MemoryProjectFolder = createMemoryProjectFolder('demo', { 'a.txt': 'x' });
+
+		await expect(folder.listExisting(path)).rejects.toThrow('não existe');
+		await expect(folder.list(path)).resolves.toEqual([]);
+	});
+});

@@ -185,6 +185,23 @@ describe('readEventLines', () => {
 		expect(result.events).toEqual([]);
 	});
 
+	it.each<[number, number, number]>([
+		[4095, 1, 0],
+		[4096, 0, 1],
+		[4097, 0, 1],
+	])(
+		'should apply the line limit to a line of %i bytes with its line feed',
+		(size: number, events: number, invalid: number) => {
+			const text: string = JSON.stringify(FIRST);
+			const padded: string = `${text}${' '.repeat(size - 1 - text.length)}\n`;
+
+			const result: EventLines = readEventLines(encode(padded));
+
+			expect(result.events).toHaveLength(events);
+			expect(result.invalidLines).toBe(invalid);
+		},
+	);
+
 	it('should drop the fields outside the contract from a valid line', () => {
 		const result: EventLines = readEventLines(
 			encode(line({ ...FIRST, prompt: 'secret text' })),

@@ -1,32 +1,19 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi, type Mock } from 'vitest';
-import type {
-	OpenedProject,
-	OpenResult,
-	ProjectCatalog,
-} from '../../../application/project-catalog';
+import { describe, expect, it } from 'vitest';
+import type { MonitoringStatus, OpenResult } from '../../../application/project-catalog';
 import { ProjectsContext, type ProjectsValue } from '../../state/projects-context';
+import {
+	fakeCatalog,
+	openedProject,
+	readyResult,
+	targetOf,
+	type FakeCatalog,
+} from '../../test-support';
+import { texts } from '../../texts';
 import { ProjectCard } from './project-card';
 
-const project: OpenedProject = {
-	id: 'a/b',
-	name: 'loja',
-	agentCount: 6,
-	installer: {} as OpenedProject['installer'],
-};
-
-function catalogOpening(open: ProjectCatalog['open']): ProjectCatalog {
-	return {
-		list: vi.fn(),
-		pick: vi.fn(),
-		open,
-		relink: vi.fn(),
-		remove: vi.fn(),
-		lastOpened: vi.fn(),
-		markOpened: vi.fn(),
-	};
-}
+const { statuses } = texts.projects;
 
 function show(value: ProjectsValue, badge?: string): HTMLElement {
 	render(
@@ -39,89 +26,108 @@ function show(value: ProjectsValue, badge?: string): HTMLElement {
 	return screen.getByRole('article', { name: 'loja' });
 }
 
-const resolving = (result: OpenResult): ProjectsValue => ({
-	catalog: catalogOpening(() => Promise.resolve(result)),
-});
+const settings = (): HTMLElement =>
+	screen.getByRole('link', { name: texts.projects.settingsOf('loja') });
+const live = (): HTMLElement | null =>
+	screen.queryByRole('link', { name: texts.projects.openLiveOf('loja') });
 
 describe('ProjectCard', () => {
-	it('should display the floor, the name and a loading detail while the folder is checked', () => {
-		const card: HTMLElement = show({
-			catalog: catalogOpening(() => new Promise<OpenResult>(() => undefined)),
-		});
+	it('should display the floor, the name and that the folder is being checked', () => {
+		const catalog: FakeCatalog = fakeCatalog();
+		catalog.open.mockReturnValue(new Promise<OpenResult>(() => undefined));
+
+		const card: HTMLElement = show({ catalog });
 
 		expect(card).toHaveTextContent('3º');
-		expect(screen.getByRole('heading', { level: 2, name: 'loja' })).toBeVisible();
-		expect(card).toHaveTextContent('verificando a pasta…');
+		expect(card).toHaveTextContent(statuses.checking);
+		expect(live()).not.toBeInTheDocument();
+		expect(settings()).toHaveAttribute('href', '/p/a%2Fb/monitoramento');
 	});
 
-	it.each([
-		[0, '0 agentes'],
-		[1, '1 agente'],
-		[6, '6 agentes'],
-	])('should display the agent count when it is %i', async (agentCount: number, text: string) => {
-		show(resolving({ status: 'ready', project: { ...project, agentCount } }));
-
-		expect(await screen.findByText(text)).toBeVisible();
-	});
-
-	it.each<[string, OpenResult]>([
-		[
-			'permissão da pasta expirou',
-			{
-				status: 'access_required',
-				reauthorization: { id: 'a/b', name: 'loja', confirm: vi.fn() },
-			},
-		],
-		['pasta não encontrada', { status: 'folder_missing', name: 'loja' }],
-		['não foi possível ler a pasta', { status: 'not_found' }],
+	it.each<[MonitoringStatus, string]>([
+		['configured', statuses.configured],
+		['hooks_outdated', statuses.collectorOutdated],
+		['collector_outdated', statuses.collectorOutdated],
+		['collector_changed', statuses.collectorChanged],
+		['missing_collector', statuses.collectorMissing],
+		['not_configured', statuses.notConfigured],
+		['stale_app', statuses.reload],
 	])(
-		'should display "%s" when the project cannot be opened',
-		async (text: string, result: OpenResult) => {
-			show(resolving(result));
+		'should display the situation and both links when monitoring is %s',
+		async (status: MonitoringStatus, text: string) => {
+			show({ catalog: fakeCatalog(readyResult({ status })) });
 
 			expect(await screen.findByText(text)).toBeVisible();
-			expect(screen.queryByRole('button')).not.toBeInTheDocument();
-			expect(screen.getByRole('link', { name: 'Configurar monitoramento' })).toBeVisible();
+			expect(live()).toHaveAttribute('href', '/p/a%2Fb/ao-vivo');
+		},
+	);
+
+	it.each<[string, OpenResult, boolean]>([
+		[
+			statuses.accessExpired,
+			{
+				status: 'access_required',
+				reauthorization: {
+					id: 'a/b',
+					name: 'loja',
+					confirm: () => Promise.resolve(false),
+				},
+			},
+			true,
+		],
+		[
+			statuses.folderMissing,
+			{ status: 'folder_missing', name: 'loja', target: targetOf() },
+			false,
+		],
+		[
+			statuses.notConfigured,
+			{
+				status: 'setup_required',
+				reason: 'not_configured',
+				name: 'loja',
+				target: targetOf(),
+			},
+			false,
+		],
+		[
+			statuses.setupAgain,
+			{ status: 'setup_required', reason: 'old_access', name: 'loja', target: targetOf() },
+			false,
+		],
+		[statuses.readError, { status: 'not_found' }, false],
+	])(
+		'should display "%s" when the project is not ready',
+		async (text: string, result: OpenResult, watchable: boolean) => {
+			show({ catalog: fakeCatalog(result) });
+
+			expect(await screen.findByText(text)).toBeVisible();
+			expect(live() !== null).toBe(watchable);
+			expect(settings()).toBeVisible();
 		},
 	);
 
 	it('should display that the folder cannot be read when opening fails', async () => {
-		const open: Mock<ProjectCatalog['open']> = vi
-			.fn<ProjectCatalog['open']>()
-			.mockRejectedValue(new Error('falha'));
-		show({ catalog: catalogOpening(open) });
+		const catalog: FakeCatalog = fakeCatalog();
+		catalog.open.mockRejectedValue(new Error('falha'));
 
-		expect(await screen.findByText('não foi possível ler a pasta')).toBeVisible();
+		show({ catalog });
+
+		expect(await screen.findByText(statuses.readError)).toBeVisible();
 		expect(screen.queryByText('falha')).not.toBeInTheDocument();
-		expect(open).toHaveBeenCalledWith('a/b');
-	});
-
-	it('should link to the monitoring screen with an encoded id and a description', async () => {
-		show(resolving({ status: 'ready', project }));
-		await screen.findByText('6 agentes');
-
-		const link: HTMLElement = screen.getByRole('link', { name: 'Configurar monitoramento' });
-
-		expect(link).toHaveAttribute('href', '/p/a%2Fb/monitoramento');
-		expect(link).toHaveAccessibleDescription('loja 6 agentes');
-	});
-
-	it('should display the badge when one is given', async () => {
-		const card: HTMLElement = show(resolving({ status: 'ready', project }), 'Demonstração');
-		await screen.findByText('6 agentes');
-
-		expect(card).toHaveTextContent('Demonstração');
+		expect(catalog.open).toHaveBeenCalledWith('a/b');
 	});
 
 	it('should use the demo project without opening the catalog', () => {
-		const open: Mock<ProjectCatalog['open']> = vi.fn<ProjectCatalog['open']>();
-		const card: HTMLElement = show({
-			catalog: catalogOpening(open),
-			demo: { ...project, agentCount: 2 },
-		});
+		const catalog: FakeCatalog = fakeCatalog();
 
-		expect(card).toHaveTextContent('2 agentes');
-		expect(card).not.toHaveTextContent('Demonstração');
-		expect(open).not.toHaveBeenCalled();
+		const card: HTMLElement = show(
+			{ catalog, demo: openedProject({}, { id: 'a/b' }) },
+			texts.demo.label,
+		);
+
+		expect(card).toHaveTextContent(statuses.configured);
+		expect(card).toHaveTextContent(texts.demo.label);
+		expect(catalog.open).not.toHaveBeenCalled();
 	});
 });

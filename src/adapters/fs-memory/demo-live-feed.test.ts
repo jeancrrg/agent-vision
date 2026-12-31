@@ -25,15 +25,18 @@ describe('createDemoLiveFeed', () => {
 		vi.useRealTimers();
 	});
 
-	it('should deliver the demo team and two sessions in progress as soon as subscribed', () => {
+	it('should deliver the demo sessions in progress as soon as subscribed', () => {
 		const listener: Listener = vi.fn<(update: LiveUpdate) => void>();
 
 		const stop: () => void = createDemoLiveFeed(clock).subscribe(listener);
 
-		const { team, sessions }: LiveSnapshot = latest(listener);
-		expect(team).toEqual(['alpha', 'beta', 'gamma']);
+		const { skippedFiles, sessions }: LiveSnapshot = latest(listener);
+		expect(skippedFiles).toBe(0);
 		expect(sessionsInProgress(sessions).map(({ id }: Session): string => id)).toEqual([
 			'demo-1',
+			'demo-5',
+			'demo-6',
+			'demo-3',
 			'demo-2',
 		]);
 		stop();

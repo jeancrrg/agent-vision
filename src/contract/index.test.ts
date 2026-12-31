@@ -8,7 +8,7 @@ describe('CONTRACT_VERSION', () => {
 });
 
 describe('COLLECTOR_VERSION', (): void => {
-	it('should expose the first installable version', (): void => {
-		expect(COLLECTOR_VERSION).toBe('1.0.0');
+	it('should expose the current collector version', (): void => {
+		expect(COLLECTOR_VERSION).toBe('1.1.0');
 	});
 });

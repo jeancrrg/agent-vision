@@ -71,7 +71,7 @@ describe('CallPopover', () => {
 	it('should show caller, description and running time when the call is active', () => {
 		show(call());
 
-		expect(dialog()).toHaveTextContent('Chamado por orquestrador');
+		expect(dialog()).toHaveTextContent('Chamado por Orquestrador');
 		expect(dialog()).toHaveTextContent('Montar a tela');
 		expect(dialog()).toHaveTextContent('Ativo · 05:00');
 		expect(dialog()).not.toHaveTextContent('tokens indisponíveis');

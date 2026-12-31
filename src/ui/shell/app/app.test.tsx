@@ -78,10 +78,9 @@ describe('App unsupported browser', () => {
 describe('App hash routes', () => {
 	it.each([
 		['#/', 'Escolha um escritório', 'Projetos'],
-		['#/p/abc/time', 'Time', 'Time'],
 		['#/p/abc/ao-vivo', 'Ao vivo', 'Ao vivo'],
 		['#/p/abc/resumo', 'Resumo do time', 'Resumo do time'],
-		['#/p/abc/monitoramento', 'Monitoramento', 'Monitoramento'],
+		['#/p/abc/monitoramento', 'Configuração', 'Configuração'],
 		['#/nao-existe', 'Página não encontrada', 'Página não encontrada'],
 	])(
 		'should open on route %s the screen %s',
@@ -104,32 +103,33 @@ describe('App hash routes', () => {
 		const nav: HTMLElement = screen.getByRole('navigation', { name: 'Seções' });
 		const link = (name: string): HTMLElement => within(nav).getByRole('link', { name });
 		expect(link('Ao vivo')).toHaveAttribute('aria-current', 'page');
-		expect(link('Time')).toHaveAttribute('href', '#/p/abc/time');
+		expect(link('Resumo')).toHaveAttribute('href', '#/p/abc/resumo');
 
-		fireEvent.click(link('Time'), { button: 0 });
+		fireEvent.click(link('Resumo'), { button: 0 });
 
-		expect(await screen.findByRole('heading', { level: 1, name: 'Time' })).toBeVisible();
-		expect(window.location.hash).toBe('#/p/abc/time');
-		expect(link('Time')).toHaveAttribute('aria-current', 'page');
+		expect(
+			await screen.findByRole('heading', { level: 1, name: 'Resumo do time' }),
+		).toBeVisible();
+		expect(window.location.hash).toBe('#/p/abc/resumo');
+		expect(link('Resumo')).toHaveAttribute('aria-current', 'page');
 		expect(link('Ao vivo')).not.toHaveAttribute('aria-current');
 		expect(screen.getByRole('main')).toHaveFocus();
 	});
 
 	it('should focus the content without changing the route when the skip link is used', () => {
-		open('#/p/abc/time');
+		open('#/p/abc/resumo');
 
 		fireEvent.click(screen.getByRole('button', { name: 'Pular para o conteúdo' }));
 
 		expect(screen.getByRole('main')).toHaveFocus();
-		expect(window.location.hash).toBe('#/p/abc/time');
+		expect(window.location.hash).toBe('#/p/abc/resumo');
 	});
 
 	it.each([
 		['#/p/abc/ao-vivo', 'Ao vivo'],
-		['#/p/abc/time', 'Time'],
 		['#/p/abc/resumo', 'Resumo'],
 	])(
-		'should offer three sections and mark only the open one when on route %s',
+		'should offer two sections and mark only the open one when on route %s',
 		(hash: string, current: string) => {
 			open(hash);
 
@@ -139,7 +139,6 @@ describe('App hash routes', () => {
 
 			expect(links.map((link: HTMLElement): string | null => link.textContent)).toEqual([
 				'Ao vivo',
-				'Time',
 				'Resumo',
 			]);
 			expect(
@@ -160,10 +159,9 @@ describe('App hash routes', () => {
 			screen.getByRole('navigation', { name: 'Seções' }),
 		).getAllByRole('link');
 
-		expect(screen.getByRole('heading', { level: 1, name: 'Monitoramento' })).toBeVisible();
+		expect(screen.getByRole('heading', { level: 1, name: 'Configuração' })).toBeVisible();
 		expect(links.map((link: HTMLElement): string | null => link.textContent)).toEqual([
 			'Ao vivo',
-			'Time',
 			'Resumo',
 		]);
 		links.forEach((link: HTMLElement): void => {
@@ -210,8 +208,8 @@ describe('App demo mode on the projects screen', () => {
 	const demo: OpenedProject = {
 		id: 'demo',
 		name: 'projeto-demo',
-		agentCount: 3,
-		installer: {} as OpenedProject['installer'],
+		monitoring: { status: 'configured', collectorAlert: null },
+		target: { id: 'demo', name: 'projeto-demo', folder: null },
 	};
 
 	it('should display the project read, labelled as demo', () => {
@@ -220,17 +218,8 @@ describe('App demo mode on the projects screen', () => {
 
 		const card: HTMLElement = screen.getByRole('article', { name: 'projeto-demo' });
 		expect(card).toHaveTextContent('Demonstração');
-		expect(card).toHaveTextContent('3 agentes');
 		expect(screen.queryByText('Esta tela ainda não tem conteúdo.')).not.toBeInTheDocument();
-		expect(screen.queryByRole('button', { name: 'Abrir escritório' })).not.toBeInTheDocument();
-	});
-
-	it('should use the singular when there is one agent', () => {
-		window.location.hash = '#/';
-		render(<App supported demo={{ ...demo, agentCount: 1 }} />);
-
-		expect(screen.getByRole('article')).toHaveTextContent('1 agente');
-		expect(screen.getByRole('article')).not.toHaveTextContent('1 agentes');
+		expect(screen.queryByRole('button', { name: 'Adicionar projeto' })).not.toBeInTheDocument();
 	});
 
 	it('should display no project when demo mode is off', () => {
